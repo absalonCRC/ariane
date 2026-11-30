@@ -343,6 +343,42 @@
     "Word goal",
     "Objetivo de palabras"
   ],
+  "Objectif": [
+    "Goal",
+    "Objetivo"
+  ],
+  "Modifier l’objectif": [
+    "Edit goal",
+    "Modificar el objetivo"
+  ],
+  "Définir un objectif": [
+    "Set a goal",
+    "Definir un objetivo"
+  ],
+  "Unité de l’objectif": [
+    "Goal unit",
+    "Unidad del objetivo"
+  ],
+  "phrases": [
+    "sentences",
+    "frases"
+  ],
+  "chapitres": [
+    "chapters",
+    "capítulos"
+  ],
+  "phrase": [
+    "sentence",
+    "frase"
+  ],
+  "chapitre": [
+    "chapter",
+    "capítulo"
+  ],
+  "Chapitres modifiés pendant cette séance": [
+    "Chapters edited during this session",
+    "Capítulos editados durante esta sesión"
+  ],
   "Fiches du projet": [
     "Project entries",
     "Fichas del proyecto"

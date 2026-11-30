@@ -195,15 +195,21 @@
 :root[data-theme='dark'] .margin-mention {
   --mention-color: color-mix(in srgb, var(--entity-tint, #ccc) 68%, white);
 }
-.margin-mention > small,
+.margin-mention > small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.margin-mention .suggestion-reason,
 .margin-mention > .suggestion-excerpt {
   display: none;
 }
-:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible)) > .margin-mention {
-  background: color-mix(in srgb, var(--mention-color) 9%, transparent);
-}
 :is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible)) > .margin-mention > small {
-  display: block;
+  white-space: normal;
+}
+:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible)) > .margin-mention .suggestion-reason {
+  display: inline;
 }
 :is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible)) > .margin-mention > .suggestion-excerpt {
   display: -webkit-box;
@@ -318,6 +324,9 @@
 }
 .entity-tinted:hover {
   background: color-mix(in srgb, var(--entity-tint) 14%, transparent);
+}
+.margin-mention.entity-tinted:hover {
+  background: transparent;
 }
 .source-label.entity-tinted {
   border-left-color: color-mix(in srgb, var(--entity-tint) 35%, transparent);

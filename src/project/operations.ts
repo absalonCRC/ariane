@@ -227,14 +227,25 @@ export function createProjectOperations({
       fail(e);
     }
   }
-  function update(section: Section) {
+  function update(section: Section, goalOnly = false) {
     const path = doc.ref.current?.path;
     const task = metadataQueue.current
       .catch(() => {})
       .then(async () => {
-        if (doc.ref.current?.path !== path) return;
+        if (doc.ref.current?.path !== path) {
+          if (goalOnly) throw new Error(t('Le projet actif a changé.'));
+          return;
+        }
         await doc.flush();
-        const sections = await request('update', { section });
+        const current = doc.ref.current;
+        const latest =
+          goalOnly && current && current.path === path
+            ? current.sections.find((entry) => entry.id === section.id)
+            : undefined;
+        if (goalOnly && !latest) throw new Error(t('Le projet actif a changé.'));
+        const sections = await request('update', {
+          section: latest ? { ...latest, goal: section.goal, goalUnit: section.goalUnit } : section,
+        });
         if (doc.ref.current?.path === path) {
           doc.replaceSections(sections, false);
           doc.markChanged([section.id]);

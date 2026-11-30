@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { localeTag, t, useLocale } from '../i18n';
 import { calendarDays, localDay, type WritingActivityStore } from './writingActivity';
 
-export function ActivityCalendar({ activity }: { activity: WritingActivityStore }) {
+export function ActivityCalendar({ activity, goalProgress }: { activity: WritingActivityStore; goalProgress?: string }) {
   useLocale();
   const data = useSyncExternalStore(activity.subscribe, activity.snapshot, activity.snapshot);
   const today = localDay(new Date()),
@@ -67,6 +67,7 @@ export function ActivityCalendar({ activity }: { activity: WritingActivityStore 
               1: number(words),
             })}
           </p>
+          {goalProgress && <p className="calendar-goals">{goalProgress}</p>}
         </div>
         <label>
           <span className="calendar-year-label">{t('Année')}</span>

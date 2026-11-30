@@ -36,6 +36,7 @@ export function Annotations({
   onManage,
   branch,
   recorder,
+  onChange,
 }: {
   workspace: AnnotationInput;
   recorder: React.RefObject<AnnotationRecorder | null>;
@@ -44,6 +45,7 @@ export function Annotations({
   width: number;
   onDocument: (source: Source, annotation: Annotation, replacing: boolean) => void;
   onManage: () => void;
+  onChange?: () => void;
 }) {
   const locale = useLocale();
   const [front, setFront] = useState<string | null>(null);
@@ -116,8 +118,10 @@ export function Annotations({
     };
   }, [path, branch, retry]);
   function received(value: Annotation) {
-    if (current.current === path)
+    if (current.current === path) {
       setItems((old) => [...old.filter((a) => a.id !== value.id), value]);
+      onChange?.();
+    }
   }
   async function save(value?: Annotation, edit = false) {
     setBusy(true);
@@ -135,6 +139,7 @@ export function Annotations({
         if (current.current === path) {
           setItems((items) => items.map((i) => (i.id === updated.id ? updated : i)));
           setEditing(null);
+          onChange?.();
         }
       } else if (target) {
         await w.doc.flush();
@@ -156,6 +161,7 @@ export function Annotations({
           setItems((items) => [...items, added]);
           setNote('');
           w.setAnnotationTarget(null);
+          onChange?.();
         }
       }
     } catch (e) {

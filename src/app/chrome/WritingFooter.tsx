@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
 import { AlignLeft, Table2, GitCompareArrows } from 'lucide-react';
-import { localeTag, t } from '../../i18n';
+import { t } from '../../i18n';
 import type { EditorHandle } from '../../editor/types';
 import { WritingCounter } from '../../components/WritingCounter';
 import { DepthControl } from '../../components/DepthControl';
 import type { ProjectController } from '../../project/useProject';
+import type { Section } from '../../contracts/project';
+import { useSceneGoal } from '../../project/useSceneGoal';
 import { VoiceButton } from '../../voice/VoiceButton';
 import { Settings } from '../Settings';
 import type { Surface } from '../workspace/types';
@@ -15,7 +17,7 @@ import type { WritingControls } from './useWritingControls';
 interface FooterProps {
   controls: WritingControls;
   filters: Pick<ManuscriptFilters, 'filteredTag' | 'tagViewMode' | 'setTagViewMode'>;
-  doc: Pick<ProjectController, 'settings' | 'configure'>;
+  doc: Pick<ProjectController, 'project' | 'settings' | 'configure' | 'ref' | 'subscribeEdits' | 'persistSettings'>;
   editor: RefObject<EditorHandle | null>;
   projectPath: string;
   busy: boolean;
@@ -26,11 +28,12 @@ interface FooterProps {
   surface: Surface;
   setSurface: (next: Surface) => void;
   onToggleSettings: () => void;
-  goal?: number;
-  words: number;
+  scene?: Section;
+  onUpdateScene: (scene: Section, goalOnly?: boolean) => Promise<void>;
+  onError: (error: unknown) => void;
   counts: Pick<
     ComponentProps<typeof WritingCounter>,
-    'words' | 'lines' | 'characters' | 'notes' | 'notesStatus' | 'goals'
+    'words' | 'lines' | 'characters' | 'notes' | 'notesStatus'
   >;
   voice: Pick<
     ComponentProps<typeof VoiceButton>,
@@ -52,13 +55,18 @@ export function WritingFooter({
   surface,
   setSurface,
   onToggleSettings,
-  goal,
-  words,
+  scene,
+  onUpdateScene,
+  onError,
   counts,
   voice,
   children,
 }: FooterProps) {
   const { filteredTag, tagViewMode, setTagViewMode } = filters;
+  const chapterGoal = doc.settings.goalDisplay === 'sessionChapters';
+  const goalUnit = chapterGoal ? 'chapters' : (scene?.goalUnit ?? 'words');
+  const goal = chapterGoal ? (doc.settings.sessionChapterGoal ?? 0) : scene?.goal;
+  const sceneGoalCount = useSceneGoal(doc, scene, goalUnit, goal);
   const {
     panelNode,
     setPanelNode,
@@ -133,6 +141,7 @@ export function WritingFooter({
         <div className="bottom-connector" aria-hidden="true" />
         <VoiceButton
           {...voice}
+          disabled={focusActive}
           projectPath={projectPath}
           language={doc.settings.language}
           prepareInsertion={() => editor.current?.prepareInsertion() ?? (() => false)}
@@ -143,8 +152,27 @@ export function WritingFooter({
         />
         <WritingCounter
           {...counts}
-          hideNotes={focusActive}
-          mode={focusActive ? 'words' : doc.settings.countMode}
+          modeOnly={focusActive}
+          sceneGoal={!filteredTag && (chapterGoal || scene?.kind === 'scene') ? goal : undefined}
+          sceneKey={projectPath + ':' + (chapterGoal ? 'session' : (scene?.id ?? ''))}
+          sceneGoalUnit={goalUnit}
+          sceneGoalCount={sceneGoalCount}
+          onSceneGoalChange={async (value, unit) => {
+            const current = doc.ref.current;
+            if (current?.path !== projectPath) throw new Error(t('Le projet actif a changé.'));
+            if (unit === 'chapters') {
+              await doc.persistSettings({ goalDisplay: 'sessionChapters', sessionChapterGoal: value }, true);
+              return;
+            }
+            const target = current?.sections.find((section) => section.id === scene?.id);
+            if (!target || current?.path !== projectPath)
+              throw new Error(t('Le projet actif a changé.'));
+            await onUpdateScene({ ...target, goal: value, goalUnit: unit }, true);
+            if (chapterGoal) await doc.persistSettings({ goalDisplay: 'scene' }, true);
+          }}
+          onSceneGoalError={onError}
+          showSceneGoal={panelMode === 'none'}
+          mode={doc.settings.countMode}
           onChange={(countMode) => {
             doc.configure({ countMode });
             if (!filteredTag) editor.current?.focus();
@@ -160,14 +188,6 @@ export function WritingFooter({
           inert={!paletteOpen && !voiceOpen}
         />
       </div>
-      {!filteredTag && !!goal && (
-        <div className="goal-status">
-          <span className="goal-track">
-            <i style={{ width: Math.min(100, (words / goal) * 100) + '%' }} />
-          </span>
-          <span>{goal.toLocaleString(localeTag())}</span>
-        </div>
-      )}
       <DepthControl
         disabled={!!filteredTag}
         value={doc.settings.depth}

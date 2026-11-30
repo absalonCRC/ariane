@@ -27,7 +27,7 @@ type ManuscriptInput = Pick<
   | 'onWritingEdit'
   | 'writingBranch'
   | 'lineHeightPreview'
-  | 'onSelection'
+  | 'selectionTools'
   | 'onWords'
   | 'onLines'
   | 'onCharacters'

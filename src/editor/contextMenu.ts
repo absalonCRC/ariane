@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { immersiveWriting } from './focus';
 import { EditorView } from '@codemirror/view';
 import { undo, redo, undoDepth, redoDepth, isolateHistory } from '@codemirror/commands';
 import {
@@ -38,6 +39,7 @@ export function editorContext(
     }
   };
   const editable = !state.readOnly;
+  const showTools = !state.facet(immersiveWriting);
   const canCopy = typeof navigator.clipboard?.writeText === 'function';
   const canPaste = editable && typeof navigator.clipboard?.readText === 'function';
   const clipboard: MenuAction[] = [];
@@ -106,19 +108,19 @@ export function editorContext(
         annotations: isolateHistory.of('full'),
       }),
     );
-  if (text && editable && withinScene)
+  if (showTools && text && editable && withinScene)
     selectionActions.push(
       { label: t('Gras'), icon: Bold, run: () => format('bold') },
       { label: t('Italique'), icon: Italic, run: () => format('italic') },
     );
-  if (text.trim() && text.length <= 500 && onSearch)
+  if (showTools && text.trim() && text.length <= 500 && onSearch)
     selectionActions.push({
       label: t('Rechercher dans les sources'),
       icon: Search,
       run: () => onSearch(text),
     });
   const structure: MenuAction[] = [];
-  if (selection.empty && editable) {
+  if (showTools && selection.empty && editable) {
     const session = state.field(outline.field);
     const span = spans.find((span) => selection.head >= span.from && selection.head <= span.to);
     const nodes = session.nodes.filter((node) => node.section === span?.id);

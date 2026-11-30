@@ -4,6 +4,7 @@ export interface AnnotationRecorder {
 }
 export type VoiceButtonProps = {
   ref?: React.Ref<AnnotationRecorder>;
+  disabled?: boolean;
   needsInstall?: boolean;
   onInstall?: () => void;
   beforeRecording?: () => Promise<void>;

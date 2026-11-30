@@ -22,7 +22,7 @@ import type { DocumentPosition } from '../contracts/writingSession';
 import type { Source } from '../contracts/sources';
 import type { Surface } from './workspace/types';
 import { useProject } from '../project/useProject';
-import { manuscriptSections, scenesFor } from '../project/tree';
+import { manuscriptSections, scenesFor, sectionPath } from '../project/tree';
 import type { EditorHandle, VisibleText } from '../editor/Editor';
 import type { IndexProgress } from '../sources/Library';
 import { useNativeClose } from './useNativeClose';
@@ -40,10 +40,24 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   const fail = useCallback((e: unknown) => setError(String(e)), []);
   const doc = useProject(fail);
   const writingActivity = useWritingActivity(fail);
-  function recordWritingEdit(delta: number) {
+  function recordWritingEdit(delta: number, sectionIds: Set<string>) {
     writingActivity.record(delta);
-    const { sessionClosed, sessionWords } = doc.settingsRef.current;
-    if (delta && !sessionClosed) doc.stageSettings({ sessionWords: (sessionWords ?? 0) + delta });
+    const { sessionClosed, sessionWords, sessionWrittenChapters } = doc.settingsRef.current;
+    if (sessionClosed) return;
+    const sections = doc.ref.current?.sections ?? [];
+    const chapters = new Set(sessionWrittenChapters ?? []);
+    for (const id of sectionIds) {
+      const scene = sections.find((section) => section.id === id);
+      const chapter = sectionPath(sections, scene).find((section) => section.kind === 'chapter');
+      if (chapter) chapters.add(chapter.id);
+    }
+    if (delta || chapters.size !== (sessionWrittenChapters?.length ?? 0))
+      doc.stageSettings({
+        ...(delta ? { sessionWords: (sessionWords ?? 0) + delta } : {}),
+        ...(chapters.size !== (sessionWrittenChapters?.length ?? 0)
+          ? { sessionWrittenChapters: [...chapters] }
+          : {}),
+      });
   }
   const activity = useNoteActivity(doc.project?.path);
   const [annotationsOpen, setAnnotationsOpen] = useState(false);
@@ -65,7 +79,11 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   const libraryLock = useRef(false);
   const [binder, setBinder] = useState(false);
   const binderBeforeFocus = useRef<boolean | null>(null);
-  const [palette, setPalette] = useState<'text' | 'commands' | 'sections' | null>(null);
+  const [palette, storePalette] = useState<'text' | 'commands' | 'sections' | null>(null);
+  const writingOnly = doc.settings.immersiveFocus && surface === 'none' && !historyMode;
+  const setPalette: typeof storePalette = useCallback((value) => {
+    if (!writingOnly || value === null) storePalette(value);
+  }, [writingOnly]);
   useEffect(() => {
     if (!palette || palette === 'sections') setSplitPreview(null);
   }, [palette]);
@@ -119,6 +137,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
       setSearchQuery('');
       return;
     }
+    if (writingOnly) return;
     setInitialSearch(query);
     setSearchQuery(query);
     setPalette('text');
@@ -126,7 +145,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     if (!doc.settingsRef.current.immersiveFocus) {
       if (!historyModeRef.current) setBinder(false);
     }
-  }, []);
+  }, [setPalette, writingOnly]);
   const [progress, setProgress] = useState<IndexProgress | null>(null);
   const [groupOpen, setGroupOpen] = useState<string | number | null>(null);
   const [sourceVersion, setSourceVersion] = useState(0);
@@ -170,6 +189,9 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     if (entering) {
       binderBeforeFocus.current = binder;
       setBinder(false);
+      setAnnotationsOpen(false);
+      setCard(null);
+      setReader(null);
     } else if (binderBeforeFocus.current !== null) {
       setBinder(binderBeforeFocus.current);
       binderBeforeFocus.current = null;
@@ -180,7 +202,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     setMenu(false);
     setPalette(null);
     requestAnimationFrame(() => editor.current?.focus());
-  }, [binder, doc.configure]);
+  }, [binder, doc.configure, setPalette, setReader]);
   const activate = useCallback(
     (p: Project) => {
       binderBeforeFocus.current = null;
@@ -378,7 +400,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     });
     return () => cancelAnimationFrame(frame);
   }, [active, pendingPassage]);
-  const [pendingMatch, setPendingMatch] = useState<{ hit: ManuscriptMatch; query: string } | null>(
+  const [pendingMatch, setPendingMatch] = useState<{ hit: ManuscriptMatch; query: string; marker?: 'source' } | null>(
     null,
   );
   async function locateMatch(hit: ManuscriptMatch) {
@@ -388,14 +410,14 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     setPendingMatch({ hit, query });
     if (!doc.settingsRef.current.immersiveFocus) setBinder(true);
   }
-  async function locateSourceMatch(hit: ManuscriptMatch, matched: string) {
+  async function locateSourceMatch(hit: ManuscriptMatch, matched: string, marker?: 'source') {
     setHistoryMode(false);
     if (!(await select(hit.section, false, true))) return;
     if (card) {
       setReader(card.source);
       setCard(null);
     }
-    setPendingMatch({ hit, query: matched });
+    setPendingMatch({ hit, query: matched, marker });
     if (!doc.settingsRef.current.immersiveFocus) setBinder(true);
   }
   useEffect(() => {
@@ -405,6 +427,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
         pendingMatch.hit.section,
         pendingMatch.hit.from,
         pendingMatch.query,
+        pendingMatch.marker,
       );
       setPendingMatch(null);
     });
@@ -599,7 +622,9 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     setAnnotationsOpen(true);
     setSearch(null);
   }
-  function openAnnotations() {
+  function openAnnotations(forceMargin = false) {
+    if (doc.settingsRef.current.immersiveFocus && surface === 'none' && !historyMode) return;
+    if (!forceMargin && !annotationsOpen && editor.current?.annotateSelection?.()) return;
     const passage = editor.current?.passage();
     const section = doc.ref.current?.sections.find((s) => s.id === passage?.section);
     setAnnotationTarget(passage?.text && section ? { ...passage, original: section.text } : null);

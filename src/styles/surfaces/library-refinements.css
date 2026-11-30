@@ -104,6 +104,7 @@
 }
 .binder-footer {
   --binder-footer-inset: 0px;
+  --shortcut-radius: 78px;
   position: fixed;
   z-index: 37;
   left: var(--space-lg);
@@ -116,11 +117,11 @@
 .binder-footer-actions {
   display: flex;
   align-items: center;
-  width: calc(var(--sidebar-width) - 2 * var(--space-lg));
+  width: 38px;
   height: 38px;
   overflow: visible;
   border-radius: 19px;
-  background: var(--theme-surface, #f2f2f2);
+  background: transparent;
   transition:
     width 240ms var(--motion-ease),
     background-color var(--motion-fast) ease-out;
@@ -128,14 +129,11 @@
 .binder-footer[data-sidebar-open='true'] .binder-footer-actions {
   width: var(--sidebar-panel-width);
   padding-inline: var(--binder-footer-inset);
+  background: var(--theme-surface, #f2f2f2);
 }
-.binder-footer[data-expanded='false'] .binder-footer-actions {
-  width: 38px;
-  background: transparent;
-}
-.binder-footer[data-expanded='false']:hover .binder-footer-actions,
-.binder-footer[data-expanded='false'] .binder-footer-actions[data-content-behind],
-.app[data-scrolling='true'] .binder-footer[data-expanded='false'] .binder-footer-actions {
+.binder-footer[data-sidebar-open='false']:is(:hover, [data-expanded='true']) .binder-footer-actions,
+.binder-footer[data-sidebar-open='false'] .binder-footer-actions[data-content-behind],
+.app[data-scrolling='true'] .binder-footer[data-sidebar-open='false'] .binder-footer-actions {
   background: var(--theme-surface, #f1f1f1);
 }
 .binder-footer-theme {
@@ -145,6 +143,8 @@
   align-items: center;
 }
 .binder-footer[data-sidebar-open='false'] .binder-footer-theme {
+  position: relative;
+  z-index: 1;
   flex: 0 0 38px;
 }
 .binder-footer-project {
@@ -157,10 +157,6 @@
   height: 100%;
   transition: opacity 140ms ease-out;
 }
-.binder-footer[data-expanded='false'] .binder-footer-project {
-  opacity: 0;
-  pointer-events: none;
-}
 .binder-footer-actions button {
   position: relative;
   justify-content: center;
@@ -170,6 +166,69 @@
   padding: 0;
   border-radius: 50%;
   color: var(--theme-secondary, #666);
+}
+.binder-footer[data-sidebar-open='false'] .binder-footer-project {
+  position: absolute;
+  inset: 0;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+}
+.binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-project {
+  opacity: 1;
+}
+/* Keep the gaps in the fan traversable while the shortcuts are open. */
+.binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-project::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--shortcut-radius) + 40px);
+  height: calc(var(--shortcut-radius) + 40px);
+  border-top-right-radius: 100%;
+  pointer-events: auto;
+}
+.binder-footer:where([data-sidebar-open='false']) .binder-footer-project > button {
+  position: absolute;
+  left: 1px;
+  bottom: 1px;
+  transition:
+    translate var(--motion-standard) var(--motion-ease),
+    background-color var(--motion-fast) ease-out;
+}
+.binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-project > button {
+  translate:
+    calc(var(--shortcut-radius) * cos(var(--shortcut-angle)))
+    calc(var(--shortcut-radius) * sin(var(--shortcut-angle)));
+  pointer-events: auto;
+}
+.binder-footer-project > button:nth-child(1) { --shortcut-angle: -90deg; }
+.binder-footer-project > button:nth-child(2) { --shortcut-angle: -60deg; }
+.binder-footer-project > button:nth-child(3) { --shortcut-angle: -30deg; }
+.binder-footer-project > button:nth-child(4) { --shortcut-angle: 0deg; }
+
+/* Filter the moving backgrounds separately so the buttons stay sharp and clickable. */
+.binder-footer-liquid {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  fill: var(--theme-surface, #f2f2f2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-standard) ease-out;
+}
+.binder-footer[data-expanded='true'] .binder-footer-liquid {
+  opacity: 1;
+}
+.binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-actions,
+.binder-footer[data-sidebar-open='false'] .binder-footer-actions button {
+  background: transparent;
+}
+.binder-footer[data-sidebar-open='false'] .binder-footer-project > button > svg {
+  transition: scale var(--motion-standard) var(--motion-ease);
+}
+.binder-footer[data-sidebar-open='false'] .binder-footer-project > button:hover > svg {
+  scale: 1.12;
 }
 .binder-footer-utilities {
   position: absolute;

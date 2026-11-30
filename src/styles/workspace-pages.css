@@ -200,7 +200,6 @@
 .writing-goals .preference-toggle { padding: var(--space-xs) 0; }
 .writing-goals p { margin: 0; }
 .writing-goals input[type='number'] { width: 8em; }
-.counter-goals { color: var(--ink); font-variant-numeric: tabular-nums; }
 .tomorrow-margin {
   position: fixed; right: 12px; z-index: 5; display: flex; align-items: center;
   gap: 7px; max-width: clamp(32px, calc((100vw - var(--column-width)) / 2 - 32px), 220px);
@@ -210,7 +209,6 @@
 .tomorrow-margin span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 850px) {
   .tomorrow-margin span { display: none; }
-  .counter-goals { display: block; font-size: 11px; }
 }
 
 .workspace-page .settings-group select,

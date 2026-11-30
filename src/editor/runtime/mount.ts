@@ -3,6 +3,7 @@ import { editorAids, writingAids } from '../writingAids';
 import { pointAt, positionOf } from '../sessionPoints';
 import type { Settings } from '../../contracts/settings';
 import { nearbyRepetitions } from '../nearbyRepetitions';
+import { immersiveWriting } from '../focus';
 import { writingWordDelta } from '../writingDelta';
 import type { OutlineEditor } from '../outline/state';
 import type { RefObject } from 'react';
@@ -12,20 +13,23 @@ import { noteCommands } from '../noteCommands';
 import { smartTags } from '../smartTags';
 import { effectiveTags } from '../../tags/model';
 import { noteLinks } from '../noteLinks';
-import { entityMarks, entityInteractions } from '../entities';
+import { entityMarks, entityInteractions, marginMatches } from '../entities';
 import { EditorState, Compartment } from '@codemirror/state';
 import { EditorView, keymap, drawSelection } from '@codemirror/view';
-import { history, defaultKeymap, historyKeymap } from '@codemirror/commands';
+import { history, defaultKeymap, historyKeymap, isolateHistory } from '@codemirror/commands';
 import { searchKeymap } from '@codemirror/search';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { footnoteScenes } from '../footnoteReading';
 import { liveMarkdown } from '../markdown';
+import { formatMarkdown } from '../formatMarkdown';
 import {speechMarks} from '../spokenSelection';
-import { compose, sectionMapping, type Span } from '../composite';
+import { compose, editedSpans, sectionMapping, type Span } from '../composite';
 import type { Outline } from '../../contracts/project';
 import { outlineEditor } from '../outline/state';
 import { outlinePresentation } from '../outline/view';
-import type { SelectionAnchor } from '../../components/SelectionToolbar';
+import { selectionAnchor } from '../selectionAnchor';
+import { passageMarkers, type MarkerRange } from '../passageMarkers';
+import type { SelectionAnchor } from '../../components/selectionPopover';
 import { editorContext } from '../contextMenu';
 import { documentScroller, documentBounds, MANUSCRIPT_CHROME_INSET } from '../scrolling';
 import { sceneHeadings } from '../sceneHeadings';
@@ -48,6 +52,9 @@ interface RuntimeRefs {
   focusPreviewScroll: RefObject<{ scroller: HTMLElement; top: number; left: number } | null>;
   prediction: RefObject<PredictionConfiguration | null>;
   onAidUpdate: () => void;
+  writingAidOpen: RefObject<boolean>;
+  onSelection: (anchor: SelectionAnchor | null) => void;
+  onMarker: (kind: 'trials' | 'annotations', range: MarkerRange, trigger: HTMLButtonElement) => void;
 }
 export function mountEditor({
   host,
@@ -62,6 +69,9 @@ export function mountEditor({
   focusPreviewScroll,
   prediction,
   onAidUpdate,
+  writingAidOpen,
+  onSelection,
+  onMarker,
 }: RuntimeRefs) {
   if (!host.current) return;
   if (!latest.current.sections.length) {
@@ -107,11 +117,13 @@ export function mountEditor({
     if (!v) return;
     v.requestMeasure({
       key: selectionMeasureKey,
-      read: (): SelectionAnchor | null => {
+      read: () => {
         const selection = v.state.selection.main;
         const active = document.activeElement;
         if (
           selection.empty ||
+          v.state.facet(immersiveWriting) ||
+          writingAidOpen.current ||
           v.state.readOnly ||
           v.composing ||
           (!v.hasFocus &&
@@ -119,20 +131,14 @@ export function mountEditor({
           !spans.current.some((span) => selection.from >= span.from && selection.to <= span.to)
         )
           return null;
-        const first = v.coordsAtPos(selection.from),
-          last = v.coordsAtPos(selection.to, -1);
-        const box = documentBounds(v);
-        if (!first || first.top < box.top || first.top >= box.bottom - 30) return null;
-        return {
-          top: first.top,
-          bottom: first.bottom,
-          left:
-            last && Math.abs(first.top - last.top) < 2
-              ? (first.left + last.right) / 2
-              : (box.left + box.right) / 2,
-        };
+        return selectionAnchor(v, selection.from, selection.to);
       },
-      write: (anchor) => latest.current.onSelection?.(anchor),
+      write: (anchor) => {
+        // Reading a margin anchor can flush CodeMirror's measure during React render.
+        queueMicrotask(() => {
+          if (view.current === v) onSelection(anchor);
+        });
+      },
     });
   };
   const bounds = (v: EditorView) => {
@@ -169,7 +175,7 @@ export function mountEditor({
     const sampleTo = Math.min(v.visibleRanges.at(-1)?.to ?? to, sampleFrom + 8000);
     const first = v.state.doc.lineAt(sampleFrom),
       last = v.state.doc.lineAt(sampleTo);
-    const paragraphs = [];
+    const paragraphs: VisibleText['paragraphs'] = [];
     for (let n = first.number; n <= Math.min(last.number, first.number + 80); n++) {
       const line = v.state.doc.line(n);
       if (!line.text.trim()) continue;
@@ -180,8 +186,15 @@ export function mountEditor({
         coords &&
         coords.top >= viewportBounds.top - 10 &&
         coords.top < viewportBounds.bottom - 10
-      )
-        paragraphs.push({ line: n, text, top: coords.top, from: start });
+      ) {
+        const span = latest.current.selectionTools?.annotations && start === line.from
+          ? spans.current.find((s) => start >= s.from && line.to <= s.to)
+          : undefined;
+        paragraphs.push({
+          line: n, text, top: coords.top, from: start,
+          marginAnchor: span ? { section: span.id, from: start - span.from, to: line.to - span.from } : undefined,
+        });
+      }
     }
     sampled = {
       bounds: bounds(v),
@@ -269,8 +282,10 @@ export function mountEditor({
         : []),
       nearbyRepetitions(mapping.field),
       writingAids(latest.current.sections, mapping.field),
+      passageMarkers(mapping.field, onMarker),
       textSearchHighlight,
       entityMarks,
+      marginMatches,
       entityInteractions((mention) => {
         const span = spans.current.find((s) => s.id === mention.section);
         if (span)
@@ -297,6 +312,19 @@ export function mountEditor({
           },
         })),
       ),
+      keymap.of(
+        ([['Mod-b', 'bold'], ['Mod-i', 'italic']] as const).map(([key, format]) => ({
+          key,
+          run: (editor: EditorView) => {
+            if (editor.state.readOnly || editor.composing) return false;
+            editor.dispatch({
+              ...formatMarkdown(editor.state, format, editor.state.field(mapping.field)),
+              annotations: isolateHistory.of('full'),
+            });
+            return true;
+          },
+        })),
+      ),
       keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
       EditorView.lineWrapping,
       EditorView.scrollMargins.of((view) =>
@@ -308,10 +336,13 @@ export function mountEditor({
         spellcheck: 'true',
         lang: latest.current.settings.language,
       }),
-      options.current.of([]),
+      options.current.of(immersiveWriting.of(!!latest.current.immersiveFocus)),
       EditorView.updateListener.of((u) => {
         if (u.docChanged && latest.current.onWritingEdit) {
-          latest.current.onWritingEdit(writingWordDelta(u.startState.doc, u.state.doc, u.changes));
+          latest.current.onWritingEdit(
+            writingWordDelta(u.startState.doc, u.state.doc, u.changes),
+            editedSpans(u.startState.field(mapping.field), u.changes),
+          );
         }
         const before = u.startState.field(outline.field).nodes;
         const after = u.state.field(outline.field).nodes;
@@ -420,7 +451,10 @@ export function mountEditor({
           schedule();
         }
         if (u.geometryChanged && !u.docChanged) geometry();
-        if (u.selectionSet || u.docChanged || u.geometryChanged || u.focusChanged)
+        if (
+          u.selectionSet || u.docChanged || u.geometryChanged || u.focusChanged ||
+          u.startState.facet(immersiveWriting) !== u.state.facet(immersiveWriting)
+        )
           selectionGeometry();
         if (u.selectionSet) latest.current.onCursor(u.state.selection.main.head);
       }),
@@ -610,7 +644,7 @@ export function mountEditor({
     unregisterTags?.();
     if (notifyTimer.current) clearTimeout(notifyTimer.current);
     if (wordTimer.current) clearTimeout(wordTimer.current);
-    latest.current.onSelection?.(null);
+    onSelection(null);
     counter.destroy();
     observer?.disconnect();
     scroller.removeEventListener('scroll', scrolled);

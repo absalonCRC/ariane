@@ -3,6 +3,7 @@ import type { Section } from '../contracts/project';
 
 export interface AnnotationTarget {
   requestId?: string;
+  margin?: boolean;
   document?: DocumentAnchor;
   branch?: string;
   section: string;

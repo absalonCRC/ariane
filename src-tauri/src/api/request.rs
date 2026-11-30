@@ -152,6 +152,8 @@ pub enum Request {
     PassageAnnotation { project_path: String, branch: String, id: String, action: project::annotations::PassageAction },
     AddAnnotation {
         request_id: Option<String>,
+        #[serde(default)]
+        margin: bool,
         document: Option<project::annotations::DocumentAnchor>,
         branch: Option<String>,
         project_path: String,

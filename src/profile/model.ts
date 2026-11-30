@@ -32,7 +32,7 @@ export function manuscriptSummary(sections: Section[]) {
   for (const scene of scenes) {
     const count = measureText({ id: scene.id, version: scene.revision, text: scene.text }).words;
     words += count;
-    if (Number.isFinite(scene.goal) && scene.goal > 0) {
+    if ((!scene.goalUnit || scene.goalUnit === 'words') && Number.isFinite(scene.goal) && scene.goal > 0) {
       goal += scene.goal;
       goalWords += Math.min(count, scene.goal);
       goals++;

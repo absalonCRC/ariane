@@ -1,11 +1,15 @@
-import type { ComponentProps } from 'react';
+import { useCallback, useEffect, type ComponentProps } from 'react';
 import { useContextMenu } from '../../components/ContextMenu';
 import { Presence } from '../../components/Presence';
 import type { Settings } from '../../contracts/settings';
 import type { Source } from '../../contracts/sources';
+import type { VisibleText } from '../../editor/types';
 import { MemorySuggestion } from '../../enrichment/MemorySuggestion';
+import type { InlineAnnotationTools } from '../../project/useInlineAnnotations';
+import { marginLayout } from '../../sources/marginLayout';
 import { DocumentaryMargin } from '../../sources/margin/DocumentaryMargin';
 import type { useDocumentaryRail } from '../../sources/margin/useDocumentaryRail';
+import { useMarginAnnotations } from './useMarginAnnotations';
 
 type Props = Pick<
   ComponentProps<typeof DocumentaryMargin>,
@@ -18,9 +22,13 @@ type Props = Pick<
     annotationsOpen: boolean;
     reader: Source | null;
     words: number;
+    viewport: VisibleText | null;
+    annotationTools?: InlineAnnotationTools;
   };
 export function WorkspaceMargin({
   rail,
+  viewport,
+  annotationTools,
   settings,
   hidden,
   annotationsOpen,
@@ -36,16 +44,42 @@ export function WorkspaceMargin({
   setSurface,
 }: Props) {
   const openMenu = useContextMenu();
-  const { railLeft, railWidth, contextTop, suggestionExcerpt } = rail.layout;
+  useEffect(() => {
+    if (hidden || annotationsOpen || reader) editor.current?.highlightMarginMatch(null, null, []);
+    return () => editor.current?.highlightMarginMatch(null, null, []);
+  }, [editor, hidden, annotationsOpen, reader]);
+  const highlight = useCallback((group: string, terms: string[]) => {
+    const [section, node] = group.split('\u001f');
+    editor.current?.highlightMarginMatch(node === undefined ? null : section, node || null, terms);
+  }, [editor]);
+  const { railLeft, railWidth, workspaceMarginBounds, sourcePresence, railScroll, suggestionExcerpt } =
+    rail.layout;
+  const showMargin = !annotationsOpen && !hidden && rail.railVisible &&
+    !(reader || (memory.view && !memory.origin));
+  const annotations = useMarginAnnotations(annotationTools, viewport, editor, showMargin, fail);
+  const sourceGroups = sourcePresence.value ?? [];
+  const annotationGroups = Array.from(annotations.slots, ([id, slot]) => ({
+    id, top: slot.top, annotationHeight: slot.height, sources: [],
+  }));
+  const railGroups = marginLayout(
+    [...annotationGroups, ...sourceGroups],
+    rail.layout.groupOpen, rail.layout.cardPresence.value?.source.id,
+    rail.layout.expandedHeight, rail.groupHeights,
+  );
+  const contextTop = rail.memoryTop === null ? null :
+    Math.max(rail.memoryTop, ...railGroups.map((g) => g.top + g.height + 36)) - railScroll;
+  const contextVisible = !annotationsOpen && rail.railVisible && contextTop !== null &&
+    contextTop + (suggestionExcerpt ? 125 : 80) < (workspaceMarginBounds?.bottom ?? 0);
   return (
     <>
-      {!annotationsOpen &&
-        !hidden &&
-        (words > 0 || rail.marginPins.sources.length > 0) &&
-        rail.railVisible &&
-        !(reader || (memory.view && !memory.origin)) && (
+      {showMargin &&
+        (words > 0 || annotations.rows.length > 0 || rail.marginPins.sources.length > 0) && (
           <DocumentaryMargin
             {...rail.layout}
+            railGroups={railGroups}
+            contextTop={contextTop}
+            annotations={annotations}
+            onHighlight={highlight}
             colors={settings.entityColors}
             openMenu={openMenu}
             read={read}
@@ -60,7 +94,7 @@ export function WorkspaceMargin({
         {!hidden &&
           memory.suggestion &&
           contextTop !== null &&
-          rail.contextVisible &&
+          contextVisible &&
           settings.focus === 'none' &&
           !memory.view &&
           !reader && (
@@ -76,6 +110,7 @@ export function WorkspaceMargin({
               suggestionTitle={rail.suggestionTitle}
               fail={fail}
               editor={editor}
+              onHighlight={highlight}
             />
           )}
       </Presence>

@@ -119,6 +119,7 @@ export interface Requests {
   passageAnnotation: {projectPath: string; branch: string; id: string; action: PassageAction};
   addAnnotation: {
     requestId?: string;
+    margin?: boolean;
     document?: DocumentAnchor;
     branch?: string;
     projectPath: string;

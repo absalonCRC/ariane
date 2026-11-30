@@ -640,17 +640,25 @@
 }
 
 /* Presentation only: background readers and analysis retain their state. */
-.app[data-focus='true'] > :not(.writing-layout):not(.writing-tools):not(.statusbar):not(.app-header):not(.chrome-blur-top):not(.window-drag-region):not(.window-title):not(.edge-trigger):not(.binder-footer[data-expanded='true']):not(.motion-presence[data-motion='sidebar']),
-.app[data-focus='true'] .statusbar > :not(.bottom-controls):not(.chrome-blur-bottom),
+.app[data-focus='true'] > :not(.writing-layout):not(.writing-tools):not(.statusbar):not(.app-header):not(.binder-footer):not(.window-drag-region):not(.motion-presence[data-motion='sidebar']),
+.app[data-focus='true'] .writing-tools > :not(.statusbar),
+.app[data-focus='true'] .statusbar > :not(.bottom-controls),
+.app[data-focus='true'] .bottom-controls > :not(.writing-counter),
 .app[data-focus='true'] .app-header > :not(.header-right),
 .app[data-focus='true'] .working-text-label,
 .app[data-focus='true'] .outline-handle,
 .app[data-focus='true'] .cm-gutters,
-.app[data-focus='true'] .entity-proposal {
+.app[data-focus='true'] .entity-proposal,
+.app[data-focus='true'] .footnote-marker,
+.app[data-focus='true'] .footnote-reading {
   display: none !important;
 }
 .app[data-focus='true'] .header-right .menu-control {
   display: none;
+}
+.app[data-focus='true'] .cm-writing-blank {
+  color: inherit;
+  font-weight: inherit;
 }
 .app[data-focus='true'] .writing-layout {
   padding-right: 0;
@@ -664,11 +672,6 @@
   margin-left: 0;
   width: 100%;
 }
-.app[data-focus='true'] .manuscript-note-link {
-  color: inherit !important;
-  pointer-events: none;
-}
-
 .history-auto-hint {
   flex-shrink: 0;
   margin: 4px 4px 12px;

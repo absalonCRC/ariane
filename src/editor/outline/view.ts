@@ -409,6 +409,7 @@ export function outlinePresentation(
     gutter({
       class: 'cm-outline-gutter',
       lineMarker(view, line) {
+        if (!view.state.doc.lineAt(line.from).text.trim()) return null;
         const replacement = hidden(view.state).find(
           (range) => range.from <= line.from && line.from < range.to,
         );

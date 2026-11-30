@@ -10,8 +10,10 @@ import { invertedEffects, isolateHistory } from '@codemirror/commands';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
 import type { Section } from '../contracts/project';
 import type { WritingAid } from '../contracts/writingAids';
-import { blankMarker } from '../project/writingAids';
+import { blankMarker, formulationColors, writingAidLimit } from '../project/writingAids';
 import type { Span } from './composite';
+import { animateFormulation, formulationRoll } from './formulationRoll';
+import { immersiveWriting } from './focus';
 
 export interface EditorAid extends WritingAid {
   section: string;
@@ -30,7 +32,12 @@ function mapPosition(changes: ChangeDesc, from: number, size: number) {
   return end - start === size ? start : null;
 }
 
-const setAid = StateEffect.define<{ section: string; id: string; aid: EditorAid | null }>({
+const setAid = StateEffect.define<{
+  section: string;
+  id: string;
+  aid: EditorAid | null;
+  position?: number;
+}>({
   map(value, changes) {
     const { aid } = value;
     return aid?.from == null
@@ -62,7 +69,13 @@ const field = StateField.define<EditorAid[]>({
         value = value.map((aid, at) => (at === index ? next : aid));
       } else if (effect.value.aid) {
         const next = effect.value.aid;
-        value = index < 0 ? [...value, next] : value.map((aid, at) => (at === index ? next : aid));
+        if (effect.value.position !== undefined) {
+          value = value.filter((_, at) => at !== index);
+          value.splice(effect.value.position, 0, next);
+        } else {
+          value =
+            index < 0 ? [...value, next] : value.map((aid, at) => (at === index ? next : aid));
+        }
       } else if (index >= 0) {
         value = value.filter((_, at) => at !== index);
       }
@@ -71,17 +84,130 @@ const field = StateField.define<EditorAid[]>({
   },
 });
 
+interface FocusRewrite {
+  section: string;
+  from: number;
+  to: number;
+  original: string;
+  id: string;
+  alternatives: EditorAid[];
+}
+
+const trackRewrite = StateEffect.define<FocusRewrite>();
+const focusRewrite = StateField.define<FocusRewrite | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(trackRewrite)) return effect.value;
+    return tr.docChanged || tr.selection || !tr.state.facet(immersiveWriting) ? null : value;
+  },
+});
+
+function typedRewrite(tr: Transaction, spans: StateField<Span[]>, nextSpans: Span[]) {
+  const state = tr.startState;
+  if (state.readOnly || !state.facet(immersiveWriting)) return null;
+  const typing = tr.isUserEvent('input.type');
+  if (!typing && !tr.isUserEvent('delete.backward')) return null;
+  if (state.selection.ranges.length !== 1 || tr.newSelection.ranges.length !== 1) return null;
+  const selection = state.selection.main;
+  const cursor = tr.newSelection.main;
+  if (!cursor.empty) return null;
+  const edits: { from: number; to: number }[] = [];
+  tr.changes.iterChangedRanges((from, to) => edits.push({ from, to }));
+  const [edit] = edits;
+  if (edits.length !== 1) return null;
+
+  if (selection.empty) {
+    const active = state.field(focusRewrite);
+    if (
+      !active ||
+      selection.head !== active.to ||
+      edit.from < active.from ||
+      edit.to > active.to ||
+      cursor.head !== tr.changes.mapPos(active.to, 1)
+    )
+      return null;
+    const span = nextSpans.find((entry) => entry.id === active.section);
+    if (!span || cursor.head > span.to) return null;
+    return { ...active, to: cursor.head };
+  }
+
+  // The DOM diff can leave common characters at either end of the replaced selection.
+  if (
+    !typing ||
+    edit.from < selection.from ||
+    edit.to > selection.to ||
+    cursor.head !== tr.changes.mapPos(selection.to, 1) ||
+    (cursor.head === selection.from && !tr.isUserEvent('input.type.compose')) ||
+    selection.to - selection.from > writingAidLimit
+  )
+    return null;
+  const original = state.sliceDoc(selection.from, selection.to);
+  const span = state
+    .field(spans)
+    .find((entry) => entry.from <= selection.from && selection.to <= entry.to);
+  if (
+    !span ||
+    !original.trim() ||
+    !nextSpans.some((entry) => entry.id === span.id && cursor.head <= entry.to)
+  )
+    return null;
+  return {
+    section: span.id,
+    from: selection.from,
+    to: cursor.head,
+    original,
+    id: crypto.randomUUID(),
+    alternatives: editorAids(state).filter(
+      (aid) =>
+        aid.kind === 'trial' &&
+        aid.section === span.id &&
+        aid.from === selection.from &&
+        aid.quote === original,
+    ),
+  };
+}
+
+function rewriteEffects(tr: Transaction, rewrite: FocusRewrite): StateEffect<unknown>[] {
+  const { section, from, to, original, id, alternatives } = rewrite;
+  const quote = tr.newDoc.sliceString(from, to);
+  const fits = quote.length <= writingAidLimit && !!quote.trim();
+  const changed = fits && quote !== original;
+  const adopted = changed ? alternatives.find((aid) => aid.value === quote) : undefined;
+  const effects: StateEffect<unknown>[] = [trackRewrite.of(rewrite)];
+  for (const aid of alternatives) {
+    const next = fits
+      ? { ...aid, from, quote, value: aid === adopted ? original : aid.value }
+      : { ...aid, from: null };
+    effects.push(setAid.of({ section, id: aid.id, aid: next }));
+  }
+  if (changed && !adopted && !alternatives.some((aid) => aid.value === original)) {
+    effects.push(
+      setAid.of({ section, id, aid: { section, id, kind: 'trial', from, quote, value: original } }),
+    );
+  } else {
+    const position = editorAids(tr.startState).findIndex(
+      (aid) => aid.section === section && aid.id === id,
+    );
+    if (position >= 0) effects.push(setAid.of({ section, id, aid: null, position }));
+  }
+  return effects;
+}
+
 class TrialPreview extends WidgetType {
-  constructor(readonly text: string) {
+  constructor(
+    readonly text: string,
+    readonly color: string | undefined,
+  ) {
     super();
   }
   eq(other: TrialPreview) {
-    return this.text === other.text;
+    return this.text === other.text && this.color === other.color;
   }
   toDOM() {
     const span = document.createElement('span');
     span.className = 'cm-writing-trial';
     span.textContent = this.text;
+    if (this.color) span.style.color = this.color;
     return span;
   }
 }
@@ -102,11 +228,13 @@ export function writingAids(sections: Section[], spans: StateField<Span[]>) {
     const moves = tr.annotation(movedPassages);
     if (!tr.docChanged && !moves) return null;
     const nextSpans = tr.state.field(spans);
-    const effects = [];
+    const rewrite = moves ? null : typedRewrite(tr, spans, nextSpans);
+    const effects = rewrite ? rewriteEffects(tr, rewrite) : [];
+    const explicit = rewrite ? [...tr.effects, ...effects] : tr.effects;
     for (const aid of tr.startState.field(field)) {
       if (
         aid.from === null ||
-        tr.effects.some(
+        explicit.some(
           (effect) =>
             (effect.is(setAid) || effect.is(setAnchor)) &&
             effect.value.section === aid.section &&
@@ -147,7 +275,7 @@ export function writingAids(sections: Section[], spans: StateField<Span[]>) {
     create: () => null,
     update(value, tr) {
       for (const effect of tr.effects) if (effect.is(showTrial)) return effect.value;
-      return tr.docChanged || tr.state.readOnly ? null : value;
+      return tr.docChanged || tr.state.readOnly || tr.state.facet(immersiveWriting) ? null : value;
     },
     provide: (source) =>
       EditorView.decorations.compute([source, field], (state) => {
@@ -156,24 +284,48 @@ export function writingAids(sections: Section[], spans: StateField<Span[]>) {
           active &&
           state.field(field).find((row) => row.section === active.section && row.id === active.id);
         if (!active || !aid || aid.from === null) return Decoration.none;
+        const alternatives = state
+          .field(field)
+          .filter(
+            (row) =>
+              row.kind === 'trial' &&
+              row.section === aid.section &&
+              row.from === aid.from &&
+              row.quote === aid.quote &&
+              row.value.trim(),
+          );
+        const color = formulationColors([aid.quote, ...alternatives.map((row) => row.value)]).get(
+          aid.value,
+        );
         const range =
           active.alternative && aid.value
-            ? Decoration.replace({ widget: new TrialPreview(aid.value) })
+            ? Decoration.replace({ widget: new TrialPreview(aid.value, color) })
             : trial;
         return Decoration.set([range.range(aid.from, aid.from + aid.quote.length)]);
       }),
   });
   return [
     entries,
+    focusRewrite,
     map,
     preview,
+    formulationRoll,
     invertedEffects.of((tr) => {
       const before = tr.startState.field(field);
       return tr.effects.flatMap<StateEffect<unknown>>((effect) => {
         if (!effect.is(setAid) && !effect.is(setAnchor)) return [];
         const { section, id } = effect.value;
-        const previous = before.find((aid) => aid.section === section && aid.id === id);
-        if (effect.is(setAid)) return [setAid.of({ section, id, aid: previous ?? null })];
+        const index = before.findIndex((aid) => aid.section === section && aid.id === id);
+        const previous = before[index];
+        if (effect.is(setAid))
+          return [
+            setAid.of({
+              section,
+              id,
+              aid: previous ?? null,
+              position: effect.value.position === undefined ? undefined : index,
+            }),
+          ];
         if (
           previous &&
           (previous.from === null ||
@@ -237,6 +389,85 @@ export function showWritingTrial(view: EditorView, aid: EditorAid | null, altern
   view.dispatch({
     effects: showTrial.of(aid && { section: aid.section, id: aid.id, alternative }),
   });
+}
+
+export function adoptWritingTrial(view: EditorView, chosen: EditorAid, cycle = false) {
+  const from = chosen.from;
+  if (
+    from === null ||
+    chosen.kind !== 'trial' ||
+    !chosen.value.trim() ||
+    chosen.value === chosen.quote ||
+    view.state.readOnly ||
+    view.composing ||
+    view.state.sliceDoc(from, from + chosen.quote.length) !== chosen.quote
+  )
+    return false;
+  const entries = editorAids(view.state);
+  const attached = entries.filter(
+    (aid) =>
+      aid.kind === 'trial' &&
+      aid.section === chosen.section &&
+      aid.from === from &&
+      aid.quote === chosen.quote,
+  );
+  if (!attached.some((aid) => aid.id === chosen.id && aid.value === chosen.value)) return false;
+  const before = view.state.doc;
+  const effects = attached.map((aid) =>
+    setAid.of({
+      section: aid.section,
+      id: aid.id,
+      aid: { ...aid, quote: chosen.value, value: aid.id === chosen.id ? chosen.quote : aid.value },
+      position: cycle && aid.id === chosen.id ? entries.length - 1 : undefined,
+    }),
+  );
+  view.dispatch({
+    changes: { from, to: from + chosen.quote.length, insert: chosen.value },
+    effects,
+    selection: { anchor: from + chosen.value.length },
+    annotations: isolateHistory.of('full'),
+    userEvent: 'input',
+  });
+  return view.state.doc !== before;
+}
+
+export function cycleWritingTrial(
+  view: EditorView,
+  section: string,
+  from: number,
+  quote: string,
+  onAdopted?: () => void,
+) {
+  if (
+    view.state.readOnly ||
+    view.composing ||
+    view.state.sliceDoc(from, from + quote.length) !== quote
+  )
+    return false;
+  const options = editorAids(view.state).filter(
+    (aid) =>
+      aid.kind === 'trial' &&
+      aid.section === section &&
+      aid.from === from &&
+      aid.quote === quote &&
+      aid.value !== quote &&
+      aid.value.trim(),
+  );
+  const next = options[0];
+  if (!next) return false;
+  const colors = formulationColors([quote, ...options.map((option) => option.value)]);
+  return animateFormulation(
+    view,
+    { from, to: from + quote.length },
+    next.value,
+    colors.get(quote)!,
+    colors.get(next.value)!,
+    () => {
+      const adopted = adoptWritingTrial(view, next, true);
+      if (adopted) onAdopted?.();
+      return adopted;
+    },
+  );
 }
 
 export function writeWithAid(

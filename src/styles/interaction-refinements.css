@@ -157,19 +157,9 @@
 .app .writing-counter[data-timer-active='true'] button:not([aria-pressed='true']) {
   color: var(--theme-secondary, #555);
 }
-.goal-status { isolation: isolate; }
-.goal-status::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -5px -8px;
-  border-radius: 15px;
+:root .app .writing-counter[data-scene-goal='true'][data-open='false'] {
   background: transparent;
-  transition: background-color 140ms ease;
 }
-.app[data-scrolling='true'] .goal-status::before,
-.app .goal-status[data-content-behind]::before { background: var(--theme-surface, #f2f2f2); }
-
 .control-hint {
   z-index: 1010;
   width: max-content;

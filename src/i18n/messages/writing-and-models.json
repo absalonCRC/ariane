@@ -35,9 +35,9 @@
     "Session goal (words)",
     "Objetivo de la sesión (palabras)"
   ],
-  "Afficher les objectifs dans le compteur": [
-    "Show goals in the counter",
-    "Mostrar los objetivos en el contador"
+  "Afficher les objectifs dans le profil": [
+    "Show goals in the profile",
+    "Mostrar los objetivos en el perfil"
   ],
   "Séance · {0} mots nets": [
     "Session · {0} net words",
@@ -251,6 +251,11 @@
     "There are no blanks in the manuscript.",
     "No hay espacios en blanco en el manuscrito."
   ],
+  "Reformulations": ["Rephrasings", "Reformulaciones"],
+  "Nouvelle formulation": ["New wording", "Nueva formulación"],
+  "Formulation suivante": ["Next wording", "Siguiente formulación"],
+  "Reformulations modifiées": ["Rephrasings changed", "Reformulaciones modificadas"],
+  "Aucune reformulation": ["No rephrasings", "Ninguna reformulación"],
   "Essai de formulation": [
     "Phrasing trial",
     "Prueba de formulación"

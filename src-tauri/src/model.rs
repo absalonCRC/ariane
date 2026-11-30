@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 pub fn default_included() -> bool { true }
 pub fn manuscript_role() -> String { "manuscript".into() }
+pub fn default_goal_unit() -> String { "words".into() }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Section {
@@ -20,6 +21,8 @@ pub struct Section {
     pub synopsis: String,
     pub status: String,
     pub goal: i64,
+    #[serde(default = "default_goal_unit")]
+    pub goal_unit: String,
     #[serde(default = "manuscript_role")]
     pub role: String,
     #[serde(default)]

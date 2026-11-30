@@ -6,7 +6,6 @@ import { usePresenceValue } from '../../components/Presence';
 import type { NoteActivityController } from '../../notes/useNoteActivity';
 import { request } from '../../platform/client';
 import { t } from '../../i18n';
-import { marginLayout } from '../marginLayout';
 import { useMarginPins } from '../useMarginPins';
 import type { DocumentaryMargin } from './DocumentaryMargin';
 
@@ -19,7 +18,6 @@ interface RailInput extends Pick<MarginProps, 'card' | 'groupOpen' | 'setGroupOp
   activity: Pick<NoteActivityController, 'record'>;
   bounds: MarginProps['workspaceMarginBounds'];
   groups: NonNullable<MarginProps['sourcePresence']['value']>;
-  annotationsOpen: boolean;
   memory: Pick<MemoryController, 'top' | 'suggestion' | 'result'>;
 }
 export function useDocumentaryRail({
@@ -34,7 +32,6 @@ export function useDocumentaryRail({
   bounds,
   groups,
   memory,
-  annotationsOpen,
 }: RailInput) {
   const [associated, setAssociated] = useState<Set<string>>(new Set());
   const [associationVersion, setAssociationVersion] = useState(0);
@@ -74,14 +71,6 @@ export function useDocumentaryRail({
     observer?.observe(panel);
     return () => observer?.disconnect();
   }, [card?.source.id]);
-  const railGroups = marginLayout(
-    sourcePresence.value ?? [],
-    groupOpen,
-    cardPresence.value?.source.id,
-    expandedHeight,
-    groupHeights,
-  );
-
   useEffect(() => {
     let alive = true;
     setAssociated(new Set());
@@ -98,10 +87,6 @@ export function useDocumentaryRail({
       alive = false;
     };
   }, [project?.path, active, continuous, associationVersion]);
-  const contextTop =
-    memory.top === null
-      ? null
-      : Math.max(memory.top, ...railGroups.map((g) => g.top + g.height + 36)) - railScroll;
   const recallSection =
     memory.suggestion?.kind === 'recall' ? memory.suggestion.passage.section : null;
   const suggestionExcerpt =
@@ -120,14 +105,10 @@ export function useDocumentaryRail({
   const railLeft = bounds ? Math.max(bounds.right + 32, innerWidth - 215) : 0;
   const railWidth = Math.max(0, Math.min(190, innerWidth - railLeft - 25));
   const railVisible = !!bounds && railWidth >= 150;
-  const contextVisible =
-    !annotationsOpen &&
-    railVisible &&
-    contextTop !== null &&
-    contextTop + (suggestionExcerpt ? 125 : 80) < (bounds?.bottom ?? 0);
   return {
     railVisible,
-    contextVisible,
+    memoryTop: memory.top,
+    groupHeights,
     suggestionTitle,
     pinIds,
     pinSource,
@@ -138,7 +119,6 @@ export function useDocumentaryRail({
       workspaceMarginBounds: bounds,
       railLeft,
       railWidth,
-      railGroups,
       sourcePresence,
       cardPresence,
       groupOpen,
@@ -148,7 +128,6 @@ export function useDocumentaryRail({
       expandedHeight,
       associated,
       marginPins,
-      contextTop,
       railScroll,
       suggestionExcerpt,
     },

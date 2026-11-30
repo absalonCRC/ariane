@@ -4,20 +4,20 @@ use crate::{
 };
 use rusqlite::{Connection, OptionalExtension, Row};
 pub fn sections(c: &Connection) -> Result<Vec<Section>> {
-    let mut q = c.prepare("SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids FROM sections WHERE trashed=0 ORDER BY position,id").app()?;
+    let mut q = c.prepare("SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids,goal_unit FROM sections WHERE trashed=0 ORDER BY position,id").app()?;
     let rows = q.query_map([], row_section).app()?;
     rows.collect::<std::result::Result<Vec<_>, _>>().app()
 }
 
 pub fn all_sections(c: &Connection) -> Result<Vec<Section>> {
-    let mut q=c.prepare("SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids FROM sections ORDER BY position,id").app()?;
+    let mut q=c.prepare("SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids,goal_unit FROM sections ORDER BY position,id").app()?;
     let rows = q.query_map([], row_section).app()?;
     rows.collect::<std::result::Result<Vec<_>, _>>().app()
 }
 
 pub fn section(c: &Connection, id: &str) -> Result<Option<Section>> {
     super::validate_id(id)?;
-    c.query_row("SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids FROM sections WHERE id=? AND trashed=0", [id], row_section)
+    c.query_row("SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids,goal_unit FROM sections WHERE id=? AND trashed=0", [id], row_section)
         .optional().app()
 }
 
@@ -61,6 +61,7 @@ pub(crate) fn row_section(r: &Row<'_>) -> rusqlite::Result<Section> {
         synopsis: r.get(7)?,
         status: r.get(8)?,
         goal: r.get(9)?,
+        goal_unit: r.get(16)?,
         outline,
         role: r.get(11)?,
         trashed: r.get(12)?,

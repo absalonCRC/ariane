@@ -36,6 +36,21 @@ export function touchedSpans(spans: Span[], changes: ChangeDesc): Set<string> {
   return ids;
 }
 
+/** Text edits use half-open scene ranges so a boundary insertion belongs to one scene. */
+export function editedSpans(spans: Span[], changes: ChangeDesc): Set<string> {
+  const ids = new Set<string>();
+  changes.iterChangedRanges((from, to) => {
+    if (from === to) {
+      const span = spans.find((entry) => from >= entry.from && from < entry.to)
+        ?? spans.at(-1);
+      if (span) ids.add(span.id);
+      return;
+    }
+    for (const span of spans)
+      if (from < span.to && to > span.from) ids.add(span.id);
+  });
+  return ids;
+}
 
 
 /** Scene ownership is part of undo history, including edits spanning scenes. */

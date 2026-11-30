@@ -4,6 +4,21 @@ import { syntaxTree } from '@codemirror/language';
 import { t } from '../i18n';
 import { entityColor, entityKind, type SelectedEntity } from '../enrichment/entityTypes';
 
+export const setMarginMatch = StateEffect.define<{ from: number; to: number }[]>();
+export const marginMatches = StateField.define<{ from: number; to: number }[]>({
+  create: () => [],
+  update(value, tr) {
+    if (tr.docChanged || tr.reconfigured) value = [];
+    for (const effect of tr.effects) if (effect.is(setMarginMatch)) value = effect.value;
+    return value;
+  },
+  provide: (field) =>
+    EditorView.decorations.compute([field], (state) =>
+      Decoration.set(state.field(field).map(({ from, to }) =>
+        Decoration.mark({ class: 'cm-margin-match' }).range(from, to)), true),
+    ),
+});
+
 export const setEntityMarks = StateEffect.define<{
   mentions: SelectedEntity[];
   colors: Record<string, string>;

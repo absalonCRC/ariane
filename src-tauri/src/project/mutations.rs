@@ -65,10 +65,13 @@ pub fn add(root: &Path, parent: Option<String>, title: &str, kind: &str) -> Resu
 
 pub fn update(root: &Path, s: &Section) -> Result<Vec<Section>> {
     crate::project::with_lock(root, || {
+        if !["words", "characters", "sentences", "chapters"].contains(&s.goal_unit.as_str()) {
+            return Err("Unité d’objectif inconnue.".into());
+        }
         let c = database(root)?;
         c.execute(
-            "UPDATE sections SET title=?,synopsis=?,status=?,goal=? WHERE id=?",
-            params![s.title, s.synopsis, s.status, s.goal.max(0), s.id],
+            "UPDATE sections SET title=?,synopsis=?,status=?,goal=?,goal_unit=? WHERE id=?",
+            params![s.title, s.synopsis, s.status, s.goal.max(0), s.goal_unit, s.id],
         )
         .app()?;
         sections(&c)

@@ -181,6 +181,7 @@ pub fn apply(root: &Path, branch: &str, id: &str, action: PassageAction) -> Resu
             return Err("Annotation trop longue.".into());
         }
         Annotation {
+            margin: false,
             id,
             passage,
             peer,
@@ -235,7 +236,7 @@ mod tests {
             })
             .unwrap();
         let backup = Connection::open(copy).unwrap();
-        for (connection, version) in [(backup, 7), (database(root).unwrap(), 8)] {
+        for (connection, version) in [(backup, 7), (database(root).unwrap(), 9)] {
             assert_eq!(
                 connection
                     .pragma_query_value::<i64, _>(None, "user_version", |r| r.get(0))

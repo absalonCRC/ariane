@@ -82,7 +82,12 @@ export function Preparation({
             </select>
           </label>
           <label>
-            {t('Objectif de mots')}
+            {t('Objectif')} · {t({
+              words: 'mots',
+              characters: 'caractères',
+              sentences: 'phrases',
+              chapters: 'chapitres',
+            }[value.goalUnit ?? 'words'])}
             <input
               type="number"
               min="0"

@@ -8,6 +8,8 @@ pub use passages::{Passage, PassageAction, apply};
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Annotation {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub margin: bool,
     #[serde(default, skip_serializing_if="Option::is_none")]
     pub document: Option<DocumentAnchor>,
     pub id: String,
@@ -50,10 +52,10 @@ fn anchor(section: &Section, from: usize, to: usize) -> Result<(String,String,St
 }
 #[cfg(test)]
 pub fn create(root: &Path, section: &str, revision: i64, from: usize, to: usize, note: &str) -> Result<Annotation> {
-    create_linked(root,section,revision,from,to,note,None,None,None)
+    create_linked(root,section,revision,from,to,note,None,None,None,false)
 }
 #[allow(clippy::too_many_arguments)]
-pub fn create_linked(root: &Path, section: &str, revision: i64, from: usize, to: usize, note: &str, document: Option<DocumentAnchor>, branch: Option<&str>, request_id: Option<&str>) -> Result<Annotation> {
+pub fn create_linked(root: &Path, section: &str, revision: i64, from: usize, to: usize, note: &str, document: Option<DocumentAnchor>, branch: Option<&str>, request_id: Option<&str>, margin: bool) -> Result<Annotation> {
     if note.trim().is_empty() || note.len() > 20000 { return Err("Écrivez une annotation de moins de 20 000 caractères.".into()); }
     let mut c = database(root)?;
     let tx = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).app()?;
@@ -69,11 +71,11 @@ pub fn create_linked(root: &Path, section: &str, revision: i64, from: usize, to:
         if let Some(raw)=existing {
             let prior: Annotation=serde_json::from_str(&raw).app()?;
             if prior.passage.section==section && prior.passage.quote==quote && prior.passage.before==before && prior.passage.after==after &&
-                prior.document==document && prior.note==note.trim() {return Ok(prior)}
+                prior.document==document && prior.margin==margin && prior.note==note.trim() {return Ok(prior)}
             return Err("L’annotation a changé. Rechargez-la.".into());
         }
     }
-    let value = Annotation { document, id, passage: Passage {section: section.into(), quote, before, after, offset:Some(from), scene_revision:Some(revision),detached:false}, peer:None, receipt:None,
+    let value = Annotation { document, margin, id, passage: Passage {section: section.into(), quote, before, after, offset:Some(from), scene_revision:Some(revision),detached:false}, peer:None, receipt:None,
         note: note.trim().into(), done: false, created: chrono::Utc::now().to_rfc3339(), revision: 0 };
     tx.execute("INSERT INTO annotations VALUES(?,?)",params![value.id, serde_json::to_string(&value).app()?]).app()?;
     tx.commit().app()?; Ok(value)
@@ -110,9 +112,12 @@ mod tests {
         assert!(create(dir.path(),id,1,6,7,"Emoji coupé").is_err());
         let a = create(dir.path(),id,1,0,5,"Vérifier la date").unwrap();
         assert_eq!(a.passage.quote,"Élise");
+        assert!(serde_json::to_value(&a).unwrap().get("margin").is_none());
         update(dir.path(),&a.id,0,"Date confirmée",true).unwrap();
         assert!(update(dir.path(),&a.id,0,"Ancien brouillon",false).is_err());
         assert!(list(dir.path()).unwrap()[0].done);
+        let margin = create_linked(dir.path(), id, 1, 0, 16, "Relire", None, Some("main"), None, true).unwrap();
+        assert!(list(dir.path()).unwrap().iter().any(|note| note.id == margin.id && note.margin));
         assert_eq!(super::super::load(dir.path()).unwrap().sections[0].text,"Élise 😀 revient.");
     }
 }
@@ -171,10 +176,10 @@ mod relocation_tests {
         project::save(root,vec![TextPatch{writing_aids:None,id:id.clone(),revision:0,text:"Une phrase.".into(),outline:None}]).unwrap();
         let anchor=DocumentAnchor {version:1,source_id:"source".into(),vault_id:"vault".into(),path:"Feuille.pdf".into(),
             fingerprint:"empreinte".into(),page:2,rectangles:vec![[0.1,0.2,0.4,0.3]],quote:"extrait".into(),before:"".into(),after:"".into()};
-        assert!(create_linked(root,id,1,0,3,"Note",Some(anchor.clone()),Some("ancienne"),None).is_err());
+        assert!(create_linked(root,id,1,0,3,"Note",Some(anchor.clone()),Some("ancienne"),None,false).is_err());
         assert!(list(root).unwrap().is_empty());
-        let a=create_linked(root,id,1,0,3,"Note",Some(anchor),Some("main"),Some("a27cf040-fe73-414c-982f-8db7a0358644")).unwrap();
-        assert_eq!(create_linked(root,id,1,0,3,"Note",a.document.clone(),Some("main"),Some(&a.id)).unwrap().id,a.id);
+        let a=create_linked(root,id,1,0,3,"Note",Some(anchor),Some("main"),Some("a27cf040-fe73-414c-982f-8db7a0358644"),false).unwrap();
+        assert_eq!(create_linked(root,id,1,0,3,"Note",a.document.clone(),Some("main"),Some(&a.id),false).unwrap().id,a.id);
         assert_eq!(list(root).unwrap().len(),1);
         let v=crate::history::capture(root,"Ancre",Some(id.clone())).unwrap();
         let b=update(root,&a.id,0,"Note modifiée",true).unwrap();
@@ -205,7 +210,7 @@ mod relocation_tests {
         };
         let revision = project::load(root).unwrap().sections[0].revision;
         let linked = create_linked(
-            root, id, revision, 4, 10, "Relire", Some(replacement.clone()), Some(&variant), None,
+            root, id, revision, 4, 10, "Relire", Some(replacement.clone()), Some(&variant), None, false,
         ).unwrap();
         let changed = project::manuscript::apply(root, op.clone()).unwrap();
         let relocated = || list(root).unwrap().into_iter().find(|item| item.id == linked.id).unwrap();

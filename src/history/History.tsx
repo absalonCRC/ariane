@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { usePhraseAlignment } from './usePhraseAlignment';
 import { ComparisonRows } from './ComparisonRows';
+import { ComparisonFormulations } from './ComparisonFormulations';
 import { WorkspacePageHeading } from '../components/WorkspacePageHeading';
 import { localizeMessage, t, localeTag } from '../i18n';
 import { createPortal } from 'react-dom';
@@ -483,6 +484,9 @@ export function History(p: HistoryProps) {
                   {selected && metadata.length > 0 && (
                     <p className="history-metadata">{metadata.join(' · ')}</p>
                   )}
+                  {selected && <ComparisonFormulations left={selected.left} right={selected.right}
+                    leftName={loaded.left?.name ?? t('Texte actuel')}
+                    rightName={loaded.right?.name ?? t('Texte actuel')} />}
                   {identicalText && (
                     <div className="history-identical">
                       <p role="status">

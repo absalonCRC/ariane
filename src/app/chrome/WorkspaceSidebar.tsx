@@ -34,10 +34,12 @@ type Props = Pick<
       ReturnType<typeof useWorkspacePages>,
       'inboxOpen' | 'setInboxOpen' | 'pageSurface' | 'closePage' | 'selectFromChrome'
     >;
+    focusActive: boolean;
     doc: Pick<ProjectController, 'ref' | 'settings' | 'configure' | 'settingsRef' | 'flush'>;
   };
 export function WorkspaceSidebar({
   binder,
+  focusActive,
   setBinder,
   appearance,
   pages,
@@ -54,6 +56,7 @@ export function WorkspaceSidebar({
     <>
       <SidebarDock
         expanded={binder}
+        themeOnly={focusActive}
         dark={appearance.dark}
         busy={tree.busy}
         onToggleTheme={() => appearance.change(appearance.dark ? 'light' : 'dark')}

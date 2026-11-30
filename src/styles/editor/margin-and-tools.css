@@ -4,6 +4,80 @@
   right: 0;
   pointer-events: auto;
 }
+.margin-annotation-add {
+  position: absolute;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 24px;
+  padding: 0;
+  color: var(--theme-quiet);
+  opacity: 0;
+}
+.margin-annotation-add:is([data-hovered='true'], :hover, :focus-visible):not(:disabled) {
+  opacity: 1;
+}
+.margin-annotation-add:is(:hover, :focus-visible) {
+  color: var(--theme-ink);
+  background: transparent;
+  outline-offset: -1px;
+}
+.margin-annotation-add:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.margin-annotation-content {
+  display: grid;
+  gap: 3px;
+  padding: 2px 12px 2px 14px;
+  color: var(--ink);
+  font: 12px/18px var(--ui);
+  text-align: left;
+}
+.margin-annotation-content p {
+  margin: 0;
+  color: color-mix(in srgb, var(--ink) 68%, var(--theme-paper, #fff));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.margin-annotation-content p:hover {
+  color: var(--ink);
+}
+.margin-annotation-edit {
+  display: grid;
+}
+.margin-annotation-edit::after,
+.margin-annotation-edit textarea {
+  grid-area: 1 / 1;
+  padding: 0;
+  border: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.margin-annotation-edit::after {
+  content: attr(data-text) ' ';
+  visibility: hidden;
+}
+.margin-annotation-edit textarea {
+  --control-radius: 0px;
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 !important;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  overflow: hidden;
+}
+.margin-annotation-edit textarea:focus-visible {
+  outline: none;
+}
 .source-label {
   display: flex;
   flex-direction: column;
@@ -390,24 +464,6 @@ input[type='range'] {
   .settings-control[data-open='true'] .settings > * {
     transition: none;
   }
-}
-.goal-track {
-  width: 55px;
-  height: 2px;
-  background: var(--theme-hover, #eee);
-}
-.goal-status {
-  position: absolute;
-  bottom: 50px;
-  left: 28px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.goal-track i {
-  display: block;
-  height: 2px;
-  background: var(--theme-muted, #888);
 }
 .with-reader .manuscript-column {
   width: min(680px, calc(100% - 80px));

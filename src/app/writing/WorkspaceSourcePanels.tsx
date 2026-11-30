@@ -72,7 +72,7 @@ export function WorkspaceSourcePanels({
             marginPin={marginPinFor(card.source)}
             sections={p.sections}
             contentVersion={`${doc.status}:${doc.generation}`}
-            onOccurrence={(hit) => void locateSourceMatch(hit, hit.matched)}
+            onOccurrence={(hit) => void locateSourceMatch(hit, hit.matched, 'source')}
             citationStyle={doc.settings.citationStyle}
             colors={doc.settings.entityColors}
             onRegister={(s, t) => registerCitation(s, t).catch(fail)}
@@ -144,7 +144,7 @@ export function WorkspaceSourcePanels({
             marginPin={marginPinFor(reader)}
             sections={p.sections}
             contentVersion={`${doc.status}:${doc.generation}`}
-            onOccurrence={(hit) => void locateSourceMatch(hit, hit.matched)}
+            onOccurrence={(hit) => void locateSourceMatch(hit, hit.matched, 'source')}
             onCite={(quote) => cite(reader, quote)}
             onClose={() => {
               setReader(null);

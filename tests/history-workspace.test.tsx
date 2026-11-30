@@ -181,6 +181,19 @@ it('keeps a title change visible when the manuscript text matches', async () => 
   expect(host.querySelector('.history-diff-scroll')).toBeNull();
 });
 
+it('shows the saved reformulations on each side even when the manuscript text is identical', async () => {
+  const aid = { id: 'trial', kind: 'trial' as const, from: 0, quote: scene.text, value: 'Élise attend.' };
+  const snapshot = { ...version, sections: [{ ...scene, writingAids: [aid] }] };
+  request.mockImplementation(async (cmd: string) =>
+    cmd === 'versions' ? [snapshot] : cmd === 'version' ? snapshot : undefined,
+  );
+  await render({ ...project, sections: [{ ...scene, writingAids: [{ ...aid, value: 'Élise reste sur le quai.' }] }] });
+  expect(host.querySelector('.history-metadata')?.textContent).toBe('Reformulations modifiées');
+  const columns = host.querySelectorAll('.history-formulations section');
+  expect(columns[0].textContent).toContain('Élise attend.');
+  expect(columns[1].textContent).toContain('Élise reste sur le quai.');
+});
+
 it('identifies a newly added empty scene', async () => {
   const added = { ...scene, id: 'new', title: 'Page blanche', text: '' };
   await render({ ...project, sections: [scene, added] }, added.id);

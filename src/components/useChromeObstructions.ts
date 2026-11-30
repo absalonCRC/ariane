@@ -9,7 +9,6 @@ const controls = [
   '.writing-counter',
   '.depth-control',
   '.settings-control',
-  '.goal-status',
   '.binder-footer-actions',
 ].join(', ');
 

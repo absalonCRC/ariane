@@ -3,6 +3,29 @@ use crate::project::{add, create, reorder, resolve_external};
 use rusqlite::Connection;
 use std::fs;
 #[test]
+fn migrates_old_word_goals_and_preserves_unit_in_versions() {
+    let d = tempfile::tempdir().unwrap();
+    create(d.path(), "A").unwrap();
+    let c = database(d.path()).unwrap();
+    c.execute_batch("UPDATE sections SET goal=450; ALTER TABLE sections DROP COLUMN goal_unit; PRAGMA user_version=8;").unwrap();
+    drop(c);
+    let migrated = load(d.path()).unwrap();
+    assert_eq!(migrated.sections[0].goal, 450);
+    assert_eq!(migrated.sections[0].goal_unit, "words");
+    assert!(fs::read_dir(d.path().join("recuperation")).unwrap().any(|entry| {
+        entry.unwrap().file_name().to_string_lossy().starts_with("avant-unites-objectifs-")
+    }));
+    let mut scene = migrated.sections[0].clone();
+    scene.goal_unit = "characters".into();
+    crate::project::update(d.path(), &scene).unwrap();
+    let saved = crate::history::capture(d.path(), "Objectif", None).unwrap();
+    scene.goal_unit = "sentences".into();
+    crate::project::update(d.path(), &scene).unwrap();
+    let restored = crate::history::restore(d.path(), &saved.id).unwrap();
+    assert_eq!(restored.sections[0].goal, 450);
+    assert_eq!(restored.sections[0].goal_unit, "characters");
+}
+#[test]
 fn rejects_database_ids_that_escape_the_project() {
     let parent = tempfile::tempdir().unwrap();
     let root = parent.path().join("project");

@@ -27,6 +27,7 @@ export type PassageAction =
   | { kind: 'reattach'; selection: PassageAnchor; destination: boolean; revision: number };
 
 export interface Annotation extends PassageAnchor {
+  margin?: boolean;
   document?: DocumentAnchor;
   peer?: PassageAnchor;
   id: string;

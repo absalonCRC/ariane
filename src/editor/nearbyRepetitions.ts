@@ -2,6 +2,7 @@ import { Prec, StateEffect, StateField, type EditorState } from '@codemirror/sta
 import { Decoration, EditorView, keymap } from '@codemirror/view';
 import type { Span } from './composite';
 import { normalizedTerm } from './normalizedSearch';
+import { immersiveWriting } from './focus';
 
 const wordPattern = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’‘ʼ][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*/gu;
 const clear = StateEffect.define<void>();
@@ -49,6 +50,7 @@ export function nearbyRepetitions(sectionField: StateField<Span[]>) {
       if (
         transaction.docChanged ||
         transaction.state.readOnly ||
+        transaction.state.facet(immersiveWriting) ||
         transaction.effects.some((effect) => effect.is(clear))
       )
         return Decoration.none;

@@ -18,6 +18,7 @@ import './profile.css';
 export function WriterProfile({
   project,
   activity,
+  goalProgress,
   selected,
   onClose,
   onResume,
@@ -26,6 +27,7 @@ export function WriterProfile({
 }: {
   project: Project;
   activity?: WritingActivityStore;
+  goalProgress?: string;
   selected?: Section;
   onClose: () => void;
   onResume: () => void;
@@ -116,6 +118,7 @@ export function WriterProfile({
               </div>
             </form>
           )}
+          {activity && <ActivityCalendar activity={activity} goalProgress={goalProgress} />}
           <div className="profile-columns">
             <div className="profile-manuscript">
               <section aria-labelledby="profile-manuscript-title">
@@ -148,7 +151,7 @@ export function WriterProfile({
                 </dl>
                 <div className="profile-goal">
                   <div>
-                    <h3>{t('Objectifs du manuscrit')}</h3>
+                    <h3>{t('Objectifs en mots du manuscrit')}</h3>
                     <span>{summary.goal ? `${percent} %` : t('À votre rythme')}</span>
                   </div>
                   {summary.goal ? (
@@ -156,7 +159,7 @@ export function WriterProfile({
                       <progress
                         max={summary.goal}
                         value={summary.goalWords}
-                        aria-label={t('Objectifs du manuscrit')}
+                        aria-label={t('Objectifs en mots du manuscrit')}
                       />
                       <p>
                         {t('{0} / {1} mots · {2} scènes avec un objectif', {
@@ -202,7 +205,6 @@ export function WriterProfile({
               </p>
             </aside>
           </div>
-          {activity && <ActivityCalendar activity={activity} />}
         </div>
       </div>
     </WorkspaceScreen>

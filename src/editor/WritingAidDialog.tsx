@@ -1,11 +1,14 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import type { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { Check, Undo2, X } from 'lucide-react';
 import { Dialog } from '../components/Dialog';
 import { t } from '../i18n';
-import { blankMarker, writingAidLimit } from '../project/writingAids';
+import { blankMarker, formulationColors, writingAidLimit } from '../project/writingAids';
 import type { Span } from './composite';
+import { SelectionExtension } from './SelectionExtension';
 import {
+  adoptWritingTrial,
   changeAid,
   editorAids,
   reattachAid,
@@ -16,18 +19,27 @@ import {
 
 export type WritingAidCommand = 'blank-insert' | 'blank-fill' | 'trial-start' | 'writing-aids';
 
-type Capture = { doc: Text; from: number; to: number; section: string; quote: string };
+export type Capture = { doc: Text; from: number; to: number; section: string; quote: string };
 type AidKey = { section: string; id: string };
-type Panel =
+export type WritingAidPanel =
   | { kind: 'insert' | 'fill'; capture: Capture }
+  | { kind: 'trials'; capture: Capture }
   | { kind: 'list'; capture: Capture | null }
   | { kind: 'aid'; key: AidKey; capture: Capture | null };
 
-function atSelection(view: EditorView, spans: Span[]): Capture | null {
-  const { from, to } = view.state.selection.main;
+export function captureRange(
+  view: EditorView,
+  spans: Span[],
+  from: number,
+  to: number,
+): Capture | null {
   const span = [...spans].reverse().find((span) => span.from <= from && span.to >= to);
   const quote = view.state.sliceDoc(from, to);
   return span ? { doc: view.state.doc, from, to, section: span.id, quote } : null;
+}
+function atSelection(view: EditorView, spans: Span[]): Capture | null {
+  const { from, to } = view.state.selection.main;
+  return captureRange(view, spans, from, to);
 }
 
 function selectedBlank(view: EditorView, spans: Span[]): Capture | null {
@@ -58,7 +70,7 @@ export function openWritingAid(
   view: EditorView,
   spans: Span[],
   command: WritingAidCommand,
-): Panel | null {
+): WritingAidPanel | null {
   if (view.state.readOnly || view.composing) return null;
   const captured = atSelection(view, spans);
   if (command === 'writing-aids') return { kind: 'list', capture: captured };
@@ -76,15 +88,26 @@ export function openWritingAid(
     const capture = selectedBlank(view, spans);
     return capture ? { kind: 'fill', capture } : null;
   }
+  if (trialsAt(view, captured).some((aid) => aid.value.trim()))
+    return { kind: 'trials', capture: captured };
   if (!canTry(captured)) return null;
-  const existing = editorAids(view.state).find(
+  return newTrial(view, captured);
+}
+
+function trialsAt(view: EditorView, captured: Capture) {
+  return editorAids(view.state).filter(
     (aid) =>
       aid.kind === 'trial' &&
       aid.section === captured.section &&
       aid.from === captured.from &&
       aid.quote === captured.quote,
   );
-  const aid: EditorAid = existing ?? {
+}
+
+function newTrial(view: EditorView, captured: Capture): WritingAidPanel {
+  const draft = trialsAt(view, captured).find((aid) => !aid.value.trim());
+  if (draft) return { kind: 'aid', key: draft, capture: captured };
+  const aid: EditorAid = {
     id: crypto.randomUUID(),
     kind: 'trial',
     from: captured.from,
@@ -92,7 +115,7 @@ export function openWritingAid(
     quote: captured.quote,
     value: '',
   };
-  if (!existing) changeAid(view, aid);
+  changeAid(view, aid);
   return { kind: 'aid', key: aid, capture: captured };
 }
 
@@ -104,14 +127,16 @@ export function WritingAidDialog({
   onClose,
   onError,
   reveal,
+  toolbar,
 }: {
-  panel: Panel;
+  panel: WritingAidPanel;
   editor: RefObject<EditorView | null>;
   spans: Span[];
-  onSelect: (panel: Panel) => void;
-  onClose: () => void;
+  onSelect: (panel: WritingAidPanel) => void;
+  onClose: (restoreFocus?: boolean) => void;
   onError: (message: string) => void;
   reveal: (aid: EditorAid) => void;
+  toolbar?: ReactNode;
 }) {
   const [alternative, setAlternative] = useState(true);
   const [value, setValue] = useState('');
@@ -160,6 +185,49 @@ export function WritingAidDialog({
     }
     if (writeWithAid(view, from, from + blankMarker.length, value, blankAid, true)) onClose();
   };
+  if (panel.kind === 'trials' && view) {
+    const target = panel.capture;
+    const options = trialsAt(view, target).filter((entry) => entry.value.trim());
+    const colors = formulationColors([target.quote, ...options.map((entry) => entry.value)]);
+    return (
+      <SelectionExtension
+        view={view}
+        from={target.from}
+        to={target.to}
+        title={t('Reformulations')}
+        toolbar={toolbar}
+        onClose={onClose}
+      >
+        <div className="selection-extension-heading">
+          <span>{t('Reformulations')}</span>
+          <button type="button" aria-label={t('Fermer')} onClick={() => onClose()}>
+            <X size={15} />
+          </button>
+        </div>
+        <ul className="selection-passage-list">
+          {options.map((entry) => (
+            <li key={entry.id}>
+              <button
+                type="button"
+                style={{ color: colors.get(entry.value) }}
+                onClick={() => onSelect({ kind: 'aid', key: entry, capture: target })}
+              >
+                {entry.value}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button
+          data-initial-focus
+          type="button"
+          className="selection-passage-add"
+          onClick={() => (current(target) ? onSelect(newTrial(view, target)) : stale())}
+        >
+          {t('Nouvelle formulation')}
+        </button>
+      </SelectionExtension>
+    );
+  }
   if (panel.kind === 'list') {
     return (
       <Dialog title={t('Repères d’écriture')} modal onClose={onClose}>
@@ -254,6 +322,7 @@ export function WritingAidDialog({
                   (entry) =>
                     entry.section === capture.section &&
                     entry.kind === aid.kind &&
+                    aid.kind === 'blank' &&
                     entry.from === capture.from &&
                     entry.quote === capture.quote,
                 )
@@ -275,71 +344,94 @@ export function WritingAidDialog({
       </Dialog>
     );
   }
-  if (isTrial && aid) {
+  if (view && isTrial && aid.from !== null) {
+    const field = {
+      'aria-label': t('Autre formulation'),
+      placeholder: t('Autre formulation'),
+      value: aid.value,
+      maxLength: writingAidLimit,
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        if (view.state.readOnly) return;
+        changeAid(view, { ...aid, value: event.target.value });
+        setAlternative(true);
+      },
+    };
     return (
-      <Dialog title={t('Essai de formulation')} onClose={onClose}>
-        <div className="writing-trial-controls">
-          <div className="writing-trial-switch" role="group" aria-label={t('Formulation affichée')}>
-            <button
-              className="soft"
-              aria-pressed={!alternative}
-              onClick={() => setAlternative(false)}
+      <SelectionExtension
+        view={view}
+        from={aid.from}
+        to={aid.from + aid.quote.length}
+        title={t('Essai de formulation')}
+        toolbar={toolbar}
+        onClose={onClose}
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!aid.value.trim() || aid.value === aid.quote || view.composing) return;
+            if (
+              view.state.readOnly ||
+              aid.from === null ||
+              view.state.sliceDoc(aid.from, aid.from + aid.quote.length) !== aid.quote
+            )
+              return stale();
+            if (adoptWritingTrial(view, aid)) onClose();
+            else stale();
+          }}
+        >
+          <div className="writing-trial-heading">
+            <span>{t('Essai de formulation')}</span>
+            <div
+              className="writing-trial-switch"
+              role="group"
+              aria-label={t('Formulation affichée')}
             >
-              {t('Original')}
-            </button>
-            <button
-              className="soft"
-              aria-pressed={alternative}
-              onClick={() => setAlternative(true)}
-            >
-              {t('Essai')}
+              <button
+                type="button"
+                aria-pressed={!alternative}
+                onClick={() => setAlternative(false)}
+              >
+                {t('Original')}
+              </button>
+              <button type="button" aria-pressed={alternative} onClick={() => setAlternative(true)}>
+                {t('Essai')}
+              </button>
+            </div>
+            <button type="button" aria-label={t('Fermer')} onClick={() => onClose()}>
+              <X size={15} aria-hidden="true" />
             </button>
           </div>
-          <p className="writing-aid-quote">{aid.quote}</p>
-          <label className="writing-aid-field">
-            {t('Autre formulation')}
-            <input
-              value={aid.value}
-              maxLength={writingAidLimit}
-              onChange={(event) => {
-                if (view && !view.state.readOnly) {
-                  changeAid(view, { ...aid, value: event.target.value });
-                  setAlternative(true);
+          <div className="writing-trial-input">
+            <textarea
+              {...field}
+              rows={1}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
                 }
               }}
             />
-          </label>
-          <div className="dialog-actions">
             <button
-              className="soft"
+              type="button"
+              aria-label={t('Garder l’original')}
               onClick={() => {
-                if (view && !view.state.readOnly) changeAid(view, aid, true, true);
+                if (!view.state.readOnly) changeAid(view, aid, true, true);
                 onClose();
               }}
             >
-              {t('Garder l’original')}
+              <Undo2 size={15} aria-hidden="true" />
             </button>
             <button
-              className="primary"
-              disabled={!aid.value.trim()}
-              onClick={() => {
-                if (
-                  !view ||
-                  view.state.readOnly ||
-                  view.composing ||
-                  aid.from === null ||
-                  view.state.sliceDoc(aid.from, aid.from + aid.quote.length) !== aid.quote
-                )
-                  return stale();
-                if (writeWithAid(view, aid.from, aid.from + aid.quote.length, aid.value, aid, true))
-                  onClose();
-              }}
+              type="submit"
+              aria-label={t('Adopter l’essai')}
+              disabled={!aid.value.trim() || aid.value === aid.quote}
             >
-              {t('Adopter l’essai')}
+              <Check size={16} aria-hidden="true" />
             </button>
           </div>
-        </div>
-      </Dialog>
+        </form>
+      </SelectionExtension>
     );
   }
   return (

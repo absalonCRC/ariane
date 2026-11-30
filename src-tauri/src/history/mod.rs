@@ -32,7 +32,7 @@ pub(super) struct Snapshot {
     pub annotations: Option<Vec<(String,String)>>,
 }
 const PROJECT_SESSION_KEYS: &[&str] = &[
-    "projectGoal", "sessionGoal", "sessionClosed", "sessionWords", "showGoals", "tomorrow", "lastEdit",
+    "projectGoal", "sessionGoal", "sessionClosed", "sessionWords", "sessionWrittenChapters", "sessionChapterGoal", "goalDisplay", "showGoals", "tomorrow", "lastEdit",
 ];
 
 pub(super) fn unpack(payload: &str) -> Result<Snapshot> {
@@ -65,7 +65,7 @@ pub fn capture(root: &Path, name: &str, scope: Option<String>) -> Result<Version
 pub(super) fn snapshot(c: &Connection, scope: &Option<String>) -> Result<Snapshot> {
     let sections = if let Some(id) = &scope {
         project::validate_id(id)?;
-        let mut q = c.prepare("WITH RECURSIVE chosen(id) AS (SELECT id FROM sections WHERE id=? UNION SELECT s.id FROM sections s JOIN chosen ON s.parent=chosen.id) SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids FROM sections WHERE id IN chosen ORDER BY position,id").app()?;
+        let mut q = c.prepare("WITH RECURSIVE chosen(id) AS (SELECT id FROM sections WHERE id=? UNION SELECT s.id FROM sections s JOIN chosen ON s.parent=chosen.id) SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids,goal_unit FROM sections WHERE id IN chosen ORDER BY position,id").app()?;
         let rows = q.query_map([id], project::row_section).app()?;
         rows.collect::<std::result::Result<Vec<_>,_>>().app()?
     } else { project::all_sections(c)? };
@@ -279,6 +279,7 @@ mod tests {
         let restored = restore(d.path(), "legacy").unwrap();
         assert_eq!(restored.sections[0].text, "legacy");
         assert_eq!(restored.sections[0].outline, None);
+        assert_eq!(restored.sections[0].goal_unit, "words");
     }
     #[test]
     fn restores_text_and_keeps_current_history() {

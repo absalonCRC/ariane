@@ -56,6 +56,7 @@ it('handles malformed local identity and persists an edited pen name independent
             recovered: false,
           }}
           activity={new WritingActivityStore(localStorage, fail)}
+          goalProgress="Projet 3/12 · Séance 3/5"
           onClose={close}
           onResume={resumeWriting}
           onError={fail}
@@ -67,7 +68,8 @@ it('handles malformed local identity and persists an edited pen name independent
     const resume = host.querySelector<HTMLButtonElement>('.profile-resume button')!;
     const calendar = host.querySelector('#writing-calendar-title')!;
     expect(projectName.compareDocumentPosition(resume)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(resume.compareDocumentPosition(calendar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(calendar.compareDocumentPosition(projectName)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(host.querySelector('.calendar-goals')?.textContent).toBe('Projet 3/12 · Séance 3/5');
     await act(async () => resume.click());
     expect(resumeWriting).toHaveBeenCalledOnce();
     const edit = [...host.querySelectorAll('button')].find(

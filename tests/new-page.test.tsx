@@ -162,7 +162,7 @@ it('navigates to an entity occurrence while keeping its source readable and requ
       excerpt: 'Élise arrive.',
     };
     await act(async () => {
-      await workspace.locateSourceMatch(hit, 'Élise');
+      await workspace.locateSourceMatch(hit, 'Élise', 'source');
     });
     await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
     expect(workspace.reader).toBe(source);
@@ -170,7 +170,7 @@ it('navigates to an entity occurrence while keeping its source readable and requ
     expect(workspace.active).toBe('target');
     expect(workspace.binder).toBe(true);
     expect(workspace.revealInBinder).toBeGreaterThan(0);
-    expect(reveal).toHaveBeenCalledWith('target', 9, 'Élise');
+    expect(reveal).toHaveBeenCalledWith('target', 9, 'Élise', 'source');
   } finally {
     await act(async () => root.unmount());
   }

@@ -207,7 +207,7 @@ pub(super) fn replace(c: &Connection, root: &Path, state: &Snapshot) -> Result<(
 CREATE TABLE IF NOT EXISTS margin_pins(section TEXT NOT NULL,source TEXT NOT NULL,PRIMARY KEY(section,source)); DELETE FROM margin_pins;").app()?;
     for s in &state.sections {
         let revision = revision_floor;
-        c.execute("INSERT INTO sections(id,parent,title,kind,position,text,revision,synopsis,status,goal,mirror,outline,role,trashed,included,tag_ids,writing_aids) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",params![s.id,s.parent,s.title,s.kind,s.position,s.text,revision,s.synopsis,s.status,s.goal,bases[&s.id],s.outline.as_ref().map(serde_json::to_string).transpose().app()?,s.role,s.trashed,s.included,serde_json::to_string(&s.tag_ids).app()?,serde_json::to_string(&s.writing_aids).app()?]).app()?;
+        c.execute("INSERT INTO sections(id,parent,title,kind,position,text,revision,synopsis,status,goal,mirror,outline,role,trashed,included,tag_ids,writing_aids,goal_unit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",params![s.id,s.parent,s.title,s.kind,s.position,s.text,revision,s.synopsis,s.status,s.goal,bases[&s.id],s.outline.as_ref().map(serde_json::to_string).transpose().app()?,s.role,s.trashed,s.included,serde_json::to_string(&s.tag_ids).app()?,serde_json::to_string(&s.writing_aids).app()?,s.goal_unit]).app()?;
         if s.kind == "scene" && !s.trashed {
             c.execute(
                 "INSERT INTO mirror_pending(id,base) VALUES(?,?)",

@@ -1,6 +1,7 @@
 import type { WritingAid } from './writingAids';
 import type { Settings } from './settings';
 import type { SmartTag } from './smartTags';
+export type GoalUnit = 'words' | 'characters' | 'sentences' | 'chapters';
 export interface OutlineNode {
   properties?: import('./lineProperties').LineProperties;
   propertyConflicts?: Record<string, import('./lineProperties').PropertyValue[]>;
@@ -28,6 +29,7 @@ export interface Section {
   synopsis: string;
   status: string;
   goal: number;
+  goalUnit?: GoalUnit;
   outline?: Outline | null;
   role?: 'manuscript' | 'note';
   trashed?: boolean;

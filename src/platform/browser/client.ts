@@ -456,6 +456,7 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
             synopsis: incoming.synopsis,
             status: incoming.status,
             goal: incoming.goal,
+            goalUnit: incoming.goalUnit ?? 'words',
           }
         : s,
     );

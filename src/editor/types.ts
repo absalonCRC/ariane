@@ -5,23 +5,34 @@ import type { EntityBatch } from '../contracts/entities';
 import type { SelectedEntity } from '../enrichment/entityTypes';
 import type { Outline, Section } from '../contracts/project';
 import type { Settings } from '../contracts/settings';
-import type { SelectionAnchor } from '../components/SelectionToolbar';
+import type { SelectionActionsProps } from '../components/SelectionToolbar';
+import type { InlineAnnotationTools } from '../project/useInlineAnnotations';
 import type { WritingPoint } from '../contracts/writingSession';
 import { type SectionDraft } from '../project/draft';
 import { type SearchDirection } from './textSearch';
 import { type MarkdownFormat } from './formatMarkdown';
 import { type ReviewTarget } from './reviewTarget';
 import type { SmartTag } from '../contracts/smartTags';
+import type { AnnotationTarget } from '../project/annotations';
+export type MarginLineAnchor = Pick<AnnotationTarget, 'section' | 'from' | 'to'>;
 export interface VisibleText {
   cursor?: number;
   text: string;
   from: number;
   allowEnd: boolean;
-  paragraphs: { line: number; text: string; top: number; from?: number }[];
+  paragraphs: {
+    line: number;
+    text: string;
+    top: number;
+    from?: number;
+    marginAnchor?: MarginLineAnchor;
+  }[];
   bounds?: { top: number; bottom: number; right: number };
 }
 export interface EditorHandle {
+  captureMarginLine?: (anchor: MarginLineAnchor, preview: string) => AnnotationTarget | null;
   writingAid: (command: WritingAidCommand) => boolean;
+  annotateSelection?: () => boolean;
   captureSpeech: (onChange:()=>void)=>ReturnType<typeof import('./spokenSelection').captureSpeech>;
   revealPassage: (section: string, from: number, quote: string) => boolean;
   revealBlank: (section: string, from: number) => boolean;
@@ -37,6 +48,7 @@ export interface EditorHandle {
   holdCaretHeight?: () => () => boolean;
   passageTop: (section:string,offset:number)=>number|null;
   contextTop: (section: string, node: string | null) => number | null;
+  highlightMarginMatch: (section: string | null, node: string | null, terms: string[]) => void;
   restoreContext: (context: {
     section: string;
     node: string | null;
@@ -54,7 +66,7 @@ export interface EditorHandle {
   revealNode: (id: string) => boolean;
   findText: (query: string, direction?: SearchDirection) => void;
   clearTextSearch: () => void;
-  revealMatch: (section: string, from: number | null, query: string) => boolean;
+  revealMatch: (section: string, from: number | null, query: string, marker?: 'source') => boolean;
   format: (format: MarkdownFormat) => void;
   reviewTarget: () => ReviewTarget | null;
   structure: (
@@ -99,7 +111,10 @@ export interface EditorProps {
   lineHeightPreview?: number | null;
   sessionSettings?: () => Settings;
   onSessionChange?: (patch: Partial<Settings>) => void;
-  onWritingEdit?: (netWords: number) => void;
+  onWritingEdit?: (netWords: number, sections: Set<string>) => void;
   onSearchSources?: (text: string) => void;
-  onSelection?: (anchor: SelectionAnchor | null) => void;
+  selectionTools?: Pick<SelectionActionsProps, 'reading' | 'onListen' | 'needsVoice'> & {
+    hidden?: boolean;
+    annotations?: InlineAnnotationTools;
+  };
 }

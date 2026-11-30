@@ -10,10 +10,12 @@ import { focusTableCell } from '../liveTables';
 import { type Span } from '../composite';
 import { prepareTextInsertion } from '../insertion';
 import { documentBounds, documentScroller } from '../scrolling';
-import { findTextMatch, highlightTextMatch } from '../textSearch';
+import { findTextMatch, highlightTextMatch, markSourceOccurrence } from '../textSearch';
 import { formatMarkdown } from '../formatMarkdown';
 import { prepareCitationInsertion } from '../citationInsertion';
 import { reviewTarget } from '../reviewTarget';
+import { setMarginMatch } from '../entities';
+import { normalizedMatches } from '../normalizedSearch';
 interface RuntimeRefs {
   view: RefObject<EditorView | null>;
   outlineRef: RefObject<OutlineEditor | null>;
@@ -43,6 +45,25 @@ export function createEditorHandle({ view, outlineRef, spans, latest, writingAid
     return true;
   };
   return {
+    captureMarginLine(anchor, preview) {
+      const v = view.current;
+      const span = spans.current.find((s) => s.id === anchor.section);
+      if (!v || !span || latest.current.readOnly || v.composing) return null;
+      const start = span.from + anchor.from;
+      if (start >= span.to) return null;
+      const line = v.state.doc.lineAt(start);
+      if (line.from !== start || line.to !== span.from + anchor.to ||
+          !line.text.trim() || !line.text.startsWith(preview)) return null;
+      const text = line.text.slice(0, 10000).replace(/[\uD800-\uDBFF]$/, '');
+      return {
+        ...anchor,
+        to: anchor.from + text.length,
+        text,
+        original: v.state.sliceDoc(span.from, span.to),
+        margin: true,
+        requestId: crypto.randomUUID(),
+      };
+    },
     captureSpeech: (onChange)=>view.current && captureSpeech(view.current,onChange),
     writingAid,
     revealPassage,
@@ -113,6 +134,29 @@ export function createEditorHandle({ view, outlineRef, spans, latest, writingAid
       if(!v || !span || offset<0 || span.from+offset>span.to)return null;
       const y=v.coordsAtPos(span.from+offset)?.top, bounds=documentBounds(v);
       return y!==undefined && y>=bounds.top && y<bounds.bottom-70 ? y:null;
+    },
+    highlightMarginMatch(section, node, terms) {
+      const editor = view.current;
+      const outline = outlineRef.current;
+      if (!editor || !outline) return;
+      const span = spans.current.find((entry) => entry.id === section);
+      const nodes = editor.state.field(outline.field).nodes;
+      const index = nodes.findIndex((entry) => entry.section === section && entry.id === node);
+      const start = node ? nodes[index]?.from : span?.from;
+      const end = index >= 0 && nodes[index + 1]?.section === section
+        ? nodes[index + 1].from : span?.to;
+      const text = start !== undefined && end !== undefined ? editor.state.sliceDoc(start, end) : '';
+      const word = /[\p{L}\p{N}\p{M}_]/u;
+      const candidates = terms.flatMap((term) => normalizedMatches(text, term))
+        .filter(({ from, to }) =>
+          !(from > 0 && word.test(text[from - 1])) && !(to < text.length && word.test(text[to])))
+        .sort((a, b) => a.from - b.from || b.to - a.to);
+      const ranges: { from: number; to: number }[] = [];
+      for (const match of candidates) {
+        if (ranges.length && match.from < ranges[ranges.length - 1].to - (start ?? 0)) continue;
+        ranges.push({ from: start! + match.from, to: start! + match.to });
+      }
+      editor.dispatch({ effects: setMarginMatch.of(ranges) });
     },
     contextTop(section, node) {
       const v = view.current,
@@ -189,7 +233,7 @@ export function createEditorHandle({ view, outlineRef, spans, latest, writingAid
       if (node && outline) outline.reveal(v, node.id, false);
       highlightTextMatch(v, query, direction, false, match);
     },
-    revealMatch(section, from, query) {
+    revealMatch(section, from, query, marker) {
       const v = view.current,
         outline = outlineRef.current;
       const span = spans.current.find((s) => s.id === section);
@@ -205,7 +249,16 @@ export function createEditorHandle({ view, outlineRef, spans, latest, writingAid
         selection: { anchor: position },
         effects: EditorView.scrollIntoView(position, { y: 'center' }),
       });
-      highlightTextMatch(v, from === null ? '' : query, 'current', true);
+      if (marker === 'source') {
+        const to = position + query.length;
+        markSourceOccurrence(v,
+          from !== null && query && to <= span.to && v.state.sliceDoc(position, to) === query
+            ? { from: position, to }
+            : null,
+        );
+      } else {
+        highlightTextMatch(v, from === null ? '' : query, 'current', true);
+      }
       return true;
     },
     clearTextSearch: () => {

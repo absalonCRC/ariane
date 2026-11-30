@@ -1,6 +1,10 @@
 import { t } from '../i18n';
 import { diffArrays, diffWordsWithSpace } from 'diff';
 import type { Section } from '../contracts/project';
+export function formulations(section?: Section) {
+  return (section?.writingAids ?? []).filter((aid) => aid.kind === 'trial' && aid.value.trim());
+}
+
 export function sectionChanges(left?: Section, right?: Section): string[] {
   if (!left || !right) return [left ? t('Élément retiré') : t('Élément ajouté')];
   const changes: string[] = [];
@@ -13,9 +17,12 @@ export function sectionChanges(left?: Section, right?: Section): string[] {
     changes.push(t('Inclusion dans le manuscrit modifiée'));
   if (left.synopsis !== right.synopsis) changes.push(t('Synopsis modifié'));
   if (left.status !== right.status) changes.push(t('Statut modifié'));
-  if (left.goal !== right.goal) changes.push(t('Objectif modifié'));
+  if (left.goal !== right.goal || (left.goalUnit ?? 'words') !== (right.goalUnit ?? 'words'))
+    changes.push(t('Objectif modifié'));
   if (JSON.stringify(left.outline ?? null) !== JSON.stringify(right.outline ?? null))
     changes.push(t('Plan du texte modifié'));
+  if (JSON.stringify(formulations(left)) !== JSON.stringify(formulations(right)))
+    changes.push(t('Reformulations modifiées'));
   return changes;
 }
 export function comparePassages(left: string, right: string) {

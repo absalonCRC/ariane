@@ -1,9 +1,11 @@
 import { t, useLocale } from '../i18n';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { SidebarDockLiquid } from './SidebarDockLiquid';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
 export function SidebarDock({
-  expanded,
+  expanded: sidebarOpen,
+  themeOnly = false,
   dark,
   onToggleTheme,
   busy = false,
@@ -11,6 +13,7 @@ export function SidebarDock({
   children,
 }: {
   expanded: boolean;
+  themeOnly?: boolean;
   dark: boolean;
   onToggleTheme?: () => void;
   busy?: boolean;
@@ -19,10 +22,21 @@ export function SidebarDock({
 }) {
   useLocale();
   const dock = useRef<HTMLElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  const attachActions = useCallback(
+    (element: HTMLDivElement | null) => {
+      actions.current = element;
+      onActionsHost?.(element);
+    },
+    [onActionsHost],
+  );
   const [peek, setPeek] = useState(false);
+  const [liquidTarget, setLiquidTarget] = useState<number | null>(null);
   const opening = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const visible = expanded || peek;
+  const release = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const expanded = sidebarOpen && !themeOnly;
+  const visible = !themeOnly && (expanded || peek);
   const clearOpening = () => {
     if (opening.current !== null) clearTimeout(opening.current);
     opening.current = null;
@@ -31,12 +45,17 @@ export function SidebarDock({
     if (closing.current !== null) clearTimeout(closing.current);
     closing.current = null;
   };
+  const clearRelease = () => {
+    if (release.current !== null) clearTimeout(release.current);
+    release.current = null;
+  };
   const collapse = () => {
     clearOpening();
     clearClosing();
+    clearRelease();
+    setLiquidTarget(null);
     setPeek(false);
-    const actions = dock.current?.querySelector('.binder-footer-project');
-    if (actions?.contains(document.activeElement))
+    if (actions.current?.contains(document.activeElement))
       dock.current
         ?.querySelector<HTMLButtonElement>('.theme-switcher')
         ?.focus({ preventScroll: true });
@@ -45,6 +64,7 @@ export function SidebarDock({
     clearOpening();
     clearClosing();
     if (
+      themeOnly ||
       expanded ||
       (dock.current?.contains(document.activeElement) &&
         document.activeElement?.matches(':focus-visible'))
@@ -56,30 +76,52 @@ export function SidebarDock({
     () => () => {
       clearOpening();
       clearClosing();
+      clearRelease();
     },
     [],
   );
   useLayoutEffect(() => {
     clearOpening();
     clearClosing();
+    clearRelease();
+    setLiquidTarget(null);
     setPeek(false);
-    const actions = dock.current?.querySelector('.binder-footer-project');
-    if (!expanded && actions?.contains(document.activeElement))
+    if (!expanded && actions.current?.contains(document.activeElement))
       dock.current?.querySelector<HTMLButtonElement>('.theme-switcher')?.focus();
-  }, [expanded, busy]);
+  }, [expanded, busy, themeOnly]);
   return (
     <nav
       ref={dock}
       className="binder-footer"
       data-expanded={visible}
       data-sidebar-open={expanded}
-      aria-label={t('Accès du projet')}
+      aria-label={t(themeOnly ? 'Thème' : 'Accès du projet')}
       inert={busy}
       onPointerEnter={clearClosing}
-      onPointerLeave={leave}
+      onPointerOver={(event) => {
+        if (!visible || expanded || busy || event.pointerType === 'touch') return;
+        const button = event.target instanceof Element && event.target.closest('button');
+        const host = actions.current;
+        if (button && host && button.parentElement === host) {
+          clearRelease();
+          setLiquidTarget(Array.from(host.children).indexOf(button));
+        } else if (liquidTarget !== null && release.current === null) {
+          // Keep the drop extended across the gaps between shortcuts.
+          release.current = setTimeout(() => {
+            release.current = null;
+            setLiquidTarget(null);
+          }, 130);
+        }
+      }}
+      onPointerLeave={() => {
+        clearRelease();
+        setLiquidTarget(null);
+        leave();
+      }}
       onFocusCapture={(event) => {
         clearClosing();
         if (
+          !themeOnly &&
           !expanded &&
           !busy &&
           !event.currentTarget.contains(event.relatedTarget) &&
@@ -93,7 +135,7 @@ export function SidebarDock({
         if (!event.currentTarget.contains(event.relatedTarget)) leave();
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !expanded && peek) {
+        if (event.key === 'Escape' && !expanded && visible) {
           event.preventDefault();
           event.stopPropagation();
           collapse();
@@ -101,11 +143,12 @@ export function SidebarDock({
       }}
     >
       <div className="binder-footer-actions">
+        {!themeOnly && !expanded && <SidebarDockLiquid target={liquidTarget} />}
         {onToggleTheme && (
           <span
             className="binder-footer-theme"
             onPointerEnter={(event) => {
-              if (expanded || busy || event.pointerType === 'touch') return;
+              if (themeOnly || expanded || busy || event.pointerType === 'touch') return;
               clearOpening();
               clearClosing();
               opening.current = setTimeout(() => {
@@ -117,17 +160,19 @@ export function SidebarDock({
             <ThemeSwitcher dark={dark} onChange={onToggleTheme} />
           </span>
         )}
-        <div
-          ref={onActionsHost}
-          className="binder-footer-project"
-          inert={!visible}
-          aria-hidden={!visible || undefined}
-          onClickCapture={() => {
-            if (!expanded) collapse();
-          }}
-        >
-          {children}
-        </div>
+        {!themeOnly && (
+          <div
+            ref={attachActions}
+            className="binder-footer-project"
+            inert={!visible}
+            aria-hidden={!visible || undefined}
+            onClickCapture={() => {
+              if (!expanded) collapse();
+            }}
+          >
+            {children}
+          </div>
+        )}
       </div>
     </nav>
   );

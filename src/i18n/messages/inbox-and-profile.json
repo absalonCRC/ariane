@@ -299,6 +299,14 @@
     "Currently writing",
     "En curso de escritura"
   ],
+  "Objectif : {0} {1}": [
+    "Goal: {0} {1}",
+    "Objetivo: {0} {1}"
+  ],
+  "Objectifs en mots du manuscrit": [
+    "Manuscript word goals",
+    "Objetivos de palabras del manuscrito"
+  ],
   "Mots du manuscrit": [
     "Manuscript words",
     "Palabras del manuscrito"

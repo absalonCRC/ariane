@@ -18,6 +18,15 @@ it('reserves the expanded source height and pushes following groups down', () =>
   expect(expanded[1].top).toBe(566);
   expect(marginLayout(groups, null, undefined, 400)[1].top).toBe(230);
 });
+it('leaves the annotation beside its manuscript line when a source spans that line', () => {
+  const note = { id: 'annotation:scene:10', top: 138, annotationHeight: 22, sources: [] };
+  const result = marginLayout([note, ...groups], null, undefined, 400);
+  expect(result.map(({ id, top }) => ({ id, top }))).toEqual([
+    { id: note.id, top: 138 },
+    { id: 1, top: 172 },
+    { id: 2, top: 292 },
+  ]);
+});
 it('keeps all revealed sources in the layout and respects later passage anchors', () => {
   const many = { id: 1, top: 100, sources: Array.from({ length: 8 }, (_, i) => source(String(i))) };
   const result = marginLayout([many, groups[1]], 1, '3', 420);

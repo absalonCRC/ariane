@@ -31,6 +31,7 @@ export function WorkspaceDialogs({
   onNotice,
   onTagFilter,
   onCloseManuscriptFilter,
+  goalProgress,
 }: {
   workspace: Workspace;
   onLoading?: (loading: boolean) => void;
@@ -38,6 +39,7 @@ export function WorkspaceDialogs({
   onMemory?: () => void;
   onTagFilter?: (id: string) => void;
   onCloseManuscriptFilter: () => void;
+  goalProgress: string;
 }) {
   useLocale();
   const {
@@ -59,6 +61,7 @@ export function WorkspaceDialogs({
       {surface === 'profile' && (
         <WriterProfile
           activity={workspace.writingActivity}
+          goalProgress={goalProgress}
           project={p}
           selected={selected}
           onClose={close}

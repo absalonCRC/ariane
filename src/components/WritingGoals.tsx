@@ -28,7 +28,7 @@ export function WritingGoals({
         </label>
       ))}
       <label className="preference-toggle">
-        <span>{t('Afficher les objectifs dans le compteur')}</span>
+        <span>{t('Afficher les objectifs dans le profil')}</span>
         <input
           type="checkbox"
           checked={value.showGoals !== false}
@@ -37,7 +37,7 @@ export function WritingGoals({
       </label>
       <p>{t('Séance · {0} mots nets', { 0: value.sessionWords ?? 0 })}</p>
       <div className="settings-actions">
-        <button type="button" onClick={() => onChange({ sessionWords: 0, sessionClosed: false })}>
+        <button type="button" onClick={() => onChange({ sessionWords: 0, sessionClosed: false, sessionWrittenChapters: [] })}>
           {t('Nouvelle séance')}
         </button>
         {!value.sessionClosed && (

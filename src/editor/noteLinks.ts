@@ -1,4 +1,4 @@
-import { wordFocusMode, wordFocusRange } from './focus';
+import { immersiveWriting, wordFocusMode, wordFocusRange } from './focus';
 import { StateField, StateEffect } from '@codemirror/state';
 import { entityColor } from '../enrichment/entityTypes';
 import type { NoteRef } from '../contracts/notes';
@@ -48,6 +48,7 @@ class NoteLink extends WidgetType {
     readonly color: string,
     readonly open: (id: string) => void,
     readonly focused: boolean,
+    readonly interactive: boolean,
   ) {
     super();
   }
@@ -56,10 +57,17 @@ class NoteLink extends WidgetType {
       other.id === this.id &&
       other.label === this.label &&
       other.color === this.color &&
-      other.focused === this.focused
+      other.focused === this.focused &&
+      other.interactive === this.interactive
     );
   }
   toDOM() {
+    if (!this.interactive) {
+      const label = document.createElement('span');
+      label.textContent = this.label;
+      if (this.focused) label.className = 'focused-word';
+      return label;
+    }
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'manuscript-note-link' + (this.focused ? ' focused-word' : '');
@@ -104,6 +112,7 @@ export function noteLinks(
             u.docChanged ||
             u.selectionSet ||
             u.viewportChanged ||
+            u.startState.facet(immersiveWriting) !== u.state.facet(immersiveWriting) ||
             u.startState.facet(wordFocusMode) !== u.state.facet(wordFocusMode) ||
             u.transactions.some((tr) => tr.effects.some((e) => e.is(setNoteLinkData)))
           )
@@ -114,6 +123,7 @@ export function noteLinks(
           const mode = view.state.facet(wordFocusMode);
           const focused = mode === null ? null : wordFocusRange(view.state, mode);
           const data = view.state.field(noteLinkData);
+          const interactive = !view.state.facet(immersiveWriting);
           const missing = new Set<string>();
           const seen = new Set<number>();
           const selection = view.state.selection.main;
@@ -149,6 +159,7 @@ export function noteLinks(
                       data.enabled ? entityColor(note?.kind ?? 'Note', data.colors) : 'inherit',
                       open,
                       focused?.from === from && focused?.to === to,
+                      interactive,
                     ),
                   }).range(from, to),
                 );

@@ -13,6 +13,9 @@ export interface Settings {
   showGoals?: boolean;
   sessionWords?: number;
   sessionClosed?: boolean;
+  sessionWrittenChapters?: string[];
+  sessionChapterGoal?: number;
+  goalDisplay?: 'scene' | 'sessionChapters';
   lastEdit?: WritingPoint | null;
   tomorrow?: { point: WritingPoint; text: string } | null;
   documentPosition?: DocumentPosition | null;

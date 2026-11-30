@@ -1,13 +1,13 @@
 import type { PanelOrigin } from '../../components/useSharedPanel';
 import type { OpenMenu } from '../../components/ContextMenu';
 import type { Surface } from '../../app/workspace/types';
-import type { Dispatch, SetStateAction } from 'react';
-import { useCallback } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { plainExcerpt } from '../../enrichment/excerpts';
 import { entityTint } from '../../enrichment/entityTypes';
 import { t } from '../../i18n';
 import { panelOrigin } from '../../components/useSharedPanel';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import type { Source } from '../../contracts/sources';
 import { sourceContext, sourceExcerpt } from '../contextMenu';
 import type { Settings } from '../../contracts/settings';
@@ -56,6 +56,13 @@ interface Props {
   contextTop: number | null;
   railScroll: number;
   suggestionExcerpt: string;
+  onHighlight: (group: string, terms: string[]) => void;
+  annotations: {
+    rows: readonly { id: string; top: number }[];
+    slots: ReadonlyMap<string, { content: ReactNode }>;
+    editing: boolean;
+    start: (id: string) => void;
+  };
 }
 export function DocumentaryMargin({
   setGroupHeights,
@@ -82,7 +89,13 @@ export function DocumentaryMargin({
   contextTop,
   railScroll,
   suggestionExcerpt,
+  onHighlight,
+  annotations,
 }: Props) {
+  const [hoveredRow, setHoveredRow] = useState<string | null>(null);
+  const annotationsAvailable = annotations.rows.length > 0;
+  const exitMargin = sourcePresence.exiting && !annotationsAvailable;
+  useEffect(() => () => onHighlight('', []), [onHighlight]);
   // The preview wraps at the actual rail width. Keep subsequent passage groups
   // clear even when a pinned action, keyboard focus or a wider excerpt opens it.
   const measureGroup = useCallback(
@@ -113,9 +126,16 @@ export function DocumentaryMargin({
       className="source-margin"
       aria-label={t('Sources dans la marge')}
       onScroll={(event) => setRailScroll(event.currentTarget.scrollTop)}
-      data-phase={sourcePresence.exiting ? 'exit' : 'open'}
-      inert={sourcePresence.exiting}
-      aria-hidden={sourcePresence.exiting || undefined}
+      onPointerMove={annotationsAvailable && !annotations.editing ? (event) => {
+        const row = annotations.rows.find((item, index) =>
+          item.top <= event.clientY &&
+          event.clientY < Math.min(item.top + 26, annotations.rows[index + 1]?.top ?? Infinity));
+        setHoveredRow(row?.id ?? null);
+      } : undefined}
+      onPointerLeave={() => setHoveredRow(null)}
+      data-phase={exitMargin ? 'exit' : 'open'}
+      inert={exitMargin}
+      aria-hidden={exitMargin || undefined}
       style={
         workspaceMarginBounds
           ? {
@@ -128,15 +148,32 @@ export function DocumentaryMargin({
           : { visibility: 'hidden' }
       }
     >
+      {annotations.rows.map((row) => (
+        <button
+          key={row.id}
+          type="button"
+          className="margin-annotation-add"
+          aria-label={t('Annoter cette ligne')}
+          data-hovered={hoveredRow === row.id}
+          disabled={annotations.editing}
+          style={{ top: row.top - (workspaceMarginBounds?.top ?? 0) + railScroll }}
+          onClick={() => annotations.start(row.id)}
+        >
+          <Plus size={12} />
+        </button>
+      ))}
       {railGroups.map((g) => (
         <div
           className="source-group"
           ref={measureGroup}
           data-anchor-line={g.id}
           data-expanded={groupOpen === g.id}
+          data-phase={g.sources.length && sourcePresence.exiting && annotationsAvailable ? 'exit' : undefined}
+          inert={g.sources.length > 0 && sourcePresence.exiting}
           key={g.id}
           style={{ top: g.top - (workspaceMarginBounds?.top ?? 0) }}
         >
+          {annotations.slots.get(String(g.id))?.content}
           {g.sources.slice(0, groupOpen === g.id ? g.sources.length : 2).map((s) => {
             const excerpt = previewText(s);
             return (
@@ -150,6 +187,8 @@ export function DocumentaryMargin({
                       : {}),
                   }}
                   key={s.id}
+                  onPointerEnter={() => onHighlight(String(g.id), [s.title, ...(s.aliases ?? []), ...(s.score === 100 && s.matched ? [s.matched] : [])])}
+                  onPointerLeave={() => onHighlight(String(g.id), [])}
                   onContextMenu={(event) =>
                     openMenu(
                       event,
@@ -171,16 +210,19 @@ export function DocumentaryMargin({
                 >
                   <span>{s.title}</span>
                   <small>
-                    {t(s.kind)} ·{' '}
-                    {g.id === 'pinned'
-                      ? t('Ajoutée à la marge')
-                      : associated.has(s.id)
-                        ? t('associée à cette section')
-                        : s.score === 100
-                          ? t('mention détectée')
-                          : s.score === 80 || s.score === 40
-                            ? t('lien entre sources')
-                            : 'suggestion'}
+                    {t(s.kind)}
+                    <span className="suggestion-reason">
+                      {' · '}
+                      {g.id === 'pinned'
+                        ? t('Ajoutée à la marge')
+                        : associated.has(s.id)
+                          ? t('associée à cette section')
+                          : s.score === 100
+                            ? t('mention détectée')
+                            : s.score === 80 || s.score === 40
+                              ? t('lien entre sources')
+                              : 'suggestion'}
+                    </span>
                   </small>
                   {excerpt && <span className="suggestion-excerpt">{excerpt}</span>}
                 </button>

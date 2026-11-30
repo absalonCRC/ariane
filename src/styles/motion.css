@@ -18,7 +18,8 @@
 .motion-presence[data-motion='sidebar'][data-phase='exit'] > * { animation-name: ariane-sidebar-exit; }
 .motion-presence[data-motion='anchored'][data-phase='exit'] > *,
 .motion-surface.shared-panel[data-phase='exit'],
-.source-margin[data-phase='exit'] { animation: ariane-fade-out var(--motion-exit) ease-in both; }
+.source-margin[data-phase='exit'],
+.source-group[data-phase='exit'] { animation: ariane-fade-out var(--motion-exit) ease-in both; }
 .state-content,
 .state-label,
 .empty-state,
@@ -49,7 +50,6 @@ input:not([type='range']), textarea, select {
 .compare-row,
 .search-result,
 .project-list-item { transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out; }
-.goal-track i { transition: width var(--motion-standard) var(--motion-ease); }
 .reader.memory-reader[data-view='resume'] { transition: top 260ms var(--motion-ease), bottom 260ms var(--motion-ease); }
 .resume-content h2 { transition: margin 260ms var(--motion-ease), max-height 260ms var(--motion-ease), opacity var(--motion-fast) ease; }
 .resume-content .search-result { transition: padding 260ms var(--motion-ease), background-color var(--motion-fast) ease; }

@@ -3,10 +3,11 @@ import { normalizedMatches } from './normalizedSearch';
 import { Decoration, EditorView } from '@codemirror/view';
 
 type Match = { from: number; to: number };
-type SearchHighlight = { current: Match; text: string };
+type SearchHighlight = { current: Match; text?: string };
 export type SearchDirection = 'first' | 'current' | 'next' | 'previous';
 
 const setMatch = StateEffect.define<SearchHighlight | null>();
+const sourceOccurrence = Decoration.mark({ class: 'cm-source-occurrence' });
 export const textSearchHighlight = StateField.define<SearchHighlight | null>({
   create: () => null,
   update(value, transaction) {
@@ -18,6 +19,8 @@ export const textSearchHighlight = StateField.define<SearchHighlight | null>({
     EditorView.decorations.compute([field, 'doc'], (state) => {
       const highlight = state.field(field);
       if (!highlight) return Decoration.none;
+      if (highlight.text === undefined)
+        return Decoration.set(sourceOccurrence.range(highlight.current.from, highlight.current.to));
       const ranges = [];
       for (const match of normalizedMatches(state.doc.toString(), highlight.text)) {
         const current = match.from === highlight.current.from && match.to === highlight.current.to;
@@ -30,6 +33,10 @@ export const textSearchHighlight = StateField.define<SearchHighlight | null>({
       return Decoration.set(ranges);
     }),
 });
+
+export function markSourceOccurrence(view: EditorView, match: Match | null) {
+  view.dispatch({ effects: setMatch.of(match && { current: match }) });
+}
 
 export function findTextMatch(
   state: EditorState,

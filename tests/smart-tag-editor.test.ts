@@ -230,3 +230,16 @@ it('colors every outline point using inherited tags while showing each label onl
   view.dom.querySelector<HTMLButtonElement>('[data-outline-anchor="a"] .outline-chevron')!.click();
   expect(view.state.field(outline.field).folded.size).toBe(0);
 });
+
+it('shows passage points only on lines containing text', () => {
+  const { view, outline } = setup('Début');
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
+  outline.enter(view);
+  outline.enter(view);
+  expect(view.dom.querySelectorAll('.outline-handle')).toHaveLength(1);
+  view.dispatch(view.state.replaceSelection('Fin'));
+  expect(view.dom.querySelectorAll('.outline-handle')).toHaveLength(2);
+  expect(view.state.doc.toString()).toBe('Début\n\nFin');
+  undo(view);
+  expect(view.dom.querySelectorAll('.outline-handle')).toHaveLength(1);
+});

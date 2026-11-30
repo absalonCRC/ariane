@@ -470,7 +470,7 @@
   max-width: calc(100vw - 16px);
   padding: 4px;
   border: 1px solid var(--theme-line, #e4e4e4);
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--theme-surface, #f7f7f7);
   box-shadow: 0 5px 18px #0000000e;
 }
@@ -485,6 +485,109 @@
 .selection-toolbar button:focus-visible {
   background: var(--theme-hover, #e7e7e7);
   color: var(--theme-ink, #222);
+}
+.selection-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+}
+.selection-toolbar.selection-extension {
+  display: grid;
+  align-items: stretch;
+  gap: 4px;
+  width: min(420px, calc(100vw - 16px));
+  padding: 6px;
+  border-radius: 20px;
+}
+.selection-extension[data-side='above'] > .selection-actions {
+  order: 1;
+}
+.selection-extension-content {
+  min-width: 0;
+  padding: 2px 4px;
+  border-block: 1px solid var(--theme-line, #e4e4e4);
+  border-bottom: 0;
+}
+.selection-extension[data-side='above'] .selection-extension-content {
+  border-top: 0;
+  border-bottom: 1px solid var(--theme-line, #e4e4e4);
+}
+.selection-extension-content textarea {
+  display: block;
+  width: 100%;
+  max-height: 110px;
+  resize: vertical;
+  margin-bottom: 4px;
+}
+.selection-toolbar .selection-passage-add,
+.selection-toolbar .selection-passage-list button {
+  width: auto;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 8px;
+  font: 12px/1.35 var(--ui);
+}
+.selection-passage-list {
+  display: grid;
+  gap: 2px;
+  max-height: min(180px, 32vh);
+  overflow: auto;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.selection-passage-list li { min-width: 0; }
+.selection-toolbar .selection-passage-list button {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.selection-extension-heading,
+.writing-trial-heading,
+.writing-trial-input,
+.writing-trial-switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.writing-trial-heading,
+.selection-extension-heading {
+  flex-wrap: wrap;
+}
+.writing-trial-heading > span,
+.selection-extension-heading > span {
+  margin-inline: 4px auto;
+  color: var(--theme-secondary, #555);
+  font: 500 12px/1.2 var(--ui);
+}
+.selection-extension button {
+  flex: none;
+}
+.selection-extension .writing-trial-switch button {
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.writing-trial-switch [aria-pressed='true'] {
+  background: var(--theme-hover, #e7e7e7);
+  color: var(--ink);
+}
+.writing-trial-input :is(input, textarea) {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  margin: 0;
+}
+.writing-trial-input button[type='submit']:enabled {
+  background: var(--theme-hover, #e7e7e7);
+  color: var(--ink);
+}
+.writing-trial-input button:disabled {
+  opacity: 0.4;
 }
 
 /* The card grows in the annotation rail and follows its document position. */
