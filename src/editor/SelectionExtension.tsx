@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { EditorView } from '@codemirror/view';
 import { placeSelectionPopover } from '../components/selectionPopover';
+import { usePresenceExiting } from '../components/Presence';
 import { selectionAnchor } from './selectionAnchor';
 import { documentScroller } from './scrolling';
 
@@ -23,11 +24,16 @@ export function SelectionExtension({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const exiting = usePresenceExiting();
   const focused = useRef(false);
   const close = useRef(onClose);
   close.current = onClose;
   const doc = view.dom.ownerDocument;
   useLayoutEffect(() => {
+    if (exiting) {
+      focused.current = false;
+      return;
+    }
     const form = ref.current!;
     const window = doc.defaultView!;
     const scroller = documentScroller(view);
@@ -70,13 +76,16 @@ export function SelectionExtension({
       scroller.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
     };
-  }, [doc, view, from, to]);
+  }, [doc, view, from, to, exiting]);
 
   return createPortal(
     <div
       ref={ref}
       role="dialog"
       aria-label={title}
+      aria-hidden={exiting || undefined}
+      inert={exiting}
+      data-phase={exiting ? 'exit' : 'open'}
       className="selection-toolbar selection-extension"
       style={{ visibility: 'hidden' }}
       onKeyDown={(event) => {

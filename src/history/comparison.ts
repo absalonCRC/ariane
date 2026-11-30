@@ -17,6 +17,9 @@ export function sectionChanges(left?: Section, right?: Section): string[] {
     changes.push(t('Inclusion dans le manuscrit modifiée'));
   if (left.synopsis !== right.synopsis) changes.push(t('Synopsis modifié'));
   if (left.status !== right.status) changes.push(t('Statut modifié'));
+  const properties = (section: Section) => Object.entries(section.properties ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  if (JSON.stringify(properties(left)) !== JSON.stringify(properties(right)))
+    changes.push(t('Propriétés du texte modifiées'));
   if (left.goal !== right.goal || (left.goalUnit ?? 'words') !== (right.goalUnit ?? 'words'))
     changes.push(t('Objectif modifié'));
   if (JSON.stringify(left.outline ?? null) !== JSON.stringify(right.outline ?? null))

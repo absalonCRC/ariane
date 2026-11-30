@@ -223,7 +223,7 @@ fn save_report_with(
         }
         let mut saved = Vec::with_capacity(patches.len());
         {
-            let mut query = tx.prepare("SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids,goal_unit FROM sections WHERE id=?").app()?;
+            let mut query = tx.prepare("SELECT id,parent,title,kind,position,text,revision,synopsis,status,goal,outline,role,trashed,included,tag_ids,writing_aids,goal_unit,properties FROM sections WHERE id=?").app()?;
             for p in &patches {
                 saved.push(query.query_row([&p.id], row_section).app()?);
             }

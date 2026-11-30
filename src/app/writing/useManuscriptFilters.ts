@@ -31,6 +31,7 @@ interface FilterInput {
   stageSettings: ProjectController['stageSettings'];
   removeAssignment: ProjectController['removeTagAssignment'];
   enterTagFilter: () => void;
+  prepareProperties: (automatic: boolean) => void;
 }
 export function useManuscriptFilters({
   project,
@@ -46,6 +47,7 @@ export function useManuscriptFilters({
   stageSettings,
   removeAssignment,
   enterTagFilter,
+  prepareProperties,
 }: FilterInput) {
   const [, rerender] = useState(0);
   const position = project?.settings.filterPosition;
@@ -76,18 +78,33 @@ export function useManuscriptFilters({
   const [lineDetail, setLineDetail] = useState<{
     project: string;
     section: string;
-    node: string;
+    node: string | null;
+    tag?: string;
   } | null>(null);
+  const openProperties = (section: string, node: string | null, tag?: string) => {
+    if (!project) return;
+    prepareProperties(!!tag);
+    setLineDetail({ project: project.path, section, node, tag });
+  };
   const lineDetailVisible =
-    lineDetail?.project === project?.path &&
-    project?.sections.some(
+    lineDetail !== null && project !== null && lineDetail.project === project.path &&
+    project.sections.some(
       (s) =>
-        s.id === lineDetail?.section && s.outline?.nodes.some((n) => n.id === lineDetail?.node),
+        !s.trashed && s.id === lineDetail.section &&
+        (lineDetail.node === null
+          ? !lineDetail.tag || s.tagIds?.includes(lineDetail.tag)
+          : s.outline?.nodes.some(
+              (n) => n.id === lineDetail.node && (!lineDetail.tag || n.tagIds?.includes(lineDetail.tag)),
+            )),
     ) &&
+    (!lineDetail.tag || project.smartTags?.some((tag) => tag.id === lineDetail.tag && tag.properties?.length)) &&
     !historyMode;
   useEffect(() => {
     setLineDetail(null);
-  }, [project?.path, active, historyMode]);
+  }, [project?.path, active]);
+  useEffect(() => {
+    if (historyMode) setLineDetail(null);
+  }, [historyMode]);
   const tagId = position && 'tag' in position ? position.tag : null;
   const singleTag = tagId ? project?.smartTags?.find((tag) => tag.id === tagId) : undefined;
   const structuredFilter =
@@ -192,6 +209,7 @@ export function useManuscriptFilters({
   return {
     lineDetail,
     setLineDetail,
+    openProperties,
     lineDetailVisible,
     setTagFilter,
     setQueryFilter,

@@ -1,6 +1,6 @@
 import { t, useLocale } from '../i18n';
 import { useContextMenu } from './ContextMenu';
-import { Copy, Pencil } from 'lucide-react';
+import { Copy, List, Pencil } from 'lucide-react';
 import { useTitleTagInput, type TitleTagInput } from '../tags/useTitleTagInput';
 import { TagChip } from '../tags/TagChip';
 export function DocumentTitle({
@@ -58,6 +58,9 @@ export function DocumentTitle({
                           },
                         },
                       ]
+                    : []),
+                  ...(tagInput?.showProperties && !readOnly
+                    ? [{ label: t('Propriétés du texte'), icon: List, run: tagInput.showProperties }]
                     : []),
                   ...(typeof navigator.clipboard?.writeText === 'function'
                     ? [

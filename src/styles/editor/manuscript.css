@@ -307,9 +307,8 @@
 .cm-selectionBackground {
   background: var(--theme-hover, #e7e8e9) !important;
 }
-.cm-text-search-match {
-  background: var(--theme-search-strong, #f4d78b);
-  border-radius: 3px;
+.cm-text-search-selection .cm-selectionBackground {
+  background: transparent !important;
 }
 .cm-line:empty {
   min-height: 1.58em;

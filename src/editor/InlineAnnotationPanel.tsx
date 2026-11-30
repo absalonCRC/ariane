@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { EditorView } from '@codemirror/view';
 import type { Annotation } from '../contracts/annotations';
@@ -6,6 +6,7 @@ import { localizeMessage, t } from '../i18n';
 import type { AnnotationTarget } from '../project/annotations';
 import type { InlineAnnotationTools } from '../project/useInlineAnnotations';
 import { SelectionExtension } from './SelectionExtension';
+import { usePresenceExiting } from '../components/Presence';
 
 export function InlineAnnotationPanel({
   view,
@@ -32,12 +33,13 @@ export function InlineAnnotationPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
+  const exiting = usePresenceExiting();
+  useLayoutEffect(() => {
+    active.current = !exiting;
     return () => {
       active.current = false;
     };
-  }, []);
+  }, [exiting]);
   const rows = tools.entries.filter(
     (entry) =>
       entry.section === target.section &&

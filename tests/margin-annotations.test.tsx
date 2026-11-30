@@ -104,6 +104,7 @@ it('saves direct margin input against the hovered line and restores it when reop
       activity: { record: noop },
       bounds: viewport.bounds,
       groups: [],
+      sourceCatalog: [],
       memory,
       groupOpen: null,
       setGroupOpen: noop,

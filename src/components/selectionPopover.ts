@@ -5,7 +5,7 @@ export interface SelectionAnchor {
 }
 
 export function placeSelectionPopover(panel: HTMLElement, anchor: SelectionAnchor) {
-  const { width, height } = panel.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = panel;
   const { innerWidth, innerHeight } = panel.ownerDocument.defaultView!;
   const above = anchor.top - height - 9;
   panel.dataset.side = above >= 40 ? 'above' : 'below';

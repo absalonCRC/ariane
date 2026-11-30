@@ -17,6 +17,7 @@ export interface Outline {
 }
 
 export interface Section {
+  properties?: import('./lineProperties').LineProperties;
   writingAids?: WritingAid[];
   tagIds?: string[];
   id: string;

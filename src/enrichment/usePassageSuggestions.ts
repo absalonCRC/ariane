@@ -9,8 +9,18 @@ import { passageKey, visiblePassages, type Passage } from './passages';
 interface Entry {
   signature: string;
   version: string;
+  depth: number;
   sources: Source[];
 }
+
+function sourcesAtDepth(block: Passage, entry: Entry | undefined, depth: number): Source[] {
+  if (entry?.signature !== block.signature) return [];
+  // Literal mentions are part of every level and can stay while the wider set refreshes.
+  return entry.depth === depth
+    ? entry.sources
+    : entry.sources.filter((source) => source.score === 100);
+}
+
 export function usePassageSuggestions(
   path: string | undefined,
   sections: Section[],
@@ -33,27 +43,24 @@ export function usePassageSuggestions(
   const [revision, setRevision] = useState(0);
   const latest = useRef(blocks);
   latest.current = blocks;
-  const current = blocks
-    .map((block) => ({ block, entry: cache.current.get(passageKey(block)) }))
-    .filter(
-      (v): v is { block: Passage; entry: Entry } =>
-        !!v.entry && v.entry.signature === v.block.signature,
-    );
+  const current = blocks.flatMap((block) => {
+    const sources = sourcesAtDepth(block, cache.current.get(passageKey(block)), depth);
+    return sources.length ? [{ block, sources }] : [];
+  });
 
   useEffect(() => {
-    const values = latest.current.flatMap((p) => {
-      const entry = cache.current.get(passageKey(p));
-      return entry?.signature === p.signature ? entry.sources : [];
-    });
+    const values = latest.current.flatMap((p) =>
+      sourcesAtDepth(p, cache.current.get(passageKey(p)), depth),
+    );
     onSources(enabled ? values : []);
-  }, [signature, revision, enabled, path, onSources]);
+  }, [signature, revision, enabled, path, depth, onSources]);
 
   useEffect(() => {
     if (!path || !enabled || status !== 'saved') return;
     let alive = true;
     const pending = blocks.filter((p) => {
       const old = cache.current.get(passageKey(p));
-      return old?.signature !== p.signature || old.version !== version;
+      return old?.signature !== p.signature || old.depth !== depth || old.version !== version;
     });
     if (!pending.length) {
       onStatus('ready');
@@ -73,7 +80,12 @@ export function usePassageSuggestions(
                 })
               : [];
             if (!alive || scope.current !== path) return;
-            cache.current.set(passageKey(block), { signature: block.signature, version, sources });
+            cache.current.set(passageKey(block), {
+              signature: block.signature,
+              version,
+              depth,
+              sources,
+            });
             setRevision((n) => n + 1);
           }
           onStatus('ready');
@@ -87,5 +99,5 @@ export function usePassageSuggestions(
       clearTimeout(timer);
     };
   }, [path, signature, status, enabled, depth, version, onStatus]);
-  return current.map(({ block, entry }) => ({ block, sources: entry.sources }));
+  return current;
 }

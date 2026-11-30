@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, type ComponentProps } from 'react';
 import type { Project } from '../../contracts/project';
 import type { Source } from '../../contracts/sources';
+import type { EntityHover } from '../../editor/types';
 import type { MemoryController } from '../../enrichment/useMemory';
 import { usePresenceValue } from '../../components/Presence';
 import type { NoteActivityController } from '../../notes/useNoteActivity';
@@ -10,7 +11,7 @@ import { useMarginPins } from '../useMarginPins';
 import type { DocumentaryMargin } from './DocumentaryMargin';
 
 type MarginProps = ComponentProps<typeof DocumentaryMargin>;
-interface RailInput extends Pick<MarginProps, 'card' | 'groupOpen' | 'setGroupOpen'> {
+interface RailInput extends Pick<MarginProps, 'card' | 'setGroupOpen'> {
   project: Project | null;
   active: string | null;
   continuous: boolean;
@@ -18,6 +19,8 @@ interface RailInput extends Pick<MarginProps, 'card' | 'groupOpen' | 'setGroupOp
   activity: Pick<NoteActivityController, 'record'>;
   bounds: MarginProps['workspaceMarginBounds'];
   groups: NonNullable<MarginProps['sourcePresence']['value']>;
+  groupOpen: string | number | null;
+  sourceCatalog: readonly Source[];
   memory: Pick<MemoryController, 'top' | 'suggestion' | 'result'>;
 }
 export function useDocumentaryRail({
@@ -31,9 +34,11 @@ export function useDocumentaryRail({
   activity,
   bounds,
   groups,
+  sourceCatalog,
   memory,
 }: RailInput) {
   const [associated, setAssociated] = useState<Set<string>>(new Set());
+  const [entityHover, setEntityHover] = useState<EntityHover | null>(null);
   const [associationVersion, setAssociationVersion] = useState(0);
   const marginPins = useMarginPins(project?.path, pinSection, associationVersion, activity);
   const pinIds = new Set(marginPins.sources.map((s) => s.id));
@@ -107,6 +112,11 @@ export function useDocumentaryRail({
   const railVisible = !!bounds && railWidth >= 150;
   return {
     railVisible,
+    entityHover,
+    setEntityHover,
+    entitySource: entityHover
+      ? sourceCatalog.find((source) => source.id === entityHover.sourceId)
+      : undefined,
     memoryTop: memory.top,
     groupHeights,
     suggestionTitle,

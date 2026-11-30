@@ -44,11 +44,13 @@ function Harness({
   status = 'saved',
   version = '0',
   path = 'project',
+  depth = 3,
 }: {
   s: Section;
   status?: SaveState;
   version?: string;
   path?: string;
+  depth?: number;
 }) {
   const entries = usePassageSuggestions(
     path,
@@ -56,7 +58,7 @@ function Harness({
     { from: 0, text: s.text, paragraphs: [], allowEnd: true },
     status,
     true,
-    3,
+    depth,
     version,
     onSources,
     onStatus,
@@ -123,6 +125,39 @@ it('keeps valid results while a source refresh is pending and rejects a former-p
   expect(host.textContent).toBe('');
   await act(async () => finish([{ id: 'old', title: 'Wrong project' }]));
   expect(host.textContent).not.toContain('Wrong project');
+});
+
+it('refreshes the margin at the selected depth and drops late results from an older level', async () => {
+  let finish!: (sources: unknown) => void;
+  const direct = (text: string) => ({ id: text, title: text.split(' ')[0], score: 100 });
+  request.mockImplementation(async (_command, { text, depth }) => {
+    if (depth >= 4)
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    return depth === 1 && text === parts[0]
+      ? [direct(text), { id: 'linked', title: 'Liée', score: 80 }]
+      : [direct(text)];
+  });
+  const s = section();
+  await act(async () => root.render(<Harness s={s} depth={1} />));
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(host.textContent).toBe('ToulouseLiéeLyonParis');
+
+  await act(async () => root.render(<Harness s={s} depth={4} />));
+  expect(host.textContent).toBe('ToulouseLyonParis');
+  expect(onSources.mock.lastCall?.[0].map(({ title }: { title: string }) => title)).toEqual([
+    'Toulouse',
+    'Lyon',
+    'Paris',
+  ]);
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+
+  await act(async () => root.render(<Harness s={s} depth={0} />));
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  await act(async () => finish([{ id: 'late', title: 'Ancienne suggestion', score: 40 }]));
+  expect(request.mock.calls.map(([, args]) => args.depth)).toEqual([1, 1, 1, 4, 0, 0, 0]);
+  expect(host.textContent).toBe('ToulouseLyonParis');
 });
 
 it('rebases entities by unchanged outline identity after Unicode edits and reorders', () => {

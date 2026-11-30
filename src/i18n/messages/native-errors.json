@@ -107,6 +107,10 @@
     "The active project has changed.",
     "El proyecto activo ha cambiado."
   ],
+  "Le passage a changé. Attendez sa prochaine analyse.": [
+    "The passage has changed. Wait for the next analysis.",
+    "El pasaje ha cambiado. Espera al próximo análisis."
+  ],
   "Cette source a changé ou n’est plus disponible. Actualisez son index.": [
     "This source has changed or is no longer available. Refresh its index.",
     "Esta fuente ha cambiado o ya no está disponible. Actualiza su índice."

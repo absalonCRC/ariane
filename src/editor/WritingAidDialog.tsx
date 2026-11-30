@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { usePresenceExiting } from '../components/Presence';
 import type { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { Check, Undo2, X } from 'lucide-react';
@@ -140,6 +141,7 @@ export function WritingAidDialog({
 }) {
   const [alternative, setAlternative] = useState(true);
   const [value, setValue] = useState('');
+  const exiting = usePresenceExiting();
   const view = editor.current;
   const entries = view ? editorAids(view.state) : [];
   const aid =
@@ -152,12 +154,12 @@ export function WritingAidDialog({
   const aidId = aid?.id,
     sectionId = aid?.section;
   useEffect(() => {
-    if (!view || !preview || !aid) return;
+    if (exiting || !view || !preview || !aid) return;
     showWritingTrial(view, aid, alternative);
     return () => {
       if (editor.current === view) showWritingTrial(view, null);
     };
-  }, [view, preview, aidId, sectionId, alternative, editor]);
+  }, [view, preview, aidId, sectionId, alternative, editor, exiting]);
 
   const capture = panel.capture;
   const blankPosition =

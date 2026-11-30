@@ -58,15 +58,6 @@
 .with-reader .manuscript-column {
   width: min(680px, calc(100% - 80px));
 }
-.cm-text-search-match {
-  background: var(--theme-search-bg, #f8edce);
-  border-radius: 2px;
-}
-.cm-text-search-match.current {
-  background: var(--theme-search-strong, #f1d083);
-  outline: 1px solid var(--theme-search-text, #9a782a);
-  outline-offset: 1px;
-}
 .cm-line {
   transition: color 140ms ease-out;
 }
@@ -205,13 +196,13 @@
 .margin-mention > .suggestion-excerpt {
   display: none;
 }
-:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible)) > .margin-mention > small {
+:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible), [data-entity-preview]) > .margin-mention > small {
   white-space: normal;
 }
-:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible)) > .margin-mention .suggestion-reason {
+:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible), [data-entity-preview]) > .margin-mention .suggestion-reason {
   display: inline;
 }
-:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible)) > .margin-mention > .suggestion-excerpt {
+:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible), [data-entity-preview]) > .margin-mention > .suggestion-excerpt {
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;

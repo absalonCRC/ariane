@@ -150,6 +150,20 @@ export function validateTagIds(ids: string[] | undefined, tags: SmartTag[]) {
 /** Browser persistence implements the same metadata-only operations as SQLite. */
 export function applyTagOperation(project: Project, operation: TagOperation) {
   const tags = project.smartTags ?? [];
+  if (operation.action === 'sectionProperty') {
+    const section = project.sections.find((s) => s.id === operation.section && !s.trashed);
+    if (!section) throw new Error('Section introuvable.');
+    const field = effectiveTags(tags, project.sections, section.id)
+      .flatMap(({ tag }) => tag.properties ?? [])
+      .find(({ id }) => id === operation.field);
+    if (!field || (!operation.reset && !validPropertyValue(field, operation.value)))
+      throw new Error('Propriété de tag invalide.');
+    const properties = { ...section.properties };
+    if (operation.reset) delete properties[field.id];
+    else properties[field.id] = operation.value;
+    section.properties = properties;
+    return;
+  }
   if (operation.action === 'assign') {
     validateTagIds(operation.tagIds, tags);
     const section = [...project.sections, ...(project.trash ?? [])].find(

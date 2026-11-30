@@ -50,6 +50,10 @@
   box-shadow: 0 4px 18px #0000000a;
   pointer-events: auto;
 }
+.floating-vault-card:is(:hover, :focus-within) {
+  /* These cards overlap the manuscript, so the type tint needs an opaque base. */
+  background: color-mix(in srgb, var(--entity-tint) 14%, var(--theme-paper, #fff));
+}
 .vault-result-open {
   display: flex;
   flex-direction: column;

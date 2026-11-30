@@ -31,6 +31,7 @@ export function WorkspaceDialogs({
   onNotice,
   onTagFilter,
   onCloseManuscriptFilter,
+  onTagProperties,
   goalProgress,
 }: {
   workspace: Workspace;
@@ -39,6 +40,7 @@ export function WorkspaceDialogs({
   onMemory?: () => void;
   onTagFilter?: (id: string) => void;
   onCloseManuscriptFilter: () => void;
+  onTagProperties: (section: string, node: null, tag: string) => void;
   goalProgress: string;
 }) {
   useLocale();
@@ -81,7 +83,22 @@ export function WorkspaceDialogs({
           onOperation={async (operation) => {
             const context = workspace.editor.current?.context(),
               path = p.path;
+            const previous = operation.action === 'assign' && !operation.node
+              ? doc.ref.current?.sections.find((section) => section.id === operation.section)?.tagIds
+              : undefined;
             await doc.tagOperation(operation);
+            if (operation.action === 'assign' && !operation.node && doc.ref.current?.path === path) {
+              const tag = doc.ref.current.smartTags?.find(
+                (tag) => tag.properties?.length && operation.tagIds.includes(tag.id) && !previous?.includes(tag.id),
+              );
+              if (tag) {
+                close();
+                workspace.setHistoryMode(false);
+                onCloseManuscriptFilter();
+                onTagProperties(operation.section, null, tag.id);
+                return;
+              }
+            }
             if (context && doc.ref.current?.path === path)
               requestAnimationFrame(() => {
                 if (doc.ref.current?.path === path)
@@ -92,17 +109,21 @@ export function WorkspaceDialogs({
           onFilter={onTagFilter}
         />
       )}
-      {surface === 'import' && (
-        <ImportProject
-          projectPath={p.path}
-          onClose={close}
-          onOpen={workspace.activate}
-          beforeImport={doc.flush}
-        />
-      )}
-      {surface === 'manuscript' && workspace.manuscriptSelection && (
-        <ManuscriptDialog workspace={workspace} />
-      )}
+      <Presence>
+        {surface === 'import' && (
+          <ImportProject
+            projectPath={p.path}
+            onClose={close}
+            onOpen={workspace.activate}
+            beforeImport={doc.flush}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {surface === 'manuscript' && workspace.manuscriptSelection && (
+          <ManuscriptDialog workspace={workspace} />
+        )}
+      </Presence>
       {surface === 'preferences' && (
         <Preferences
           project={p}

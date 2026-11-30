@@ -4,9 +4,10 @@ import { Presence } from '../../components/Presence';
 import type { Settings } from '../../contracts/settings';
 import type { Source } from '../../contracts/sources';
 import type { VisibleText } from '../../editor/types';
+import { passageKey } from '../../enrichment/passages';
 import { MemorySuggestion } from '../../enrichment/MemorySuggestion';
 import type { InlineAnnotationTools } from '../../project/useInlineAnnotations';
-import { marginLayout } from '../../sources/marginLayout';
+import { marginLayout, previewMarginSource, type MarginGroup } from '../../sources/marginLayout';
 import { DocumentaryMargin } from '../../sources/margin/DocumentaryMargin';
 import type { useDocumentaryRail } from '../../sources/margin/useDocumentaryRail';
 import { useMarginAnnotations } from './useMarginAnnotations';
@@ -56,13 +57,30 @@ export function WorkspaceMargin({
     rail.layout;
   const showMargin = !annotationsOpen && !hidden && rail.railVisible &&
     !(reader || (memory.view && !memory.origin));
+  const { entityHover, setEntityHover } = rail;
+  useEffect(() => {
+    if (!showMargin) setEntityHover(null);
+  }, [showMargin, setEntityHover]);
   const annotations = useMarginAnnotations(annotationTools, viewport, editor, showMargin, fail);
-  const sourceGroups = sourcePresence.value ?? [];
+  const sourceGroups: MarginGroup[] = sourcePresence.value ?? [];
+  const previewGroups =
+    showMargin && !card && entityHover
+      ? previewMarginSource(
+          sourcePresence.exiting ? [] : sourceGroups,
+          passageKey(entityHover),
+          entityHover.sourceId,
+          editor.current?.contextTop(entityHover.section, entityHover.node) ??
+            editor.current?.passageTop(entityHover.section, entityHover.from) ??
+            null,
+          rail.entitySource,
+        )
+      : sourceGroups;
+  const hasPreview = previewGroups.some((g) => g.previewSource);
   const annotationGroups = Array.from(annotations.slots, ([id, slot]) => ({
     id, top: slot.top, annotationHeight: slot.height, sources: [],
   }));
   const railGroups = marginLayout(
-    [...annotationGroups, ...sourceGroups],
+    [...annotationGroups, ...previewGroups],
     rail.layout.groupOpen, rail.layout.cardPresence.value?.source.id,
     rail.layout.expandedHeight, rail.groupHeights,
   );
@@ -76,6 +94,7 @@ export function WorkspaceMargin({
         (words > 0 || annotations.rows.length > 0 || rail.marginPins.sources.length > 0) && (
           <DocumentaryMargin
             {...rail.layout}
+            sourcePresence={{ ...sourcePresence, exiting: sourcePresence.exiting && !hasPreview }}
             railGroups={railGroups}
             contextTop={contextTop}
             annotations={annotations}

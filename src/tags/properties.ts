@@ -1,5 +1,5 @@
 import type { EntityBatch } from '../contracts/entities';
-import type { Project, OutlineNode } from '../contracts/project';
+import type { Project, OutlineNode, Section } from '../contracts/project';
 import type { PropertyValue, TagProperty, PropertyRelation } from '../contracts/lineProperties';
 import { entityKind } from '../enrichment/entityTypes';
 import { effectiveTags } from './model';
@@ -48,19 +48,21 @@ export function lineMentions(
 export function lineProperties(
   project: Project,
   sectionId: string,
-  nodeId: string,
+  nodeId: string | null,
   batches: EntityBatch[] = [],
 ): LineProperty[] {
-  const section = project.sections.find((s) => s.id === sectionId),
+  const sectionById = (id: string) => project.sections.find((s) => s.id === id);
+  const section = sectionById(sectionId),
     nodes = new Map(section?.outline?.nodes.map((n) => [n.id, n]) ?? []),
-    node = nodes.get(nodeId);
-  if (!node) return [];
-  const mentions = lineMentions(project, sectionId, nodeId, batches);
+    node = nodeId === null ? undefined : nodes.get(nodeId);
+  if (!section || (nodeId !== null && !node)) return [];
+  const mentions = nodeId === null ? [] : lineMentions(project, sectionId, nodeId, batches);
+  const owner = node ?? section;
   return effectiveTags(project.smartTags ?? [], project.sections, sectionId, nodeId).flatMap(
     ({ tag }) =>
       (tag.properties ?? []).map((field): LineProperty => {
-        if (Object.prototype.hasOwnProperty.call(node.properties ?? {}, field.id))
-          return { field, tag: tag.id, value: node.properties![field.id], origin: 'direct' };
+        if (Object.prototype.hasOwnProperty.call(owner.properties ?? {}, field.id))
+          return { field, tag: tag.id, value: owner.properties![field.id], origin: 'direct' };
         if (field.type === 'relation' && field.entityType) {
           const values = new Map(
             mentions
@@ -71,7 +73,7 @@ export function lineProperties(
             return { field, tag: tag.id, value: [...values.values()], origin: 'detected' };
         }
         let parent: OutlineNode | undefined =
-          field.inherit === false ? undefined : node.parent ? nodes.get(node.parent) : undefined;
+          field.inherit === false || !node?.parent ? undefined : nodes.get(node.parent);
         const seen = new Set<string>();
         while (parent && !seen.has(parent.id)) {
           seen.add(parent.id);
@@ -89,6 +91,21 @@ export function lineProperties(
               fromNode: parent.id,
             };
           parent = parent.parent ? nodes.get(parent.parent) : undefined;
+        }
+        const startingSection = node ? section.id : section.parent;
+        let enclosing: Section | undefined =
+          field.inherit === false || !startingSection ? undefined : sectionById(startingSection);
+        seen.clear();
+        while (enclosing && !seen.has(enclosing.id)) {
+          seen.add(enclosing.id);
+          if (
+            Object.prototype.hasOwnProperty.call(enclosing.properties ?? {}, field.id) &&
+            effectiveTags(project.smartTags ?? [], project.sections, enclosing.id).some(
+              (v) => v.tag.id === tag.id,
+            )
+          )
+            return { field, tag: tag.id, value: enclosing.properties![field.id], origin: 'inherited' };
+          enclosing = enclosing.parent ? sectionById(enclosing.parent) : undefined;
         }
         return { field, tag: tag.id, value: field.defaultValue ?? null, origin: 'default' };
       }),

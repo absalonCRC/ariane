@@ -261,7 +261,7 @@ fn migration_from_v4_preserves_identity_and_a_coherent_backup() {
     assert_eq!(
         c.pragma_query_value::<i64, _>(None, "user_version", |r| r.get(0))
             .unwrap(),
-        9
+        10
     );
     assert_eq!(
         project::capture_import::identity(d.path()).unwrap(),

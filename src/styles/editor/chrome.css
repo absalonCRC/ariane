@@ -114,19 +114,22 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateX(-50%) translateY(-5px) scale(0.985);
+  transform: translateX(-50%) translateY(-5px) scale(0.985, 0.965);
   transform-origin: center top;
   transition:
-    transform 260ms cubic-bezier(0.22, 0.75, 0.2, 1),
-    opacity 200ms ease,
-    visibility 0s linear 260ms;
+    transform var(--motion-exit) var(--motion-retract),
+    opacity var(--motion-exit) var(--motion-retract),
+    visibility 0s linear var(--motion-exit);
 }
 .path-menu[data-open='true'] .path-popover {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
   transform: translateX(-50%) translateY(0) scale(1);
-  transition-delay: 0s;
+  transition:
+    transform var(--motion-standard) var(--motion-ease),
+    opacity var(--motion-standard) var(--motion-ease),
+    visibility 0s;
 }
 .path-branch-current {
   display: inline-flex;
@@ -350,8 +353,8 @@
   border-radius: 18px;
   background: transparent;
   transition:
-    height 340ms cubic-bezier(0.22, 0.75, 0.2, 1),
-    background 220ms ease-out;
+    height var(--motion-standard) var(--motion-ease),
+    background var(--motion-fast) var(--motion-ease);
 }
 .menu-control:hover::before,
 .menu-control:focus-within::before,
@@ -384,8 +387,8 @@
   transform: scale(0.4);
   transform-origin: right top;
   transition:
-    opacity 220ms ease,
-    transform 340ms cubic-bezier(0.22, 0.75, 0.2, 1);
+    opacity var(--motion-exit) var(--motion-ease),
+    transform var(--motion-standard) var(--motion-ease);
 }
 .menu-trigger::before {
   right: 100%;
@@ -410,11 +413,11 @@
   visibility: hidden;
   pointer-events: none;
   border-radius: 18px;
-  transform: translateY(-5px) scale(0.985);
+  transform: translateY(-5px) scale(0.985, 0.965);
   transition:
-    transform 260ms cubic-bezier(0.22, 0.75, 0.2, 1),
-    opacity 200ms ease,
-    visibility 0s linear 260ms;
+    transform var(--motion-exit) var(--motion-retract),
+    opacity var(--motion-exit) var(--motion-retract),
+    visibility 0s linear var(--motion-exit);
 }
 .menu-control[data-open='true'] .project-menu {
   opacity: 1;
@@ -423,17 +426,17 @@
   border-radius: 18px;
   transform: translateY(0) scale(1);
   transition:
-    transform 260ms cubic-bezier(0.22, 0.75, 0.2, 1),
-    opacity 200ms ease,
+    transform var(--motion-standard) var(--motion-ease),
+    opacity var(--motion-standard) var(--motion-ease),
     visibility 0s;
 }
 .menu-control .project-menu > * {
   opacity: 0;
-  transition: opacity 110ms ease;
+  transition: opacity var(--motion-fast) var(--motion-retract);
 }
 .menu-control[data-open='true'] .project-menu > * {
   opacity: 1;
-  transition: opacity 180ms ease 100ms;
+  transition: opacity var(--motion-standard) var(--motion-ease) 35ms;
 }
 @media (prefers-reduced-motion: reduce) {
   .menu-control::before,

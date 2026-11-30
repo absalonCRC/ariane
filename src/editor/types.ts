@@ -15,6 +15,12 @@ import { type ReviewTarget } from './reviewTarget';
 import type { SmartTag } from '../contracts/smartTags';
 import type { AnnotationTarget } from '../project/annotations';
 export type MarginLineAnchor = Pick<AnnotationTarget, 'section' | 'from' | 'to'>;
+export interface EntityHover {
+  sourceId: string;
+  section: string;
+  node: string | null;
+  from: number;
+}
 export interface VisibleText {
   cursor?: number;
   text: string;
@@ -75,6 +81,7 @@ export interface EditorHandle {
 }
 export interface EditorProps {
   onOutlineDetails?: (section: string, node: string, outline: Outline) => void;
+  onTagProperties?: (section: string, node: string, tag: string) => void;
   onRemoveSmartTag?: (section: string, node: string | null, tag: string) => void | Promise<void>;
   smartTags?: SmartTag[];
   tagSections?: Section[];
@@ -86,6 +93,7 @@ export interface EditorProps {
   entities?: EntityBatch[];
   searchQuery?: string;
   onEntity?: (mention: SelectedEntity) => void;
+  onEntityHover?: (mention: EntityHover | null) => void;
   noteLookup?: (query: string) => Promise<NoteRef[]>;
   noteCreate?: (name: string, context: string) => Promise<NoteRef>;
   noteResolve?: (ids: string[]) => Promise<NoteRef[]>;

@@ -236,7 +236,7 @@ mod tests {
             })
             .unwrap();
         let backup = Connection::open(copy).unwrap();
-        for (connection, version) in [(backup, 7), (database(root).unwrap(), 9)] {
+        for (connection, version) in [(backup, 7), (database(root).unwrap(), 10)] {
             assert_eq!(
                 connection
                     .pragma_query_value::<i64, _>(None, "user_version", |r| r.get(0))

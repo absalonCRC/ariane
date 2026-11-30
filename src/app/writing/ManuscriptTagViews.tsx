@@ -7,6 +7,7 @@ import { OutlineDetails } from '../../tags/OutlineDetails';
 import { TagFilterView } from '../../tags/TagFilterView';
 import { lineReferenceSection } from '../../tags/properties';
 import type { ManuscriptFilters } from './useManuscriptFilters';
+import type { ProjectController } from '../../project/useProject';
 
 interface TagViewProps {
   project: Project;
@@ -104,7 +105,12 @@ export function ManuscriptLineDetails({
   fail,
   editor,
   onManage,
-}: TagViewProps & { editor: RefObject<EditorHandle | null>; onManage: () => void }) {
+  changeSectionProperty,
+}: TagViewProps & {
+  editor: RefObject<EditorHandle | null>;
+  onManage: () => void;
+  changeSectionProperty: ProjectController['tagOperation'];
+}) {
   const {
     lineDetail,
     lineDetailVisible,
@@ -117,17 +123,33 @@ export function ManuscriptLineDetails({
   if (!lineDetailVisible || !lineDetail || filteredTag) return null;
   return (
     <OutlineDetails
+      key={JSON.stringify([p.path, lineDetail.section, lineDetail.node])}
       project={p}
       section={lineDetail.section}
       node={lineDetail.node}
+      assignedTag={lineDetail.tag}
       batches={batches}
       onChange={(field, value) => {
+        if (lineDetail.node === null)
+          return changeSectionProperty({
+            action: 'sectionProperty',
+            section: lineDetail.section,
+            field,
+            value: value ?? null,
+            reset: value === undefined,
+          });
         if (editor.current?.setLineProperty(lineDetail.section, lineDetail.node, field, value))
           setLineDetail((current) => (current ? { ...current } : current));
       }}
-      onClose={() => {
+      onClose={(returnFocus = true) => {
         setLineDetail(null);
-        editor.current?.focus();
+        if (!returnFocus) return;
+        const title =
+          lineDetail.node === null && !p.settings.continuous
+            ? document.querySelector<HTMLInputElement>('.manuscript-column .document-title:not([readonly])')
+            : null;
+        if (title) title.focus({ preventScroll: true });
+        else editor.current?.focus();
       }}
       onManage={onManage}
       onRemove={removeTagAssignment}

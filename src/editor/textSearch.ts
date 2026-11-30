@@ -1,13 +1,13 @@
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { normalizedMatches } from './normalizedSearch';
 import { Decoration, EditorView } from '@codemirror/view';
+import { contourMark } from './matchContours';
 
 type Match = { from: number; to: number };
 type SearchHighlight = { current: Match; text?: string };
 export type SearchDirection = 'first' | 'current' | 'next' | 'previous';
 
 const setMatch = StateEffect.define<SearchHighlight | null>();
-const sourceOccurrence = Decoration.mark({ class: 'cm-source-occurrence' });
 export const textSearchHighlight = StateField.define<SearchHighlight | null>({
   create: () => null,
   update(value, transaction) {
@@ -15,23 +15,33 @@ export const textSearchHighlight = StateField.define<SearchHighlight | null>({
     for (const effect of transaction.effects) if (effect.is(setMatch)) value = effect.value;
     return value;
   },
-  provide: (field) =>
+  provide: (field) => [
+    // Keep the selection for keyboard navigation, but let the circle mark this exact match.
+    EditorView.editorAttributes.compute([field, 'selection'], (state): Record<string, string> => {
+      const highlight = state.field(field);
+      const selection = state.selection.main;
+      return highlight?.text !== undefined &&
+        state.selection.ranges.length === 1 &&
+        selection.from === highlight.current.from &&
+        selection.to === highlight.current.to
+        ? { class: 'cm-text-search-selection' }
+        : {};
+    }),
     EditorView.decorations.compute([field, 'doc'], (state) => {
       const highlight = state.field(field);
       if (!highlight) return Decoration.none;
       if (highlight.text === undefined)
-        return Decoration.set(sourceOccurrence.range(highlight.current.from, highlight.current.to));
+        return Decoration.set(contourMark('cm-source-occurrence', highlight.current.from, highlight.current.to));
       const ranges = [];
       for (const match of normalizedMatches(state.doc.toString(), highlight.text)) {
         const current = match.from === highlight.current.from && match.to === highlight.current.to;
         ranges.push(
-          Decoration.mark({
-            class: current ? 'cm-text-search-match current' : 'cm-text-search-match',
-          }).range(match.from, match.to),
+          contourMark(current ? 'cm-text-search-match current' : 'cm-text-search-match', match.from, match.to),
         );
       }
       return Decoration.set(ranges);
     }),
+  ],
 });
 
 export function markSourceOccurrence(view: EditorView, match: Match | null) {

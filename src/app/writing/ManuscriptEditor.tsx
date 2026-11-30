@@ -19,6 +19,7 @@ type ManuscriptInput = Pick<
   | 'onVisible'
   | 'onCursor'
   | 'onEntity'
+  | 'onEntityHover'
   | 'onTyping'
   | 'onSearchSources'
   | 'onOpenNote'
@@ -42,7 +43,7 @@ interface Props {
   filters: Pick<ManuscriptFilters, 'openTagFilter' | 'removeTagAssignment' | 'tagRemovalLabel'>;
   scrollActivity: ReturnType<typeof useScrollActivity>;
   input: ManuscriptInput;
-  onOutlineDetails: (section: string, node: string) => void;
+  onOutlineDetails: (section: string, node: string | null, tag?: string) => void;
   fail: (error: unknown) => void;
   update: (section: Section) => Promise<void>;
   onChooseTexts: () => void;
@@ -66,16 +67,23 @@ export function ManuscriptEditor({
   children,
 }: Props) {
   const { openTagFilter, removeTagAssignment, tagRemovalLabel } = filters;
+  const titleTags = selected
+    ? effectiveTags(project.smartTags ?? [], project.sections, selected.id).map(({ tag }) => tag)
+    : [];
   return (
     <WritingSurface
       titleTagInput={
         selected
           ? {
-              tags: effectiveTags(project.smartTags ?? [], project.sections, selected.id).map(
-                ({ tag }) => tag,
-              ),
+              tags: titleTags,
               create: doc.createSmartTag,
               assign: (id) => doc.addSectionTag(selected.id, id),
+              onAssigned: (tag) => {
+                if (!input.immersiveFocus) onOutlineDetails(selected.id, null, tag);
+              },
+              showProperties: !input.immersiveFocus && titleTags.some((tag) => tag.properties?.length)
+                ? () => onOutlineDetails(selected.id, null)
+                : undefined,
               open: openTagFilter,
               remove: (id) => {
                 const assignment = effectiveTags(
@@ -119,6 +127,9 @@ export function ManuscriptEditor({
           if (assignment) return removeTagAssignment(assignment);
         },
         onTagWork: doc.trackTagWork,
+        onTagProperties: (section, node, tag) => {
+          if (!input.immersiveFocus) onOutlineDetails(section, node, tag);
+        },
         registerTagFlusher: doc.registerTagFlusher,
         onOutlineDetails: (section, node, outline) => {
           const original = project.sections.find((s) => s.id === section);

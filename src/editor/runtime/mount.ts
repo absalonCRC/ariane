@@ -37,6 +37,7 @@ import { smoothCaret } from '../smoothCaret';
 import { sectionDraft, type SectionDraft } from '../../project/draft';
 import { DocumentCounts } from '../counts';
 import { findTextMatch, highlightTextMatch, textSearchHighlight } from '../textSearch';
+import { matchContours } from '../matchContours';
 import { prepareCitationInsertion } from '../citationInsertion';
 import { nextWord, type PredictionConfiguration } from '../nextWord';
 interface RuntimeRefs {
@@ -98,6 +99,7 @@ export function mountEditor({
   const tags = smartTags(outline, {
     tags: () => latest.current.smartTags ?? [],
     onTag: (id) => latest.current.onSmartTag?.(id),
+    onAssigned: (section, node, tag) => latest.current.onTagProperties?.(section, node, tag),
     onPending: (task) => latest.current.onTagWork?.(task),
     sections: () => latest.current.tagSections ?? latest.current.sections,
     hidden: () => !!latest.current.immersiveFocus,
@@ -286,15 +288,36 @@ export function mountEditor({
       textSearchHighlight,
       entityMarks,
       marginMatches,
-      entityInteractions((mention) => {
-        const span = spans.current.find((s) => s.id === mention.section);
-        if (span)
-          latest.current.onEntity?.({
-            ...mention,
-            from: mention.from - span.from,
-            to: mention.to - span.from,
+      matchContours,
+      entityInteractions(
+        (mention) => {
+          const span = spans.current.find((s) => s.id === mention.section);
+          if (span)
+            latest.current.onEntity?.({
+              ...mention,
+              from: mention.from - span.from,
+              to: mention.to - span.from,
+            });
+        },
+        (mention, editor) => {
+          const hover = latest.current.onEntityHover;
+          if (!hover) return;
+          if (!mention?.sourceId) return hover(null);
+          const point = pointAt(
+            mention.from,
+            editor.state.field(mapping.field),
+            editor.state.field(outline.field).nodes,
+          );
+          if (!point) return hover(null);
+          const section = latest.current.sections.find((s) => s.id === point.section);
+          hover({
+            sourceId: mention.sourceId,
+            section: point.section,
+            node: section?.outline?.nodes.length ? point.node : null,
+            from: point.position,
           });
-      }),
+        },
+      ),
       keymap.of(
         ['ArrowDown', 'ArrowUp'].map((key) => ({
           key,

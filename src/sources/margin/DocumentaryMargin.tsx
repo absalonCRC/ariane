@@ -2,7 +2,7 @@ import type { PanelOrigin } from '../../components/useSharedPanel';
 import type { OpenMenu } from '../../components/ContextMenu';
 import type { Surface } from '../../app/workspace/types';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { plainExcerpt } from '../../enrichment/excerpts';
 import { entityTint } from '../../enrichment/entityTypes';
 import { t } from '../../i18n';
@@ -11,6 +11,7 @@ import { Plus, X } from 'lucide-react';
 import type { Source } from '../../contracts/sources';
 import { sourceContext, sourceExcerpt } from '../contextMenu';
 import type { Settings } from '../../contracts/settings';
+import type { marginLayout } from '../marginLayout';
 function previewText(source: Source) {
   const description = source.fields?.Description ?? source.fields?.description;
   return plainExcerpt(
@@ -29,8 +30,7 @@ interface Props {
   workspaceMarginBounds: { top: number; bottom: number; right: number } | undefined;
   railLeft: number;
   railWidth: number;
-  railGroups: { top: number; height: number; id: number | string; sources: Source[] }[];
-  groupOpen: string | number | null;
+  railGroups: ReturnType<typeof marginLayout>;
   colors: Settings['entityColors'];
   cardPresence: {
     value: { source: Source; top: number; origin?: PanelOrigin } | null;
@@ -72,7 +72,6 @@ export function DocumentaryMargin({
   railLeft,
   railWidth,
   railGroups,
-  groupOpen,
   colors,
   cardPresence,
   expandedHeight,
@@ -93,6 +92,19 @@ export function DocumentaryMargin({
   annotations,
 }: Props) {
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const previewGroup = railGroups.find((group) => group.previewSource);
+  const previewKey = previewGroup && `${previewGroup.id}:${previewGroup.previewSource}`;
+  useLayoutEffect(() => {
+    if (!previewKey) return;
+    const scroller = rail.current;
+    const preview = scroller?.querySelector('[data-entity-preview]');
+    if (!scroller || !preview) return;
+    const bounds = scroller.getBoundingClientRect();
+    const item = preview.getBoundingClientRect();
+    if (item.top < bounds.top) scroller.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) scroller.scrollTop += item.bottom - bounds.bottom;
+  }, [previewKey]);
   const annotationsAvailable = annotations.rows.length > 0;
   const exitMargin = sourcePresence.exiting && !annotationsAvailable;
   useEffect(() => () => onHighlight('', []), [onHighlight]);
@@ -123,6 +135,7 @@ export function DocumentaryMargin({
   );
   return (
     <div
+      ref={rail}
       className="source-margin"
       aria-label={t('Sources dans la marge')}
       onScroll={(event) => setRailScroll(event.currentTarget.scrollTop)}
@@ -167,17 +180,22 @@ export function DocumentaryMargin({
           className="source-group"
           ref={measureGroup}
           data-anchor-line={g.id}
-          data-expanded={groupOpen === g.id}
+          data-expanded={g.open}
           data-phase={g.sources.length && sourcePresence.exiting && annotationsAvailable ? 'exit' : undefined}
           inert={g.sources.length > 0 && sourcePresence.exiting}
           key={g.id}
           style={{ top: g.top - (workspaceMarginBounds?.top ?? 0) }}
         >
           {annotations.slots.get(String(g.id))?.content}
-          {g.sources.slice(0, groupOpen === g.id ? g.sources.length : 2).map((s) => {
+          {g.visible.map((s) => {
             const excerpt = previewText(s);
             return (
-              <div key={s.id} className="margin-source-item" data-pinned={g.id === 'pinned'}>
+              <div
+                key={s.id}
+                className="margin-source-item"
+                data-pinned={g.id === 'pinned'}
+                data-entity-preview={s.id === g.previewSource || undefined}
+              >
                 <button
                   className="source-label margin-mention entity-tinted"
                   style={{
@@ -238,18 +256,18 @@ export function DocumentaryMargin({
               </div>
             );
           })}
-          {g.sources.length > 2 && (
+          {g.hasToggle && (
             <button
               className="more-sources"
-              aria-expanded={groupOpen === g.id}
+              aria-expanded={g.open}
               aria-label={
-                groupOpen === g.id
+                g.open
                   ? t('Réduire les sources')
-                  : t('Afficher les {0} autres sources', { 0: g.sources.length - 2 })
+                  : t('Afficher les {0} autres sources', { 0: g.hidden })
               }
-              onClick={() => setGroupOpen(groupOpen === g.id ? null : g.id)}
+              onClick={() => setGroupOpen(g.open ? null : g.id)}
             >
-              {groupOpen === g.id ? t('Réduire') : '+' + (g.sources.length - 2)}
+              {g.open ? t('Réduire') : '+' + g.hidden}
             </button>
           )}
         </div>

@@ -30,9 +30,9 @@
 }
 .bottom-controls[data-morph='true'] .bottom-connector {
   transition:
-    left 320ms cubic-bezier(0.22, 0.75, 0.2, 1),
-    height 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 180ms ease-out;
+    left var(--motion-fluid) var(--motion-ease),
+    height var(--motion-standard) var(--motion-ease),
+    opacity var(--motion-exit) var(--motion-ease);
 }
 .bottom-controls:not([data-panel='none']) .bottom-connector {
   height: 76px;
@@ -82,19 +82,19 @@
   opacity: 0;
   visibility: hidden;
   transition:
-    width 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 320ms cubic-bezier(0.22, 0.75, 0.2, 1),
-    opacity 220ms ease,
-    visibility 0s linear 320ms;
+    width var(--motion-standard) var(--motion-ease),
+    transform var(--motion-fluid) var(--motion-ease),
+    opacity var(--motion-standard) var(--motion-ease),
+    visibility 0s linear var(--motion-fluid);
 }
 .bottom-controls[data-anchor='voice'] .bottom-panel {
   transform-origin: var(--voice-origin, 15%) bottom;
 }
 .bottom-controls:has(.writing-counter[data-open='true']) .bottom-panel {
   transition:
-    transform 320ms cubic-bezier(0.22, 0.75, 0.2, 1),
-    opacity 220ms ease,
-    visibility 0s linear 320ms;
+    transform var(--motion-fluid) var(--motion-ease),
+    opacity var(--motion-standard) var(--motion-ease),
+    visibility 0s linear var(--motion-fluid);
 }
 .bottom-panel[data-open='true'] {
   opacity: 1;
@@ -325,7 +325,7 @@
 }
 .voice-content,
 .header-search-content {
-  animation: bottom-content-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: bottom-content-in var(--motion-standard) var(--motion-ease);
 }
 .voice-content[data-visible='false'],
 .header-search-content[data-visible='false'] {
@@ -333,8 +333,8 @@
   opacity: 0;
   transform: translateY(4px);
   transition:
-    opacity 140ms ease,
-    transform 220ms ease;
+    opacity var(--motion-exit) var(--motion-retract),
+    transform var(--motion-standard) var(--motion-retract);
 }
 @keyframes bottom-content-in {
   from {

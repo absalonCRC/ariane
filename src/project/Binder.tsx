@@ -8,6 +8,7 @@ import { SidebarDock } from '../components/SidebarDock';
 import { BinderActions } from './BinderActions';
 import { trackSidebarPointer } from './sidebarPointer';
 import { Dialog } from '../components/Dialog';
+import { Presence } from '../components/Presence';
 import { SourceBrowser } from '../sources/Browser';
 import { ProjectCatalog } from './ProjectCatalog';
 import { descendants, sectionPath, canMoveToParent } from './tree';
@@ -439,7 +440,7 @@ export function Binder(p: BinderProps) {
       ) : (
         p.footerTarget && createPortal(footerActions, p.footerTarget)
       )}
-      {destination && (
+      <Presence>{destination && (
         <Dialog title={t('Déplacer la sélection')} onClose={() => setDestination(null)}>
           <label>
             {t('Destination')}
@@ -490,7 +491,7 @@ export function Binder(p: BinderProps) {
             </button>
           </div>
         </Dialog>
-      )}
+      )}</Presence>
       {preview.current && <BinderPreview project={p.project} preview={preview} />}
     </aside>
   );

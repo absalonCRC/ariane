@@ -3,7 +3,9 @@ import type { SmartTag } from '../contracts/smartTags';
 export interface TitleTagInput {
   tags: SmartTag[];
   create: (name: string) => Promise<SmartTag>;
-  assign: (id: string) => Promise<void>;
+  assign: (id: string) => Promise<boolean | void>;
+  onAssigned?: (id: string) => void;
+  showProperties?: () => void;
   open: (id: string) => void;
   remove?: (id: string) => void | Promise<void>;
   removalLabel?: (id: string) => string;
@@ -115,7 +117,7 @@ export function useTitleTagInput(
             current.current.slice(job.from, job.to) !== job.raw
           )
             return;
-          await options.assign(tag.id);
+          const added = await options.assign(tag.id);
           if (
             !alive.current ||
             job.cancelled ||
@@ -131,6 +133,7 @@ export function useTitleTagInput(
           const map = (pos: number) =>
             pos <= job.from ? pos : pos >= end ? pos - (end - job.from) : job.from;
           change(current.current.slice(0, job.from) + current.current.slice(end));
+          if (added !== false && tag.properties?.length) options.onAssigned?.(tag.id);
           if (selection)
             requestAnimationFrame(() => {
               if (alive.current && document.activeElement === element)

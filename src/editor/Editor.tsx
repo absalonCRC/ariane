@@ -1,4 +1,5 @@
 import { captureRange, openWritingAid, WritingAidDialog, type WritingAidCommand } from './WritingAidDialog';
+import { Presence } from '../components/Presence';
 import { SelectionActions, SelectionToolbar, type SelectionActionsProps } from '../components/SelectionToolbar';
 import type { SelectionAnchor } from '../components/selectionPopover';
 import type { AnnotationTarget } from '../project/annotations';
@@ -199,6 +200,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     const v = view.current;
     if (!v) return;
     const mentions: SelectedEntity[] = [];
+    const currentBatches = new Set<string>();
     if (props.settings.enrichment) {
       for (const batch of props.entities ?? []) {
         const span = spans.current.find((s) => s.id === batch.section);
@@ -208,6 +210,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
             batch.text.replace(/\n+$/, '')
         )
           continue;
+        currentBatches.add(batch.section);
         for (const mention of batch.mentions) {
           const nodes = outlineRef.current ? v.state.field(outlineRef.current.field).nodes : [];
           const entry = [...nodes]
@@ -231,6 +234,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     if (props.settings.enrichment && entityProject.current === props.projectPath) {
       for (const previous of v.state.field(entityMarks).mentions) {
         if (
+          !currentBatches.has(previous.section) &&
           spans.current.some((s) => s.id === previous.section) &&
           !mentions.some((m) => m.from < previous.to && m.to > previous.from)
         )
@@ -377,7 +381,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     {actions && !props.immersiveFocus && !panelOpen.current && !props.selectionTools?.hidden && !props.readOnly && (
       <SelectionToolbar anchor={anchor} {...actions} />
     )}
-    {aidPanel && !props.immersiveFocus && !props.readOnly && !props.selectionTools?.hidden && (
+    <Presence>{aidPanel && !props.immersiveFocus && !props.readOnly && !props.selectionTools?.hidden && (
       <WritingAidDialog
         key={aidPanel.kind === 'aid' ? aidPanel.key.section + ':' + aidPanel.key.id : aidPanel.kind}
         panel={aidPanel}
@@ -393,11 +397,11 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
             handle.revealPassage(aid.section, aid.from - span.from, aid.quote);
         }}
       />
-    )}
-    {annotationPanel && !props.immersiveFocus && view.current && props.selectionTools?.annotations && !props.readOnly && !props.selectionTools.hidden && (
+    )}</Presence>
+    <Presence>{annotationPanel && !props.immersiveFocus && view.current && props.selectionTools?.annotations && !props.readOnly && !props.selectionTools.hidden && (
       <InlineAnnotationPanel key={annotationPanel.target.requestId} {...annotationPanel}
         view={view.current} tools={props.selectionTools.annotations} toolbar={toolbar} onClose={closeExtension} />
-    )}
+    )}</Presence>
     </>
   );
 });

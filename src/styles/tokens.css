@@ -34,9 +34,11 @@
   --space-3xl: 64px;
   --space-4xl: 96px;
   --motion-fast: 120ms;
-  --motion-standard: 200ms;
+  --motion-standard: 220ms;
   --motion-exit: 160ms;
-  --motion-ease: cubic-bezier(0.22, 0.75, 0.2, 1);
+  --motion-fluid: 320ms;
+  --motion-ease: cubic-bezier(0.18, 0.76, 0.22, 1);
+  --motion-retract: cubic-bezier(0.42, 0, 0.66, 0.82);
   --writing-panel-right: 25px;
   --writing-panel-bottom: 51px;
   --writing-panel-width: min(310px, calc(100vw - 48px));

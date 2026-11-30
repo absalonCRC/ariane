@@ -441,7 +441,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     doc.status,
     doc.settings.enrichment,
     doc.settings.depth,
-    `${sourceVersion}:${enrichmentVersion}:${doc.settings.depth}`,
+    `${sourceVersion}:${enrichmentVersion}`,
     setSources,
     setSourceStatus,
   );

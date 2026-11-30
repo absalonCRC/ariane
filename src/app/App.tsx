@@ -106,6 +106,13 @@ function WorkspaceApp() {
     manager,
     batches: inlineEntities.batches,
     removeAssignment: workspace.doc.removeTagAssignment,
+    prepareProperties: (automatic) => {
+      closeEntityPanels();
+      workspace.setCard(null);
+      workspace.setReader(null);
+      workspace.setAnnotationsOpen(false);
+      if (!automatic) workspace.setBinder(false);
+    },
     stageSettings: workspace.doc.stageSettings,
     enterTagFilter: () => {
       workspace.setSurface('none');
@@ -161,7 +168,6 @@ function WorkspaceApp() {
   );
   const titleNotices = useTitleNotices(workspace, memory.pending);
   const createNote = useNoteCreation(workspace);
-
   useNoteObservations({
     path: workspace.p?.path,
     activity: workspace.activity,
@@ -245,14 +251,13 @@ function WorkspaceApp() {
     continuous: doc.settings.continuous,
     activity: workspace.activity,
     bounds: workspace.marginBounds,
-    groups: workspace.groups,
+    groups: workspace.groups, sourceCatalog: manager.sources,
     card,
     groupOpen: workspace.groupOpen,
     setGroupOpen: workspace.setGroupOpen,
     memory,
   });
-  const { marginPins, railVisible } = rail;
-  const { railLeft, railWidth } = rail.layout;
+  const { marginPins, railVisible, layout: { railLeft, railWidth } } = rail;
   const renderCapsule = (view?: TitleView) => (
     <WorkspaceTitle
       project={p ?? undefined}
@@ -472,6 +477,7 @@ function WorkspaceApp() {
               },
               onSearchSources: setSearch,
               onOpenNote: (id) => void read(id, closeEntityPanels),
+              onEntityHover: rail.setEntityHover,
               onEntity: (mention) => {
                 memory.close();
                 void inlineEntities.open(mention);
@@ -490,14 +496,7 @@ function WorkspaceApp() {
               onCharacters: setCharacters,
               onLines: setLines,
             }}
-            onOutlineDetails={(section, node) => {
-              closeEntityPanels();
-              setCard(null);
-              setReader(null);
-              workspace.setAnnotationsOpen(false);
-              setBinder(false);
-              filters.setLineDetail({ project: p.path, section, node });
-            }}
+            onOutlineDetails={filters.openProperties}
             fail={fail}
             update={update}
             onChooseTexts={() => {
@@ -564,6 +563,7 @@ function WorkspaceApp() {
             fail={fail}
             editor={editor}
             onManage={() => setSurface('tags')}
+            changeSectionProperty={doc.tagOperation}
           />
           {workspace.annotationsOpen &&
             !workspace.historyMode &&
@@ -787,6 +787,7 @@ function WorkspaceApp() {
             goalProgress={goalProgress}
             onTagFilter={filters.openTagFilter}
             onCloseManuscriptFilter={filters.closeTagFilter}
+            onTagProperties={filters.openProperties}
             onNotice={titleNotices.notify}
             onLoading={titleNotices.setDialogLoading}
             workspace={workspace}

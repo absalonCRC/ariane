@@ -25,6 +25,7 @@ export function smartTags(
     isCurrent: (view: EditorView) => boolean;
     onError: (error: unknown) => void;
     onTag?: (id: string) => void;
+    onAssigned?: (section: string, node: string, tag: string) => void;
     onPending?: (task: Promise<void>) => void;
     standalone: boolean;
   },

@@ -18,6 +18,8 @@ import type { ProjectEntry } from '../../contracts/project';
 import { applyTagOperation, validateTagIds } from '../../tags/model';
 import type { TagOperation } from '../../contracts/smartTags';
 import { validOutline } from '../../editor/outline/model';
+import { previewEntityMentions } from './entityMentions';
+import { previewSourceSuggestions } from './sourceSuggestions';
 // The browser adapter provides real local persistence for development and visual QA.
 // Filesystem, embeddings and document conversion belong exclusively to the Rust adapter.
 const storageKey = 'ariane.preview.projects.v1';
@@ -145,6 +147,18 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
     return p;
   }
   const p = project();
+  if (type === 'inlineEntities') {
+    if (a.projectPath !== p.path) throw new Error(t('Le projet actif a changé.'));
+    const section = p.sections.find(
+      (s) => s.id === a.section && s.kind === 'scene' && !s.trashed && s.revision === a.revision,
+    );
+    if (!section) throw new Error(t('Le passage a changé. Attendez sa prochaine analyse.'));
+    return {
+      analyzed: false,
+      text: section.text,
+      mentions: previewEntityMentions(section.text, previewSources(p.path)),
+    };
+  }
   if (
     [
       'entityCatalog',
@@ -381,7 +395,8 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
     const operation = a.operation as TagOperation;
     const next = structuredClone(p);
     applyTagOperation(next, operation);
-    if (operation.action !== 'save' || p.smartTags?.some((t) => t.id === operation.tag.id))
+    if (operation.action !== 'sectionProperty' &&
+        (operation.action !== 'save' || p.smartTags?.some((t) => t.id === operation.tag.id)))
       browserRequest('capture', { name: 'Avant modification des smart-tags' });
     store(next);
     return next;
@@ -541,13 +556,12 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
   }
   if (type === 'index') return { errors: [], semantic: false };
   if (type === 'source') return previewSources(p.path).find((source) => source.id === a.id);
-  if (type === 'suggest' || type === 'search') {
-    const input = String(type === 'suggest' ? a.text : a.query).toLocaleLowerCase();
+  if (type === 'suggest')
+    return previewSourceSuggestions(String(a.text), previewSources(p.path), Number(a.depth), !!a.allowEnd);
+  if (type === 'search') {
+    const input = String(a.query).toLocaleLowerCase();
     return previewSources(p.path).filter((source) =>
-      type === 'suggest'
-        ? input.includes(source.title.toLocaleLowerCase())
-        : source.title.toLocaleLowerCase().includes(input) ||
-          source.text.toLocaleLowerCase().includes(input),
+      source.title.toLocaleLowerCase().includes(input) || source.text.toLocaleLowerCase().includes(input),
     );
   }
   if (['marginPins', 'pinSource', 'unpinSource'].includes(type)) {

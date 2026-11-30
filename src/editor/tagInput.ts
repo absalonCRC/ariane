@@ -41,6 +41,7 @@ export function smartTagInput(
     isCurrent: (view: EditorView) => boolean;
     onError: (error: unknown) => void;
     onPending?: (task: Promise<void>) => void;
+    onAssigned?: (section: string, node: string, tag: string) => void;
     standalone: boolean;
   },
 ) {
@@ -79,7 +80,8 @@ export function smartTagInput(
         return;
       }
       const to = job.to + Number(view.state.sliceDoc(job.to, job.to + 1) === ' ');
-      outline.setTags(
+      const added = !owner.tagIds?.includes(tag.id);
+      const applied = outline.setTags(
         view,
         owner.id,
         [...(owner.tagIds ?? []), tag.id],
@@ -87,6 +89,8 @@ export function smartTagInput(
         true,
       );
       closeCompletion(view);
+      if (applied && added && tag.properties?.length)
+        options.onAssigned?.(owner.section, owner.id, tag.id);
     } catch (error) {
       if (active && options.isCurrent(view)) options.onError(error);
     } finally {

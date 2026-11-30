@@ -66,7 +66,7 @@ export function useInlineEntities(
     }
   }, [doc.status, doc.settings.enrichment]);
   useEffect(() => {
-    if (!native || !p || doc.status !== 'saved' || !doc.settings.enrichment) return;
+    if (!p || doc.status !== 'saved' || !doc.settings.enrichment) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
     const run = async () => {
@@ -86,7 +86,7 @@ export function useInlineEntities(
             projectPath: p.path,
             section: section.id,
             revision: section.revision,
-            autoCreate: true,
+            autoCreate: native,
           });
           if (!alive || latest.current.p?.path !== p.path) return;
           if (value.created) workspace.setSourceVersion((v) => v + 1);
@@ -110,6 +110,8 @@ export function useInlineEntities(
         setBatches((old) => [
           ...old.filter((batch) => !values.some((v) => v.section === batch.section)),
           ...values.map((value) => {
+            // The preview scans the entire scene against its current vault.
+            if (!native) return value;
             const previous = old.find((b) => b.section === value.section);
             const section = scenes.find((s) => s.id === value.section);
             const retained = previous && section ? rebaseEntities(previous, section).mentions : [];

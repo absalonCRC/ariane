@@ -5,6 +5,7 @@ import { usePomodoro } from '../timer/usePomodoro';
 import { durations, formatTime } from '../timer/pomodoro';
 import type { Settings } from '../contracts/settings';
 import type { GoalUnit } from '../contracts/project';
+import { Presence } from './Presence';
 type Mode = Settings['countMode'];
 export function WritingCounter({
   words,
@@ -213,7 +214,7 @@ export function WritingCounter({
           />
         </svg>
       )}
-      {editingGoal && open && showGoal && (
+      <Presence>{editingGoal && open && showGoal && (
         <form
           className="counter-goal-editor"
           onSubmit={async (event) => {
@@ -282,7 +283,7 @@ export function WritingCounter({
             {t('Annuler')}
           </button>
         </form>
-      )}
+      )}</Presence>
       <button
         className="counter-value"
         data-hint={hint}

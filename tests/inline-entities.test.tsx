@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { markdown } from '@codemirror/lang-markdown';
-import { entityMarks, setEntityMarks } from '../src/editor/entities';
+import { entityInteractions, entityMarks, setEntityMarks } from '../src/editor/entities';
 import { entityColor, type SelectedEntity } from '../src/enrichment/entityTypes';
 import {
   useInlineEntities,
@@ -91,6 +91,34 @@ it('does not decorate code', () => {
   }).state;
   const decoration = state.facet(EditorView.decorations)[0];
   if (typeof decoration !== 'function') expect(decoration.size).toBe(0);
+});
+
+it('previews only sourced entities under the pointer and clears with the marks', () => {
+  const hover = vi.fn(), open = vi.fn();
+  const known = { ...person, sourceId: 'claude' };
+  const unknown = { ...person, from: text.indexOf('Toulouse'), to: text.length - 1 };
+  const view = new EditorView({ doc: text, parent: host, extensions: [entityMarks, entityInteractions(open, hover)] });
+  try {
+    view.dispatch({ effects: setEntityMarks.of({ mentions: [known, unknown], colors: {} }) });
+    const [first, second] = view.contentDOM.querySelectorAll('[data-entity]');
+    const pointer = (target: Element, type: string, relatedTarget?: Element) => target.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerType: 'mouse', relatedTarget }),
+    );
+    pointer(first, 'pointerover');
+    pointer(first, 'pointerout', first);
+    expect(hover.mock.calls).toEqual([[known, view]]);
+    first.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(open).toHaveBeenCalledWith(known);
+    pointer(first, 'pointerout', second);
+    pointer(second, 'pointerover');
+    expect(hover.mock.calls).toEqual([[known, view], [null, view]]);
+    pointer(first, 'pointerover');
+    view.dispatch({ effects: setEntityMarks.of({ mentions: [known, unknown], colors: {}, hidden: true }) });
+    expect(hover.mock.calls).toEqual([[known, view], [null, view], [known, view], [null, view]]);
+    expect(view.state.selection.main.empty).toBe(true);
+  } finally {
+    view.destroy();
+  }
 });
 it('waits for saved text, rejects obsolete results after switching projects', async () => {
   const resolvers: ((v: unknown) => void)[] = [];
@@ -319,10 +347,20 @@ it('keeps a mapped mark when React refreshes stale analysis during live typing',
       root.render(<Editor {...props} entities={[{ ...batch, section: 's', revision: 1 }]} />),
     );
     expect(view.state.field(entityMarks).mentions).toHaveLength(1);
-    await act(async () => view.dispatch({ changes: { from: 4, insert: 'x' } }));
+    const refreshed = view.state.doc.toString();
+    await act(async () =>
+      root.render(<Editor {...props} entities={[{ text: refreshed, mentions: [], section: 's', revision: 1 }]} />),
+    );
+    expect(view.state.field(entityMarks).mentions).toHaveLength(0);
     await act(async () =>
       root.render(<Editor {...props} entities={[{ ...batch, section: 's', revision: 1 }]} />),
     );
+    expect(view.state.field(entityMarks).mentions).toHaveLength(0);
+    await act(async () =>
+      root.render(<Editor {...props} entities={[{ ...batch, text: refreshed, section: 's', revision: 1 }]} />),
+    );
+    expect(view.state.field(entityMarks).mentions).toHaveLength(1);
+    await act(async () => view.dispatch({ changes: { from: 4, insert: 'x' } }));
     expect(view.state.field(entityMarks).mentions).toHaveLength(0);
     await act(async () => root.unmount());
     root = createRoot(host);

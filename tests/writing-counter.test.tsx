@@ -3,6 +3,7 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { WritingCounter } from '../src/components/WritingCounter';
+import { EXIT_DURATION } from '../src/components/Presence';
 import { durations } from '../src/timer/pomodoro';
 import { ControlHints } from '../src/components/ControlHints';
 
@@ -69,12 +70,18 @@ it('edits and saves a scene goal through the counter', async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '600');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    vi.useFakeTimers();
     await act(async () => host.querySelector('form')!.dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     ));
     expect(save).toHaveBeenCalledWith(600, 'words');
+    const closingForm = input.closest('form')!;
+    expect(closingForm.closest('[inert][aria-hidden="true"]')).not.toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('.counter-goal-button'));
+    await act(async () => vi.advanceTimersByTime(EXIT_DURATION));
     expect(host.querySelector('.counter-goal-editor')).toBeNull();
   } finally {
+    vi.useRealTimers();
     await act(async () => root.unmount());
     host.remove();
   }

@@ -1,25 +1,48 @@
-/* Calm, short feedback around the writing sheet. Geometry tied to the text never eases. */
+/* Extend and settle from the surface's anchor. Text-aligned surfaces only fade. */
 .motion-presence { display: contents; }
 .motion-presence[data-phase='open'] > *,
 .motion-surface:not(.shared-panel),
 .context-menu,
-.selection-toolbar { animation: ariane-enter var(--motion-standard) var(--motion-ease) both; }
-.motion-presence[data-motion='sidebar'][data-phase='open'] > * { animation-name: ariane-sidebar-enter; }
-.motion-presence[data-motion='anchored'][data-phase='open'] > * { animation: none; }
-.motion-presence[data-motion='anchored'][data-phase='open'] > .memory-context,
-.source-group { animation: ariane-fade-in var(--motion-standard) var(--motion-ease) both; }
+.selection-toolbar,
+.dialog[open],
+dialog.workspace-screen[open],
+.counter-goal-editor {
+  animation: ariane-enter var(--motion-standard) var(--motion-ease) backwards;
+}
+.motion-presence[data-motion='sidebar'][data-phase='open'] > * {
+  animation-name: ariane-sidebar-enter;
+}
+.motion-presence[data-motion='anchored'][data-phase='open'] > *,
+.motion-presence[data-motion='notice'][data-phase='open'] > *,
+.source-group,
+.outline-details,
+.annotation-margin,
+.entity-proposal,
+.floating-vault-results { animation: ariane-fade-in var(--motion-standard) var(--motion-ease) backwards; }
+.motion-presence[data-motion='anchored'][data-phase='open'] > .shared-panel { animation: none; }
+.context-menu,
+.dialog { transform-origin: top right; }
+.counter-goal-editor { transform-origin: bottom center; }
+.selection-toolbar,
+.counter-goal-editor { --motion-y: 4px; }
+.selection-toolbar[data-side='below'] { --motion-y: -4px; }
+.selection-toolbar[data-side='above'] { transform-origin: bottom center; }
+.selection-toolbar[data-side='below'] { transform-origin: top center; }
 .motion-presence[data-phase='exit'] > *,
 .motion-surface[data-phase='exit'],
 .context-menu[data-phase='exit'],
-.selection-toolbar[data-phase='exit'] {
-  animation: ariane-exit var(--motion-exit) ease-in both;
+.selection-toolbar[data-phase='exit'],
+.source-margin[data-phase='exit'],
+.source-group[data-phase='exit'] {
+  animation: ariane-exit var(--motion-exit) var(--motion-retract) both;
   pointer-events: none;
 }
 .motion-presence[data-motion='sidebar'][data-phase='exit'] > * { animation-name: ariane-sidebar-exit; }
 .motion-presence[data-motion='anchored'][data-phase='exit'] > *,
+.motion-presence[data-motion='notice'][data-phase='exit'] > *,
 .motion-surface.shared-panel[data-phase='exit'],
 .source-margin[data-phase='exit'],
-.source-group[data-phase='exit'] { animation: ariane-fade-out var(--motion-exit) ease-in both; }
+.source-group[data-phase='exit'] { animation-name: ariane-fade-out; }
 .state-content,
 .state-label,
 .empty-state,
@@ -31,10 +54,21 @@
 .export-result,
 .error-text { animation: ariane-fade-in var(--motion-standard) var(--motion-ease) both; }
 .state-label { display: inline-block; }
-button {
-  transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out,
-    border-color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out,
-    opacity var(--motion-fast) ease-out;
+button, summary, a {
+  transition: background-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease);
+}
+/* Let the icon yield on press while the control keeps its hit area and coordinates. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button > svg, .context-menu-icon > svg) {
+    transition: scale var(--motion-standard) var(--motion-ease);
+  }
+  :where(button:active:not(:disabled, [aria-disabled='true']) > svg,
+    button:active:not(:disabled, [aria-disabled='true']) > .context-menu-icon > svg) {
+    scale: 0.91;
+    transition-duration: 80ms;
+  }
 }
 input:not([type='range']), textarea, select {
   transition: border-color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out,
@@ -56,12 +90,37 @@ input:not([type='range']), textarea, select {
 .resume-content .search-result strong { transition: font-size 260ms var(--motion-ease); }
 .animated-details summary { transition: color var(--motion-fast) ease-out; }
 .animated-details[open] .details-content { animation: ariane-fade-in var(--motion-standard) var(--motion-ease); }
-@keyframes ariane-enter { from { opacity: 0; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
-@keyframes ariane-exit { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 3px; } }
-@keyframes ariane-sidebar-enter { from { opacity: 0; translate: -14px 0; } to { opacity: 1; translate: 0 0; } }
-@keyframes ariane-sidebar-exit { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: -10px 0; } }
+@keyframes ariane-enter {
+  from { opacity: 0; translate: 0 var(--motion-y, -5px); scale: 0.985 0.965; }
+  to { opacity: 1; translate: none; scale: none; }
+}
+@keyframes ariane-exit {
+  from { opacity: 1; translate: none; scale: none; }
+  to { opacity: 0; translate: 0 var(--motion-y, -5px); scale: 0.99 0.975; }
+}
+@keyframes ariane-sidebar-enter { from { opacity: 0; translate: -8px 0; } to { opacity: 1; translate: none; } }
+@keyframes ariane-sidebar-exit { from { opacity: 1; translate: none; } to { opacity: 0; translate: -6px 0; } }
 @keyframes ariane-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ariane-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Native disclosures keep their keyboard and accessibility behavior. */
+@supports selector(details::details-content) and (transition-behavior: allow-discrete) {
+  details:not(.animated-details)::details-content {
+    opacity: 0;
+    interactivity: inert;
+    transition: opacity var(--motion-exit) var(--motion-retract),
+      content-visibility var(--motion-exit) allow-discrete;
+  }
+  details[open]:not(.animated-details)::details-content {
+    opacity: 1;
+    interactivity: auto;
+    transition: opacity var(--motion-standard) var(--motion-ease),
+      content-visibility var(--motion-standard) allow-discrete;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    details:not(.animated-details)::details-content { transition: none; }
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

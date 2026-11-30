@@ -5,6 +5,8 @@ pub fn default_goal_unit() -> String { "words".into() }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Section {
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub properties: std::collections::BTreeMap<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub writing_aids: Vec<WritingAid>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

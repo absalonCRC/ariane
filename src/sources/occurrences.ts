@@ -11,7 +11,7 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Mask Markdown regions that are source text rather than manuscript prose. Preserve
 // every UTF-16 position so a result still points to the original editor text.
-function searchableText(text: string): string {
+export function searchableText(text: string): string {
   const masked = text.split('');
   const hide = (from: number, to: number) => {
     for (let i = from; i < to; i++) if (masked[i] !== '\n') masked[i] = ' ';
