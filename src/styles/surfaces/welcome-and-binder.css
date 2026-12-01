@@ -6,6 +6,9 @@
   justify-content: center;
   gap: 40px;
 }
+.welcome[hidden] {
+  display: none;
+}
 .welcome-intro {
   width: min(100%, 36rem);
   padding: var(--space-xl) var(--space-lg);
@@ -88,7 +91,7 @@
 }
 .welcome > .language-switcher:hover { background: var(--theme-hover, #eee); }
 .welcome > .language-switcher:has(:focus-visible) {
-  outline: 2px solid var(--theme-muted, #777);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .welcome > .window-title { inset-inline: 88px; }
@@ -96,6 +99,19 @@
   position: fixed;
   top: 45px;
   left: 35px;
+}
+@media (max-width: 560px) {
+  .return-project { left: var(--space-sm); }
+}
+.binder-scrim {
+  position: fixed;
+  inset: 36px 0 0;
+  z-index: 35;
+  background: rgb(0 0 0 / 18%);
+}
+.binder-scrim[data-capture-drag='true'] {
+  pointer-events: none;
+  background: transparent;
 }
 .binder {
   position: fixed;
@@ -114,6 +130,14 @@
 }
 .app[data-macos-window] .binder {
   border-top-left-radius: 12px;
+}
+@media (max-width: 760px) {
+  .app .binder {
+    top: var(--binder-drawer-top);
+  }
+  .app:has(.binder-scrim) .statusbar {
+    visibility: hidden;
+  }
 }
 .binder .panel-top {
   padding: 0 8px;

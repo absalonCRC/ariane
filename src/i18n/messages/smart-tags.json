@@ -147,13 +147,13 @@
     "Smart tag administration",
     "Administración del smart-tag"
   ],
-  "Des repères pour votre écriture": [
-    "Reference points for your writing",
-    "Referencias para tu escritura"
+  "Sélectionnez un smart-tag": [
+    "Select a smart tag",
+    "Selecciona una etiqueta inteligente"
   ],
-  "Sélectionnez un tag pour modifier son nom, sa couleur, sa catégorie et ses affectations.": [
-    "Select a tag to edit its name, color, category and assignments.",
-    "Selecciona una etiqueta para editar su nombre, color, categoría y asignaciones."
+  "Aucun smart-tag": [
+    "No smart tags",
+    "No hay etiquetas inteligentes"
   ],
   "Voir les passages dans le texte": [
     "View passages in the text",

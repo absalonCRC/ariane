@@ -54,7 +54,7 @@ export interface EditorHandle {
   holdCaretHeight?: () => () => boolean;
   passageTop: (section:string,offset:number)=>number|null;
   contextTop: (section: string, node: string | null) => number | null;
-  highlightMarginMatch: (section: string | null, node: string | null, terms: string[]) => void;
+  highlightMarginMatch: (section: string | null, node: string | null, terms: string[], lineOffset?: number) => void;
   restoreContext: (context: {
     section: string;
     node: string | null;
@@ -62,6 +62,7 @@ export interface EditorHandle {
     cursor: number;
   }) => boolean;
   insert: (text: string) => void;
+  insertCapture: (text: string) => boolean;
   text: () => string;
   focus: () => void;
   selection: () => string;
@@ -80,6 +81,7 @@ export interface EditorHandle {
   ) => void;
 }
 export interface EditorProps {
+  onCaptureDrop?: () => void;
   onOutlineDetails?: (section: string, node: string, outline: Outline) => void;
   onTagProperties?: (section: string, node: string, tag: string) => void;
   onRemoveSmartTag?: (section: string, node: string | null, tag: string) => void | Promise<void>;

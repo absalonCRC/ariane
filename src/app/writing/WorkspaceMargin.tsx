@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, type ComponentProps } from 'react';
 import { useContextMenu } from '../../components/ContextMenu';
 import { Presence } from '../../components/Presence';
 import type { Settings } from '../../contracts/settings';
@@ -49,9 +49,21 @@ export function WorkspaceMargin({
     if (hidden || annotationsOpen || reader) editor.current?.highlightMarginMatch(null, null, []);
     return () => editor.current?.highlightMarginMatch(null, null, []);
   }, [editor, hidden, annotationsOpen, reader]);
+  const groupsRef = useRef<MarginGroup[] | null>(rail.layout.sourcePresence.value);
+  groupsRef.current = rail.layout.sourcePresence.value;
   const highlight = useCallback((group: string, terms: string[]) => {
-    const [section, node] = group.split('\u001f');
-    editor.current?.highlightMarginMatch(node === undefined ? null : section, node || null, terms);
+    const anchor = groupsRef.current?.find((item) => String(item.id) === group)?.anchor;
+    if (anchor) {
+      editor.current?.highlightMarginMatch(anchor.section, anchor.node, terms, anchor.from);
+      return;
+    }
+    const [section, node, offset] = group.split('\u001f');
+    editor.current?.highlightMarginMatch(
+      node === undefined ? null : section,
+      node || null,
+      terms,
+      offset === undefined ? undefined : Number(offset),
+    );
   }, [editor]);
   const { railLeft, railWidth, workspaceMarginBounds, sourcePresence, railScroll, suggestionExcerpt } =
     rail.layout;
@@ -63,14 +75,19 @@ export function WorkspaceMargin({
   }, [showMargin, setEntityHover]);
   const annotations = useMarginAnnotations(annotationTools, viewport, editor, showMargin, fail);
   const sourceGroups: MarginGroup[] = sourcePresence.value ?? [];
+  const hoverGroup = entityHover && sourceGroups.find((group) => {
+    const anchor = group.anchor;
+    return anchor?.section === entityHover.section &&
+      anchor.from <= entityHover.from && entityHover.from < anchor.to;
+  });
   const previewGroups =
     showMargin && !card && entityHover
       ? previewMarginSource(
           sourcePresence.exiting ? [] : sourceGroups,
-          passageKey(entityHover),
+          String(hoverGroup?.id ?? `${passageKey(entityHover)}\u001f${entityHover.from}\u001f${entityHover.from + 1}`),
           entityHover.sourceId,
-          editor.current?.contextTop(entityHover.section, entityHover.node) ??
-            editor.current?.passageTop(entityHover.section, entityHover.from) ??
+          editor.current?.passageTop(entityHover.section, entityHover.from) ??
+            editor.current?.contextTop(entityHover.section, entityHover.node) ??
             null,
           rail.entitySource,
         )
@@ -82,7 +99,7 @@ export function WorkspaceMargin({
   const railGroups = marginLayout(
     [...annotationGroups, ...previewGroups],
     rail.layout.groupOpen, rail.layout.cardPresence.value?.source.id,
-    rail.layout.expandedHeight, rail.groupHeights,
+    rail.layout.expandedHeight, rail.groupHeights, rail.layout.cardPresence.value?.groupId,
   );
   const contextTop = rail.memoryTop === null ? null :
     Math.max(rail.memoryTop, ...railGroups.map((g) => g.top + g.height + 36)) - railScroll;

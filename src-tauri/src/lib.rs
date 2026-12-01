@@ -3,6 +3,7 @@ mod ai_benchmark;
 mod ai_policy;
 mod api;
 mod app_lifecycle;
+mod capture_source;
 mod capture_window;
 mod enrichment;
 mod error;

@@ -640,6 +640,14 @@
     "Included",
     "Incluido"
   ],
+  "Inclus sur macOS": [
+    "Included on macOS",
+    "Incluido en macOS"
+  ],
+  "Téléchargez les modèles dans l’application macOS, dans Paramètres → Modèles locaux.": [
+    "Download models in the macOS app under Settings → Local models.",
+    "Descarga los modelos en la aplicación de macOS, en Configuración → Modelos locales."
+  ],
   "Outils à la demande": [
     "Optional tools",
     "Herramientas opcionales"

@@ -18,6 +18,22 @@ pub struct Destination {
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct CaptureSource {
+    pub application: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screenshot: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub has_screenshot: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct Capture {
     pub id: String,
     pub revision: i64,
@@ -31,6 +47,18 @@ pub struct Capture {
     pub pending_destination: Option<Destination>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirror_pending: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<CaptureSource>,
+}
+impl Capture {
+    pub fn summary(mut self) -> Self {
+        if let Some(source) = &mut self.source {
+            if source.screenshot.take().is_some() {
+                source.has_screenshot = true;
+            }
+        }
+        self
+    }
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

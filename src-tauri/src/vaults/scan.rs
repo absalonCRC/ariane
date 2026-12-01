@@ -86,6 +86,8 @@ pub(super) fn run(
     let vaults = list(root, index)?;
     let mut c = index_db(index)?;
     let mut indexed = 0;
+    let mut removed = 0;
+    let mut vectors_indexed = 0;
     let mut errors = vec![];
     let mut semantic = Engine::available(resources);
     let mut deferred = false;
@@ -113,7 +115,7 @@ pub(super) fn run(
             })
         {
             if cancel.load(Ordering::Relaxed) {
-                return Ok(serde_json::json!({"cancelled":true,"indexed":indexed,"errors":errors}));
+                return Ok(serde_json::json!({"cancelled":true,"indexed":indexed,"removed":removed,"vectorsIndexed":vectors_indexed,"errors":errors}));
             }
             match entry {
                 Ok(e) if e.file_type().is_file() => {
@@ -135,7 +137,7 @@ pub(super) fn run(
         let mut seen = HashSet::new();
         for path in paths {
             if cancel.load(Ordering::Relaxed) {
-                return Ok(serde_json::json!({"cancelled":true,"indexed":indexed,"errors":errors}));
+                return Ok(serde_json::json!({"cancelled":true,"indexed":indexed,"removed":removed,"vectorsIndexed":vectors_indexed,"errors":errors}));
             }
             let rel = path
                 .strip_prefix(&vault.path)
@@ -267,7 +269,7 @@ pub(super) fn run(
                     tx.execute(&format!("DELETE FROM {table} WHERE source=?"), [&id])
                         .app()?;
                 }
-                tx.execute("DELETE FROM sources WHERE id=?", [&id]).app()?;
+                removed += tx.execute("DELETE FROM sources WHERE id=?", [&id]).app()?;
             }
             tx.commit().app()?;
         }
@@ -310,7 +312,7 @@ pub(super) fn run(
                     .map(|s| s.title);
                 match model.embed_titled_idle(resources, &text, title.as_deref(), false, blocked) {
                     Ok(Some(vector)) => {
-                        c.execute("UPDATE chunks SET vector=?,model=? WHERE id=? AND source=? AND text=? AND EXISTS(SELECT 1 FROM sources WHERE id=? AND hash=?)",params![crate::vectors::encode(&vector),crate::inference::MODEL_ID,chunk,source,text,source,hash]).app()?;
+                        vectors_indexed += c.execute("UPDATE chunks SET vector=?,model=? WHERE id=? AND source=? AND text=? AND EXISTS(SELECT 1 FROM sources WHERE id=? AND hash=?)",params![crate::vectors::encode(&vector),crate::inference::MODEL_ID,chunk,source,text,source,hash]).app()?;
                     }
                     Ok(None) => {
                         deferred = true;
@@ -326,7 +328,7 @@ pub(super) fn run(
         }
     }
     Ok(
-        serde_json::json!({"indexed":indexed,"errors":errors,"semantic":semantic,"deferred":deferred,"cancelled":cancel.load(Ordering::Relaxed)}),
+        serde_json::json!({"indexed":indexed,"removed":removed,"vectorsIndexed":vectors_indexed,"errors":errors,"semantic":semantic,"deferred":deferred,"cancelled":cancel.load(Ordering::Relaxed)}),
     )
 }
 use rusqlite::OptionalExtension;

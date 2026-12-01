@@ -1,5 +1,68 @@
 use super::{backup, model::*, storage, transfer};
 use crate::project;
+
+#[test]
+fn origin_survives_retry_finalization_and_backup_without_images_in_the_list() {
+    let data = tempfile::tempdir().unwrap();
+    let mut c = storage::db(data.path()).unwrap();
+    let draft = storage::draft(&mut c).unwrap();
+    let source = CaptureSource {
+        application: "TextEdit".into(),
+        bundle_id: Some("com.apple.TextEdit".into()),
+        title: Some("Document sans titre".into()),
+        url: None,
+        screenshot: Some("/9j/2Q==".into()),
+        has_screenshot: false,
+    };
+    let saved = storage::save(
+        &mut c,
+        &draft.id,
+        0,
+        "source-first",
+        "Note",
+        Selection::default(),
+        || Some(source.clone()),
+    )
+    .unwrap();
+    let replayed = storage::save(
+        &mut c,
+        &draft.id,
+        0,
+        "source-first",
+        "Note",
+        Selection::default(),
+        || panic!("une source confirmée ne doit pas être relue"),
+    )
+    .unwrap();
+    assert_eq!(replayed, saved.clone().summary());
+    let edited = storage::save(
+        &mut c,
+        &draft.id,
+        1,
+        "source-second",
+        "Note complétée",
+        Selection::default(),
+        || panic!("un changement d’application ne doit pas remplacer la source"),
+    )
+    .unwrap();
+    assert_eq!(edited.source.as_ref(), Some(&source));
+    let next = storage::finish(&mut c, &draft.id, edited.revision, "source-finish").unwrap();
+    assert!(next.source.is_none());
+    let list = storage::list(&c, "", false, 0).unwrap();
+    let summary = list.items[0].source.as_ref().unwrap();
+    assert!(summary.has_screenshot && summary.screenshot.is_none());
+
+    let path = data.path().join("source.sqlite");
+    backup::snapshot(&c, &path).unwrap();
+    let restored = tempfile::tempdir().unwrap();
+    let mut fresh = storage::db(restored.path()).unwrap();
+    backup::restore(&mut fresh, restored.path(), &path).unwrap();
+    assert_eq!(
+        storage::get(&fresh, &draft.id).unwrap().source,
+        Some(source)
+    );
+}
+
 fn ready(c: &mut rusqlite::Connection, text: &str) -> Capture {
     let value = storage::draft(c).unwrap();
     let value = storage::save(
@@ -12,6 +75,7 @@ fn ready(c: &mut rusqlite::Connection, text: &str) -> Capture {
             anchor: 0,
             head: text.encode_utf16().count(),
         },
+        || None,
     )
     .unwrap();
     storage::finish(
@@ -35,6 +99,7 @@ fn saves_are_durable_revisioned_and_replayable_without_erasing_newer_text() {
         "save-one",
         "Été 🌿",
         Selection { anchor: 6, head: 6 },
+        || None,
     )
     .unwrap();
     let second = storage::save(
@@ -44,6 +109,7 @@ fn saves_are_durable_revisioned_and_replayable_without_erasing_newer_text() {
         "save-two",
         "Été 🌿 demain",
         Selection::default(),
+        || None,
     )
     .unwrap();
     assert_eq!(
@@ -53,7 +119,8 @@ fn saves_are_durable_revisioned_and_replayable_without_erasing_newer_text() {
             0,
             "save-one",
             "Été 🌿",
-            Selection { anchor: 6, head: 6 }
+            Selection { anchor: 6, head: 6 },
+            || None,
         )
         .unwrap(),
         first
@@ -64,7 +131,8 @@ fn saves_are_durable_revisioned_and_replayable_without_erasing_newer_text() {
         0,
         "save-three",
         "ancien",
-        Selection::default()
+        Selection::default(),
+        || None,
     )
     .is_err());
     assert!(storage::save(
@@ -73,7 +141,8 @@ fn saves_are_durable_revisioned_and_replayable_without_erasing_newer_text() {
         0,
         "save-one",
         "autre",
-        Selection::default()
+        Selection::default(),
+        || None,
     )
     .is_err());
     drop(c);
@@ -88,7 +157,8 @@ fn saves_are_durable_revisioned_and_replayable_without_erasing_newer_text() {
         Selection {
             anchor: 99,
             head: 99
-        }
+        },
+        || None,
     )
     .is_err());
 }
@@ -104,10 +174,20 @@ fn finish_response_loss_never_finishes_the_following_draft() {
         "s",
         "Une idée",
         Selection::default(),
+        || None,
     )
     .unwrap();
     let next = storage::finish(&mut c, &value.id, value.revision, "finish").unwrap();
-    storage::save(&mut c, &next.id, 0, "s2", "Deuxième", Selection::default()).unwrap();
+    storage::save(
+        &mut c,
+        &next.id,
+        0,
+        "s2",
+        "Deuxième",
+        Selection::default(),
+        || None,
+    )
+    .unwrap();
     assert_eq!(
         storage::finish(&mut c, &value.id, value.revision, "finish")
             .unwrap()
@@ -203,6 +283,7 @@ fn backup_restores_without_overwriting_a_more_recent_draft_or_duplicating_notes(
         "old",
         "Ancien brouillon",
         Selection::default(),
+        || None,
     )
     .unwrap();
     let path = d.path().join("backup.sqlite");
@@ -224,6 +305,7 @@ fn backup_restores_without_overwriting_a_more_recent_draft_or_duplicating_notes(
         "new",
         "Brouillon récent",
         Selection::default(),
+        || None,
     )
     .unwrap();
     assert_eq!(backup::restore(&mut c, d.path(), &path).unwrap(), 1);
@@ -285,7 +367,9 @@ fn migration_from_v4_preserves_identity_and_a_coherent_backup() {
             .unwrap(),
         4
     );
-    let current: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+    let current: i64 = c
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
     c.pragma_update(None, "user_version", current + 1).unwrap();
     drop(c);
     assert!(project::database(d.path()).is_err());
@@ -302,6 +386,7 @@ fn invalid_and_future_backups_do_not_change_the_current_draft() {
         "current",
         "Texte à garder",
         Selection::default(),
+        || None,
     )
     .unwrap();
     let path = d.path().join("invalid.sqlite");
@@ -337,6 +422,7 @@ fn retry_receipts_do_not_duplicate_full_drafts_and_preferences_reject_reserved_k
         "large-save",
         &text,
         Selection::default(),
+        || None,
     )
     .unwrap();
     let size: i64 = c
@@ -354,7 +440,8 @@ fn retry_receipts_do_not_duplicate_full_drafts_and_preferences_reject_reserved_k
             0,
             "large-save",
             &text,
-            Selection::default()
+            Selection::default(),
+            || None,
         )
         .unwrap(),
         saved

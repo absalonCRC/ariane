@@ -84,7 +84,7 @@ export function workspaceTitleView(
   const { filteredTag, structuredFilter, queryLabelText, closeTagFilter } = filters;
   if (pageActive) {
     const pageTitle = inboxOpen
-      ? t('Boîte de réception')
+      ? t('Capture rapide')
       : pageSurface &&
         {
           profile: t('Profil'),

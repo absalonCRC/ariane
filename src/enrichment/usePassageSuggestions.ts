@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { request } from '../platform/client';
 import type { Section } from '../contracts/project';
 import type { Source } from '../contracts/sources';
 import type { SaveState } from '../app/workspace/types';
 import type { VisibleText } from '../editor/Editor';
-import { passageKey, visiblePassages, type Passage } from './passages';
+import { passageKey, visibleSuggestionLines, type Passage, type SuggestionLine } from './passages';
+
+const cacheKey = (line: SuggestionLine) => JSON.stringify([line.section, line.signature]);
 
 interface Entry {
   signature: string;
@@ -38,19 +40,21 @@ export function usePassageSuggestions(
     scope.current = path;
     cache.current.clear();
   }
-  const blocks = viewport ? visiblePassages(sections, viewport) : [];
-  const signature = JSON.stringify(blocks.map((p) => [passageKey(p), p.signature]));
+  const blocks = viewport ? visibleSuggestionLines(sections, viewport) : [];
+  const signature = JSON.stringify(blocks.map(cacheKey));
+  const positions = JSON.stringify(blocks.map((block) =>
+    [passageKey(block), block.from, block.to, block.lineOffset, block.lineEnd]));
   const [revision, setRevision] = useState(0);
   const latest = useRef(blocks);
   latest.current = blocks;
-  const current = blocks.flatMap((block) => {
-    const sources = sourcesAtDepth(block, cache.current.get(passageKey(block)), depth);
+  const current = useMemo(() => blocks.flatMap((block) => {
+    const sources = sourcesAtDepth(block, cache.current.get(cacheKey(block)), depth);
     return sources.length ? [{ block, sources }] : [];
-  });
+  }), [path, signature, positions, revision, depth]);
 
   useEffect(() => {
     const values = latest.current.flatMap((p) =>
-      sourcesAtDepth(p, cache.current.get(passageKey(p)), depth),
+      sourcesAtDepth(p, cache.current.get(cacheKey(p)), depth),
     );
     onSources(enabled ? values : []);
   }, [signature, revision, enabled, path, depth, onSources]);
@@ -58,11 +62,11 @@ export function usePassageSuggestions(
   useEffect(() => {
     if (!path || !enabled || status !== 'saved') return;
     let alive = true;
-    const pending = blocks.filter((p) => {
-      const old = cache.current.get(passageKey(p));
+    const pending = new Map(blocks.filter((p) => {
+      const old = cache.current.get(cacheKey(p));
       return old?.signature !== p.signature || old.depth !== depth || old.version !== version;
-    });
-    if (!pending.length) {
+    }).map((block) => [cacheKey(block), block]));
+    if (!pending.size) {
       onStatus('ready');
       return;
     }
@@ -70,23 +74,27 @@ export function usePassageSuggestions(
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          for (const block of pending) {
+          for (const [key, block] of pending) {
             const sources = block.text.trim()
               ? await request('suggest', {
                   text: block.text.slice(0, 8000),
                   depth,
                   allowEnd: true,
-                  anchor: passageKey(block),
+                  anchor: passageKey(block) + '\u001f' + block.lineIndex,
                 })
               : [];
             if (!alive || scope.current !== path) return;
-            cache.current.set(passageKey(block), {
+            const previous = cache.current.get(key);
+            const unchanged = previous?.signature === block.signature && previous.depth === depth &&
+              JSON.stringify(previous.sources) === JSON.stringify(sources);
+            cache.current.set(key, {
               signature: block.signature,
               version,
               depth,
-              sources,
+              sources: unchanged ? previous.sources : sources,
             });
-            setRevision((n) => n + 1);
+            if (cache.current.size > 500) cache.current.delete(cache.current.keys().next().value!);
+            if (!unchanged) setRevision((n) => n + 1);
           }
           onStatus('ready');
         } catch {

@@ -26,6 +26,7 @@ export function WorkspaceScreen({
   subtitle,
   onClose,
   onReturnToText = onClose,
+  returnLabel,
   children,
   className = '',
   capsuleTrail,
@@ -36,6 +37,7 @@ export function WorkspaceScreen({
   subtitle?: string;
   onClose: () => void;
   onReturnToText?: () => void;
+  returnLabel?: string;
   children: ReactNode;
   className?: string;
   capsuleTrail?: string[];
@@ -71,7 +73,8 @@ export function WorkspaceScreen({
   }, [!!host]);
   const content = (
     <>
-      <WorkspacePageHeading title={title} subtitle={subtitle} onClose={onReturnToText} busy={busy} />
+      <WorkspacePageHeading title={title} subtitle={subtitle} onClose={onReturnToText}
+        returnLabel={returnLabel} busy={busy} />
       {children}
     </>
   );

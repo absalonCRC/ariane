@@ -1,6 +1,6 @@
 import { useTheme } from '../app/useTheme';
 import type { InboxChange } from '../contracts/inbox';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { native, request } from '../platform/client';
 import { useWindowLifecycle } from '../platform/useWindowLifecycle';
 import { WindowDragRegion } from '../components/WindowDragRegion';
@@ -27,11 +27,17 @@ export function CaptureApp() {
 
 function NativeCapture() {
   const [error, setError] = useState(''),
-    [visible, setVisible] = useState(false);
+    [visible, setVisible] = useState(false),
+    [acting, setActing] = useState(false);
+  const action = useRef<Promise<void> | null>(null);
+  const finishStage = useRef<'finish' | 'hide' | null>(null);
   const fail = useCallback((e: unknown) => setError(localizeMessage(e)), []);
   const buffer = useCaptureDraft(fail),
     preferences = useCapturePreferences();
-  const suspended = useWindowLifecycle(buffer.flush, fail);
+  const suspended = useWindowLifecycle(async () => {
+    await action.current;
+    await buffer.flush();
+  }, fail);
   useEffect(() => {
     let active = true;
     const cleanups: (() => void)[] = [];
@@ -53,7 +59,9 @@ function NativeCapture() {
           }),
         );
         add(
-          await listen('capture-shown', () => {
+          await listen<string>('capture-shown', ({ payload }) => {
+            buffer.setSourceSession(payload);
+            if (finishStage.current === 'hide') finishStage.current = null;
             setVisible(true);
             setLocale(savedLocale());
             void loadCapturePreferences().catch(fail);
@@ -63,12 +71,18 @@ function NativeCapture() {
           await listen('app-flush-complete', () => {
             void import('@tauri-apps/api/window')
               .then(({ getCurrentWindow }) => getCurrentWindow().isVisible())
-              .then(setVisible);
+              .then((showing) => {
+                if (!showing && finishStage.current === 'hide') finishStage.current = null;
+                setVisible(showing);
+              })
+              .catch(fail);
           }),
         );
       })
       .catch(fail);
-    const blur = () => void buffer.flush().catch(fail);
+    const blur = () => {
+      if (!action.current) void buffer.flush().catch(fail);
+    };
     window.addEventListener('blur', blur);
     void import('@tauri-apps/api/window')
       .then(({ getCurrentWindow }) => getCurrentWindow().isVisible())
@@ -81,8 +95,33 @@ function NativeCapture() {
       window.removeEventListener('blur', blur);
     };
   }, []);
-  const hide = () => {
-    void request('appClose', { action: 'hide-capture' }).catch(fail);
+  const hide = () => request('appClose', { action: 'hide-capture' });
+  const run = (kind: 'finish' | 'inbox' | 'flush') => {
+    if (action.current || suspended) return;
+    setActing(true);
+    setError('');
+    const task = (async () => {
+      if (kind === 'finish') {
+        if (finishStage.current !== 'hide') {
+          finishStage.current = 'finish';
+          await buffer.finish();
+          finishStage.current = 'hide';
+        }
+        await hide();
+      } else {
+        await buffer.flush();
+        if (kind === 'inbox') {
+          await request('captureWindow', { action: 'inbox' });
+          finishStage.current = null;
+          setVisible(false);
+        }
+      }
+    })();
+    action.current = task;
+    void task.catch(fail).finally(() => {
+      action.current = null;
+      setActing(false);
+    });
   };
   return (
     <main className="capture-app" data-visible={visible}>
@@ -93,11 +132,8 @@ function NativeCapture() {
             <>
               {error}
               <button
-                onClick={() =>
-                  void (buffer.draft?.uncertainFinish ? buffer.finish() : buffer.flush())
-                    .then(() => setError(''))
-                    .catch(fail)
-                }
+                disabled={acting || suspended}
+                onClick={() => run(finishStage.current ? 'finish' : 'flush')}
               >
                 {t('Réessayer')}
               </button>
@@ -107,17 +143,14 @@ function NativeCapture() {
           )}
         </span>
         <button
-          disabled={suspended || buffer.busy}
-          onClick={() => void request('captureWindow', { action: 'inbox' }).catch(fail)}
+          disabled={!buffer.draft || suspended || acting || buffer.locked}
+          onClick={() => run('inbox')}
         >
           {t('Boîte de réception')}
         </button>
         <button
-          disabled={!buffer.draft || buffer.busy || suspended}
-          onClick={() => {
-            setError('');
-            void buffer.finish().catch(fail);
-          }}
+          disabled={!buffer.draft || acting || suspended}
+          onClick={() => run('finish')}
         >
           {t('Terminer')}
         </button>
@@ -128,9 +161,11 @@ function NativeCapture() {
           preferences={preferences}
           visible={visible}
           onChange={buffer.change}
-          readOnly={buffer.locked || suspended}
-          onFinish={() => void buffer.finish().catch(fail)}
-          onHide={hide}
+          readOnly={buffer.locked || suspended || acting || finishStage.current === 'hide'}
+          onFinish={() => run('finish')}
+          onHide={() => {
+            if (!action.current) void hide().catch(fail);
+          }}
         />
       )}
     </main>

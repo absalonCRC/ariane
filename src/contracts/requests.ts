@@ -61,6 +61,9 @@ export interface IndexReport {
   errors: string[];
   cancelled?: boolean;
   semantic: boolean;
+  indexed?: number;
+  removed?: number;
+  vectorsIndexed?: number;
 }
 export interface Requests {
   inboxDraft: {};
@@ -71,9 +74,13 @@ export interface Requests {
     operationId: string;
     text: string;
     selection: CaptureSelection;
+    sourceSession?: string;
   };
   inboxFinish: { id: string; expectedRevision: number; operationId: string };
   inboxPreferences: { value?: CapturePreferences | null };
+  inboxSourceOpen: { id: string; target: 'link' | 'application' };
+  inboxSourceImage: { id: string };
+  inboxSourceSettings: { permission: 'accessibility' | 'screen' };
   inboxTarget: { projectPath: string };
   inboxTransfer: { operation: CaptureTransfer };
   inboxBackup: { path: string };
@@ -273,7 +280,7 @@ export interface Requests {
 }
 
 export interface Responses {
-  inboxDraft: InboxCapture;
+  inboxDraft: InboxCapture & { sourceSession?: string };
   inboxList: InboxPage;
   inboxSave: InboxCapture;
   inboxFinish: InboxCapture;
@@ -281,7 +288,11 @@ export interface Responses {
     value: CapturePreferences;
     shortcutError: string | null;
     activeShortcut: string | null;
+    sourceAccess: { accessibility: boolean; screen: boolean };
   };
+  inboxSourceOpen: boolean;
+  inboxSourceImage: string | null;
+  inboxSourceSettings: boolean;
   inboxTarget: { projectId: string; branchId: string };
   inboxTransfer: InboxCapture;
   inboxBackup: boolean;

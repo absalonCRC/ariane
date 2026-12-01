@@ -129,6 +129,7 @@ export function WorkspaceDialogs({
           project={p}
           flush={doc.flush}
           onError={fail}
+          onNotice={onNotice}
           theme={workspace.appearance.theme}
           onTheme={workspace.appearance.change}
           onExport={() => workspace.setSurface('export')}

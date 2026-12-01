@@ -173,20 +173,11 @@
   flex: 1;
   min-width: 0;
 }
-.profile-shortcuts strong {
-  display: block;
-  font: 13px var(--ui);
-}
-.profile-shortcuts small {
-  display: block;
+.profile-statistics-note {
+  max-width: 65ch;
+  margin: 0 0 var(--space-lg);
   font: 12px/1.6 var(--ui);
   color: var(--workspace-muted);
-  margin-top: 7px;
-}
-.profile-shortcuts > p {
-  font: 12px/1.8 var(--ui);
-  color: var(--workspace-muted);
-  margin-top: 26px;
 }
 .writer-form {
   padding: 24px 0;
@@ -364,6 +355,10 @@
 }
 .calendar-cells [aria-pressed='true'] {
   outline: 1px solid var(--ink);
+  outline-offset: 1px;
+}
+.calendar-cells button:focus-visible {
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 .calendar-caption {

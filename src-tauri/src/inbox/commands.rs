@@ -1,6 +1,7 @@
 use super::{backup, storage, transfer};
 use crate::{
     api::{AppState, Request},
+    capture_source,
     error::{AppResult, Result},
     project,
 };
@@ -21,7 +22,19 @@ pub fn handle(
         _ => None,
     };
     let value = match request {
-        Request::InboxDraft => serde_json::to_value(storage::draft(&mut c)?).app()?,
+        Request::InboxDraft => {
+            let session = state
+                .capture_window
+                .sources
+                .lock()
+                .map_err(|e| e.to_string())?
+                .latest();
+            let mut draft = serde_json::to_value(storage::draft(&mut c)?.summary()).app()?;
+            if let Some(session) = session {
+                draft["sourceSession"] = json!(session);
+            }
+            draft
+        }
         Request::InboxList {
             query,
             filed,
@@ -33,25 +46,36 @@ pub fn handle(
             operation_id,
             text,
             selection,
-        } => serde_json::to_value(storage::save(
-            &mut c,
-            &id,
-            expected_revision,
-            &operation_id,
-            &text,
-            selection,
-        )?)
+            source_session,
+        } => serde_json::to_value(
+            storage::save(
+                &mut c,
+                &id,
+                expected_revision,
+                &operation_id,
+                &text,
+                selection,
+                || {
+                    let session = source_session?;
+                    let pending = state
+                        .capture_window
+                        .sources
+                        .lock()
+                        .ok()?
+                        .pending(&session)?;
+                    Some(pending.resolve())
+                },
+            )?
+            .summary(),
+        )
         .app()?,
         Request::InboxFinish {
             id,
             expected_revision,
             operation_id,
-        } => serde_json::to_value(storage::finish(
-            &mut c,
-            &id,
-            expected_revision,
-            &operation_id,
-        )?)
+        } => serde_json::to_value(
+            storage::finish(&mut c, &id, expected_revision, &operation_id)?.summary(),
+        )
         .app()?,
         Request::InboxPreferences { value } => {
             if let Some(value) = value {
@@ -63,7 +87,30 @@ pub fn handle(
                     return Err(error);
                 }
             }
-            json!({"value":storage::preferences(&c)?,"activeShortcut":crate::capture_window::active_shortcut(app)?,"shortcutError":state.capture_window.error.lock().map_err(|e|e.to_string())?.clone()})
+            json!({"value":storage::preferences(&c)?,"activeShortcut":crate::capture_window::active_shortcut(app)?,"shortcutError":state.capture_window.error.lock().map_err(|e|e.to_string())?.clone(),"sourceAccess":capture_source::permissions()})
+        }
+        Request::InboxSourceOpen { id, target } => {
+            storage::validate_id(&id)?;
+            let source = storage::get(&c, &id)?
+                .source
+                .ok_or("Source de capture indisponible.")?;
+            drop(c);
+            drop(_guard);
+            capture_source::open(&source, target)?;
+            json!(true)
+        }
+        Request::InboxSourceImage { id } => {
+            storage::validate_id(&id)?;
+            let source = storage::get(&c, &id)?.source;
+            if let Some(source) = &source {
+                capture_source::validate(source)?;
+            }
+            json!(source.and_then(|source| source.screenshot))
+        }
+        Request::InboxSourceSettings { permission } => {
+            drop(_guard);
+            capture_source::settings(permission)?;
+            json!(true)
         }
         Request::InboxTarget { project_path } => {
             let current = state.current.lock().map_err(|e| e.to_string())?;
@@ -82,9 +129,10 @@ pub fn handle(
             let _held = state
                 .project_guard
                 .lock()
-                .map_err(|e| e.to_string())?.active
+                .map_err(|e| e.to_string())?
+                .active
                 .clone();
-            serde_json::to_value(transfer::apply(&c, root, &operation)?).app()?
+            serde_json::to_value(transfer::apply(&c, root, &operation)?.summary()).app()?
         }
         Request::InboxBackup { path } => {
             state

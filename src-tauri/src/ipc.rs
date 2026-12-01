@@ -128,6 +128,9 @@ pub fn validate(request: &Value) -> Result<()> {
         string_limit("context", 2048)?;
         string_limit("language", 32)?;
     }
+    if kind == "inboxSave" {
+        string_limit("sourceSession", 128)?;
+    }
     if kind == "suggest" {
         string_limit("text", 128 * 1024)?;
     }

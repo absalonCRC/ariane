@@ -123,6 +123,25 @@ it.each([
     expect(request.mock.calls).toEqual([['runtimeModules'], ['projects']]);
   },
 );
+it('requests only the model explicitly downloaded from the first-project form', async () => {
+  request.mockResolvedValueOnce([]);
+  await act(async () =>
+    root.render(
+      <RuntimeModelsProvider>
+        <Welcome onOpen={vi.fn()} onError={vi.fn()} />
+      </RuntimeModelsProvider>,
+    ),
+  );
+  await click(host.querySelector('.welcome-actions .primary'));
+  expect(installed).toEqual(['semantic']);
+  await click(host.querySelector('button[aria-label="Télécharger · Grammaire et orthographe"]'));
+  expect(request.mock.calls.filter(([type]) => type === 'installRuntime')).toEqual([
+    ['installRuntime', { module: 'revision' }],
+  ]);
+  await act(async () => finish());
+  expect(installed).toEqual(['semantic', 'revision']);
+});
+
 it('includes semantic search and opens the optional catalogue without installing anything', async () => {
   await open('settings');
   expect(host.querySelector('.model-included')?.textContent).toContain('Recherche sémantique');

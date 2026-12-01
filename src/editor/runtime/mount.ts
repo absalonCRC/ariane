@@ -39,6 +39,7 @@ import { DocumentCounts } from '../counts';
 import { findTextMatch, highlightTextMatch, textSearchHighlight } from '../textSearch';
 import { matchContours } from '../matchContours';
 import { prepareCitationInsertion } from '../citationInsertion';
+import { captureDrop } from '../captureDrop';
 import { nextWord, type PredictionConfiguration } from '../nextWord';
 interface RuntimeRefs {
   host: RefObject<HTMLDivElement | null>;
@@ -359,6 +360,12 @@ export function mountEditor({
         spellcheck: 'true',
         lang: latest.current.settings.language,
       }),
+      captureDrop(() => ({
+        spans: spans.current,
+        projectPath: latest.current.projectPath,
+        branch: latest.current.writingBranch ?? 'main',
+        readOnly: latest.current.readOnly,
+      }), () => latest.current.onCaptureDrop?.()),
       options.current.of(immersiveWriting.of(!!latest.current.immersiveFocus)),
       EditorView.updateListener.of((u) => {
         if (u.docChanged && latest.current.onWritingEdit) {

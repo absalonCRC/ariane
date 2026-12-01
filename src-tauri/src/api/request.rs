@@ -22,6 +22,7 @@ pub enum Request {
         operation_id: String,
         text: String,
         selection: crate::inbox::model::Selection,
+        source_session: Option<String>,
     },
     InboxFinish {
         id: String,
@@ -30,6 +31,16 @@ pub enum Request {
     },
     InboxPreferences {
         value: Option<crate::inbox::model::Preferences>,
+    },
+    InboxSourceOpen {
+        id: String,
+        target: crate::capture_source::Target,
+    },
+    InboxSourceImage {
+        id: String,
+    },
+    InboxSourceSettings {
+        permission: crate::capture_source::Permission,
     },
     InboxTarget {
         project_path: String,
@@ -503,6 +514,7 @@ mod tests {
             operation_id,
             text,
             selection,
+            ..
         } = request
         else {
             panic!("capture save expected")

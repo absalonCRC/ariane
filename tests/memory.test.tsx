@@ -438,3 +438,13 @@ it('discards GLiNER results after typing or changing project and suppresses it d
   await act(async () => vi.advanceTimersByTimeAsync(20000));
   expect(request.mock.calls.filter((c) => c[0] === 'memoryEntities')).toHaveLength(count);
 });
+
+it('does not repeat entity analysis when the cursor moves within an unchanged passage', async () => {
+  const w = workspace();
+  await act(async () => root.render(<Harness w={w} />));
+  await act(async () => vi.advanceTimersByTimeAsync(1500));
+  expect(request.mock.calls.filter(([type]) => type === 'memoryEntities')).toHaveLength(1);
+  await act(async () => root.render(<Harness w={{ ...w, viewport: { ...w.viewport!, cursor: 3 } }} />));
+  await act(async () => vi.advanceTimersByTimeAsync(1500));
+  expect(request.mock.calls.filter(([type]) => type === 'memoryEntities')).toHaveLength(1);
+});

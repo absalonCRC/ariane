@@ -1,5 +1,6 @@
 import { t, useLocale } from '../i18n';
 import { useId, useRef, useState } from 'react';
+import { Layers3 } from 'lucide-react';
 import { depthLevel } from './depthLevels';
 
 export function DepthControl({
@@ -51,7 +52,8 @@ export function DepthControl({
         aria-controls={id}
         onClick={() => setOpen(true)}
       >
-        {label}
+        <Layers3 size={15} aria-hidden="true" />
+        <span>{label}</span>
       </button>
       <div id={id} className="depth-slider" aria-hidden={!expanded} inert={!expanded}>
         <span aria-hidden="true">{level}</span>

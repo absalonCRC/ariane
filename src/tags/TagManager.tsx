@@ -29,6 +29,13 @@ export function TagManager({
   const [removal, setRemoval] = useState(false);
   const tags = project.smartTags ?? [],
     all = [...project.sections, ...(project.trash ?? [])];
+  const search = query.trim().toLowerCase();
+  const visibleTags = tags
+    .filter((tag) =>
+      (!category || tag.category === category) &&
+      (tag.name + ' ' + tag.category).toLowerCase().includes(search),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
   const usage = draft ? tagUsages(all, draft.id) : 0;
   const references = useMemo(
     () =>
@@ -119,35 +126,33 @@ export function TagManager({
             ))}
           </select>
           <div className="tag-admin-list">
-            {tags
-              .filter(
-                (tag) =>
-                  (!category || tag.category === category) &&
-                  (tag.name + ' ' + tag.category).toLowerCase().includes(query.toLowerCase()),
-              )
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((tag) => (
-                <button
-                  key={tag.id}
-                  disabled={busy}
-                  aria-current={draft?.id === tag.id ? 'true' : undefined}
-                  onClick={() => {
-                    setDraft({ ...tag });
-                    setRemoval(false);
-                    setTarget('');
-                  }}
+            {(search || category) && !visibleTags.length && (
+              <p className="tag-list-empty" role="status">
+                {t('Aucun résultat')}
+              </p>
+            )}
+            {visibleTags.map((tag) => (
+              <button
+                key={tag.id}
+                disabled={busy}
+                aria-current={draft?.id === tag.id ? 'true' : undefined}
+                onClick={() => {
+                  setDraft({ ...tag });
+                  setRemoval(false);
+                  setTarget('');
+                }}
+              >
+                <span
+                  className="smart-tag"
+                  style={{ '--tag-color': tag.color } as React.CSSProperties}
                 >
-                  <span
-                    className="smart-tag"
-                    style={{ '--tag-color': tag.color } as React.CSSProperties}
-                  >
-                    #{tag.name}
-                  </span>
-                  <small>
-                    {tag.category || t('Sans catégorie')} · {tagUsages(all, tag.id)}
-                  </small>
-                </button>
-              ))}
+                  #{tag.name}
+                </span>
+                <small>
+                  {tag.category || t('Sans catégorie')} · {tagUsages(all, tag.id)}
+                </small>
+              </button>
+            ))}
           </div>
           <p className="hint">
             {t(
@@ -158,12 +163,7 @@ export function TagManager({
         <section className="tag-details" aria-label={t('Administration du smart-tag')}>
           {!draft ? (
             <div className="tag-manager-empty">
-              <h2>{t('Des repères pour votre écriture')}</h2>
-              <p>
-                {t(
-                  'Sélectionnez un tag pour modifier son nom, sa couleur, sa catégorie et ses affectations.',
-                )}
-              </p>
+              <h2>{tags.length ? t('Sélectionnez un smart-tag') : t('Aucun smart-tag')}</h2>
               <p className="hint">
                 {t(
                   'Les tags organisent les textes sans apparaître dans les exports. Les tags des sources restent distincts.',

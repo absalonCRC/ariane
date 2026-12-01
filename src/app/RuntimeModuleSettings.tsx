@@ -13,6 +13,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { t, useLocale } from '../i18n';
 import type { RuntimeModule } from '../contracts/runtimeModules';
+import { native } from '../platform/client';
 import { ModelPreview } from './ModelPreview';
 import { useRuntimeModels } from './runtimeModels';
 import {
@@ -72,7 +73,7 @@ function Tool({ id }: { id: OptionalTool }) {
           {needsVoice && ' · ' + t('Nécessite la dictée')}
         </small>
       </div>
-      <InstallButton id={id} label={title} />
+      {native && <InstallButton id={id} label={title} />}
       <ModelPreview id={id} />
     </div>
   );
@@ -86,6 +87,7 @@ function ReadingVoicePicker({ documentLanguage }: { documentLanguage: string }) 
   const voice = voices[language];
   const installed = catalog.status?.installed.includes(voice.id);
   const hasVoice = Object.values(voices).some((v) => catalog.status?.installed.includes(v.id));
+  const downloadSize = size(voice.mb + (hasVoice ? 0 : 32), locale);
   const select = (value: ReadingPreference) => {
     setChoice(value);
     const target = value === 'auto' ? doc : value;
@@ -117,7 +119,10 @@ function ReadingVoicePicker({ documentLanguage }: { documentLanguage: string }) 
         <AudioLines size={20} strokeWidth={1.5} />
         <span>
           <strong>{voice.name}</strong>
-          <small>{voices[language].language} · Pocket TTS</small>
+          <small>
+            {voice.language} · Pocket TTS
+            {!native && ` · ${downloadSize}`}
+          </small>
         </span>
         {installed && (
           <span className="model-ready">
@@ -132,21 +137,22 @@ function ReadingVoicePicker({ documentLanguage }: { documentLanguage: string }) 
           {t('La première voix inclut 32 Mo partagés pour le suivi des mots.')}
         </p>
       )}
-      {catalog.active === voice.id ? (
-        <button type="button" className="model-action" onClick={() => void catalog.cancel()}>
-          {t('Interrompre')}
-        </button>
-      ) : !installed ? (
-        <button
-          type="button"
-          className="model-action"
-          disabled={!catalog.status || !!catalog.active}
-          onClick={() => void catalog.install(voice.id, activeChoice)}
-        >
-          <Download size={14} />
-          {t('Télécharger la voix · {0}', { 0: size(voice.mb + (hasVoice ? 0 : 32), locale) })}
-        </button>
-      ) : null}
+      {native &&
+        (catalog.active === voice.id ? (
+          <button type="button" className="model-action" onClick={() => void catalog.cancel()}>
+            {t('Interrompre')}
+          </button>
+        ) : !installed ? (
+          <button
+            type="button"
+            className="model-action"
+            disabled={!catalog.status || !!catalog.active}
+            onClick={() => void catalog.install(voice.id, activeChoice)}
+          >
+            <Download size={14} />
+            {t('Télécharger la voix · {0}', { 0: downloadSize })}
+          </button>
+        ) : null)}
     </div>
   );
 }
@@ -211,13 +217,18 @@ export function RuntimeModuleSettings({
       </div>
       <span className="model-ready">
         <Check size={14} />
-        {t('Inclus')}
+        {t(native ? 'Inclus' : 'Inclus sur macOS')}
       </span>
       <ModelPreview id="semantic" />
     </div>
   );
   return (
     <section className="model-library" aria-label={t('Modèles locaux')}>
+      {!native && (
+        <p className="model-note">
+          {t('Téléchargez les modèles dans l’application macOS, dans Paramètres → Modèles locaux.')}
+        </p>
+      )}
       {!firstProject && included}
       <h3>{t('Outils à la demande')}</h3>
       {(firstProject ? firstProjectGroups : groups).map(
@@ -233,7 +244,7 @@ export function RuntimeModuleSettings({
                 <strong>{t(title)}</strong>
                 <small>{t(hint)}</small>
               </span>
-              {id === 'reading' && (
+              {id === 'reading' && native && (
                 <span className="model-languages">
                   {Object.values(voices)
                     .filter((v) => catalog.status?.installed.includes(v.id))

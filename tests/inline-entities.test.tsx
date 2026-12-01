@@ -45,7 +45,7 @@ function workspace(path = '/a') {
   } as unknown as Workspace;
 }
 function Harness({ w }: { w: Workspace }) {
-  controller = useInlineEntities(w, null);
+  controller = useInlineEntities(w);
   return null;
 }
 beforeEach(() => {

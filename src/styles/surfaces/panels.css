@@ -6,15 +6,15 @@
 .source-kind,
 .source-card h2,
 .source-card dl,
+.source-card-footer,
 .source-actions,
 .source-path,
 .associate-source {
   flex-shrink: 0;
 }
 .source-excerpt {
-  flex: 1;
-  min-height: 65px;
-  overflow: auto;
+  flex: none;
+  overflow: visible;
 }
 .associate-source {
   font-size: 10px;
@@ -44,6 +44,7 @@
   max-height: min(70vh, 620px);
   overflow: auto;
   padding: 18px;
+  border: 1px solid var(--theme-line);
   z-index: 50;
   color: var(--ink);
 }
@@ -628,6 +629,13 @@
 .source-card.shared-panel h2 {
   font-size: 25px;
   margin: 12px 0 16px;
+  overflow-wrap: anywhere;
+}
+.source-card.shared-panel {
+  scroll-padding-bottom: 88px;
+}
+.source-card > .source-path {
+  margin-bottom: var(--space-md);
 }
 .reader.memory-reader.shared-panel h2 {
   font-size: 25px;

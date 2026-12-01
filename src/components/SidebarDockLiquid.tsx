@@ -6,8 +6,9 @@ interface Drop {
   reach: number;
 }
 
-const center = { x: 19, y: 99 };
-const radius = 78;
+const radius = 100;
+const size = radius + 40;
+const center = { x: 19, y: size - 19 };
 const vector = (angle: number) => ({ x: Math.cos(angle), y: Math.sin(angle) });
 const offset = (point: typeof center, direction: typeof center, distance: number) => ({
   x: point.x + direction.x * distance,
@@ -27,7 +28,7 @@ export function SidebarDockLiquid({ target }: { target: number | null }) {
 
   useLayoutEffect(() => {
     const previous = current.current;
-    const angle = target === null ? previous.angle : ((target - 3) * Math.PI) / 6;
+    const angle = target ?? previous.angle;
     const reach = target === null ? 0 : radius;
     const from = previous.reach ? previous : { ...previous, angle, bend: angle };
     let frame = 0;
@@ -85,9 +86,9 @@ export function SidebarDockLiquid({ target }: { target: number | null }) {
   }, [target]);
 
   return (
-    <svg className="binder-footer-liquid" width="118" height="118" aria-hidden="true">
+    <svg className="binder-footer-liquid" width={size} height={size} aria-hidden="true">
       <defs>
-        <filter id={filter} filterUnits="userSpaceOnUse" x="0" y="0" width="118" height="118">
+        <filter id={filter} filterUnits="userSpaceOnUse" x="0" y="0" width={size} height={size}>
           <feGaussianBlur stdDeviation="3" />
           <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -10" />
         </filter>

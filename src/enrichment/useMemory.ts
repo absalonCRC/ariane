@@ -62,6 +62,7 @@ export function useMemory(workspace: MemoryInput, entitiesEnabled = true) {
   const restoring = useRef<SessionContext | null>(null);
   const inFlight = useRef(false);
   const entitiesInFlight = useRef(false);
+  const analyzedEntities = useRef(new Map<string, string>());
   const [entityError, setEntityError] = useState('');
   const [entityRevision, setEntityRevision] = useState(0);
   const semanticGeneration = useRef(0);
@@ -78,6 +79,10 @@ export function useMemory(workspace: MemoryInput, entitiesEnabled = true) {
     >(),
   );
   const version = `${workspace.sourceVersion ?? 0}:${workspace.enrichmentVersion ?? 0}:${doc.settings.depth}:${JSON.stringify(doc.settings.entityTypes)}`;
+  const entityVersion = `${workspace.sourceVersion ?? 0}:${JSON.stringify(doc.settings.entityTypes)}`;
+  useEffect(() => {
+    if (!entitiesEnabled) analyzedEntities.current.clear();
+  }, [entitiesEnabled]);
   function signature(position: MemoryPosition) {
     const section = latest.current.doc.ref.current?.sections.find((s) => s.id === position.section);
     if (!section) return null;
@@ -141,6 +146,7 @@ export function useMemory(workspace: MemoryInput, entitiesEnabled = true) {
     let alive = true;
     loaded.current = null;
     cache.current.clear();
+    analyzedEntities.current.clear();
     session.current = null;
     restoring.current = null;
     typing.current = false;
@@ -296,6 +302,10 @@ export function useMemory(workspace: MemoryInput, entitiesEnabled = true) {
         (s) => s.id === position?.section,
       );
       if (!position || !section) return;
+      const key = passageKey(position);
+      const passageSignature = signature(position);
+      const stamp = JSON.stringify([passageSignature, entityVersion]);
+      if (analyzedEntities.current.get(key) === stamp) return;
       entitiesInFlight.current = true;
       const start = epoch.current;
       try {
@@ -308,8 +318,12 @@ export function useMemory(workspace: MemoryInput, entitiesEnabled = true) {
         if (!alive || start !== epoch.current || latest.current.p?.path !== path) return;
         if (value.available === false) {
           setEntityError(t('Le moteur de détection des entités est indisponible.'));
+          analyzedEntities.current.set(key, stamp);
           return;
         }
+        if (!value.stale && !value.pending && !value.busy && !value.deferred &&
+            signature(position) === passageSignature)
+          analyzedEntities.current.set(key, stamp);
         if (value.analyzed) setEntityRevision((n) => n + 1);
         const current = latest.current.editor.current?.context();
         if (

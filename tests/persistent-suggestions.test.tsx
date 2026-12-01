@@ -211,3 +211,14 @@ it('remaps editor marks outside the edited line and hides their decorations with
   }).state;
   expect(countMarks(state)).toBe(2);
 });
+
+it('reuses unchanged lines in a scene without an outline', async () => {
+  const original = { ...section(), outline: undefined };
+  await act(async () => root.render(<Harness s={original} />));
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(request.mock.calls.map(([, args]) => args.text)).toEqual(parts);
+  const changed = { ...original, revision: 2, text: parts[0] + 'Lyon a changé.\n' + parts[2] };
+  await act(async () => root.render(<Harness s={changed} />));
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  expect(request.mock.calls.map(([, args]) => args.text)).toEqual([...parts, 'Lyon a changé.\n']);
+});

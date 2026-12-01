@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ComponentProps } from 'react';
 import type { Project } from '../../contracts/project';
 import type { Source } from '../../contracts/sources';
 import type { EntityHover } from '../../editor/types';
@@ -9,6 +9,10 @@ import { request } from '../../platform/client';
 import { t } from '../../i18n';
 import { useMarginPins } from '../useMarginPins';
 import type { DocumentaryMargin } from './DocumentaryMargin';
+import { mergeDetectedSources } from '../marginGroups';
+import type { EntityBatch } from '../../contracts/entities';
+import type { Section } from '../../contracts/project';
+import type { VisibleText } from '../../editor/types';
 
 type MarginProps = ComponentProps<typeof DocumentaryMargin>;
 interface RailInput extends Pick<MarginProps, 'card' | 'setGroupOpen'> {
@@ -21,6 +25,9 @@ interface RailInput extends Pick<MarginProps, 'card' | 'setGroupOpen'> {
   groups: NonNullable<MarginProps['sourcePresence']['value']>;
   groupOpen: string | number | null;
   sourceCatalog: readonly Source[];
+  batches?: EntityBatch[];
+  scenes?: Section[];
+  viewport?: VisibleText | null;
   memory: Pick<MemoryController, 'top' | 'suggestion' | 'result'>;
 }
 export function useDocumentaryRail({
@@ -35,6 +42,9 @@ export function useDocumentaryRail({
   bounds,
   groups,
   sourceCatalog,
+  batches = [],
+  scenes = [],
+  viewport = null,
   memory,
 }: RailInput) {
   const [associated, setAssociated] = useState<Set<string>>(new Set());
@@ -53,13 +63,15 @@ export function useDocumentaryRail({
     error: marginPins.error,
     onPin: () => pinSource(source),
   });
+  const detectedGroups = useMemo(
+    () => mergeDetectedSources(groups, viewport, scenes, batches, sourceCatalog),
+    [groups, viewport, scenes, batches, sourceCatalog],
+  );
   const visibleGroups = [
     ...(marginPins.sources.length
       ? [{ id: 'pinned', top: bounds?.top ?? 55, sources: marginPins.sources }]
       : []),
-    ...groups
-      .map((g) => ({ ...g, sources: g.sources.filter((s) => !pinIds.has(s.id)) }))
-      .filter((g) => g.sources.length),
+    ...detectedGroups.filter((g) => g.sources.length),
   ];
   const sourcePresence = usePresenceValue(visibleGroups.length ? visibleGroups : null);
   const cardPresence = usePresenceValue(card);

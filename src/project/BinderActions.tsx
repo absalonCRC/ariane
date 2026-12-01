@@ -1,4 +1,4 @@
-import { Inbox, GitCompareArrows, Settings2, Tags, Trash2, UserRound } from 'lucide-react';
+import { GitCompareArrows, Settings2, Tags, Trash2, UserRound } from 'lucide-react';
 import { t, useLocale } from '../i18n';
 
 export function BinderActions({
@@ -18,14 +18,6 @@ export function BinderActions({
   return (
     <>
       <button
-        aria-current={currentSurface === 'inbox' ? 'page' : undefined}
-        aria-label={t('Boîte de réception')}
-        data-tooltip={t('Boîte de réception')}
-        onClick={() => window.dispatchEvent(new Event('ariane-inbox-open'))}
-      >
-        <Inbox size={17} aria-hidden="true" />
-      </button>
-      <button
         aria-current={currentSurface === 'tags' ? 'page' : undefined}
         aria-label={t('Smart-tags')}
         data-tooltip={t('Smart-tags')}
@@ -42,6 +34,7 @@ export function BinderActions({
         <GitCompareArrows size={17} aria-hidden="true" />
       </button>
       <button
+        className="binder-footer-trash"
         aria-label={t('Corbeille')}
         aria-pressed={trash}
         data-tooltip={t('Corbeille')}

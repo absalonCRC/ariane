@@ -19,8 +19,8 @@ const origin: PanelOrigin = {
   scrollTop: 70,
   rightInset: 25,
 };
-function Panel({ close }: { close: () => void }) {
-  const ref = useSharedPanel(origin, 'source', close);
+function Panel({ close, anchor = origin }: { close: () => void; anchor?: PanelOrigin }) {
+  const ref = useSharedPanel(anchor, 'source', close);
   return (
     <section ref={ref} className="shared-panel">
       <div className="shared-panel-label">Carnet</div>
@@ -93,6 +93,14 @@ it('keeps its document anchor without animation when reduced motion is requested
   expect(animate).not.toHaveBeenCalled();
   expect(host.querySelector<HTMLElement>('section')!.style.height).toBe('375px');
   expect(document.activeElement?.textContent).toBe('Fermer');
+});
+
+it('keeps the card inside the writing area when its anchor is near the bottom', async () => {
+  await act(async () => root.render(<Panel anchor={{ ...origin, top: 625 }} close={() => {}} />));
+  const { top, height, clipPath } = host.querySelector<HTMLElement>('section')!.style;
+  expect(parseFloat(top) + parseFloat(height)).toBeLessThanOrEqual(705);
+  expect(parseFloat(height)).toBeGreaterThan(240);
+  expect(clipPath).toBe('inset(0px 0 0px 0)');
 });
 
 it('moves by the document scroll delta and leaves the viewport instead of sticking to an edge', async () => {

@@ -89,12 +89,8 @@
   margin: 7px 0;
 }
 .header-search-results button[aria-selected='true'] {
-  background: var(--theme-line, #dedede);
-  color: var(--theme-ink, #222);
-}
-.bottom-controls,
-.bottom-controls[data-panel='none']:not(:has(.writing-counter[data-open='true'])) {
-  gap: 10px;
+  background: var(--navigation-selection);
+  color: var(--ink);
 }
 .source-group[data-expanded='true'] {
   background: var(--theme-paper, #fff);

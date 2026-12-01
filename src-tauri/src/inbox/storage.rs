@@ -58,6 +58,9 @@ pub fn validate_capture(value: &Capture) -> Result<()> {
     {
         return Err("Capture invalide ou trop volumineuse.".into());
     }
+    if let Some(source) = &value.source {
+        crate::capture_source::validate(source)?;
+    }
     Ok(())
 }
 pub fn get(c: &Connection, id: &str) -> Result<Capture> {
@@ -90,6 +93,7 @@ fn new_draft(c: &Connection) -> Result<Capture> {
         destination: None,
         pending_destination: None,
         mirror_pending: None,
+        source: None,
     };
     put(c, &value)?;
     c.execute(
@@ -156,6 +160,7 @@ pub fn save(
     operation: &str,
     text: &str,
     selection: Selection,
+    source: impl FnOnce() -> Option<CaptureSource>,
 ) -> Result<Capture> {
     let input = serde_json::to_string(&("save", id, revision, text, &selection)).app()?;
     let tx = c.transaction().app()?;
@@ -170,12 +175,15 @@ pub fn save(
     if value.revision != revision || value.status != "draft" {
         return Err("La capture a changé. Votre texte reste disponible.".into());
     }
+    if value.source.is_none() && value.text.trim().is_empty() && !text.trim().is_empty() {
+        value.source = source();
+    }
     value.text = text.into();
     value.selection = selection;
     value.revision += 1;
     value.updated_at = chrono::Utc::now().to_rfc3339();
     put(&tx, &value)?;
-    let mut receipt = serde_json::to_value(&value).app()?;
+    let mut receipt = serde_json::to_value(value.clone().summary()).app()?;
     receipt.as_object_mut().unwrap().remove("text");
     record(&tx, operation, &input, &receipt)?;
     tx.commit().app()?;
@@ -205,7 +213,7 @@ pub fn finish(c: &mut Connection, id: &str, revision: i64, operation: &str) -> R
     Ok(next)
 }
 pub fn list(c: &Connection, query: &str, filed: bool, offset: usize) -> Result<Page> {
-    let mut stmt=c.prepare("SELECT payload FROM captures WHERE json_extract(payload,'$.status')=? AND instr(capture_lower(json_extract(payload,'$.text')),capture_lower(?))>0 ORDER BY json_extract(payload,'$.updatedAt') DESC,id DESC LIMIT 51 OFFSET ?").app()?;
+    let mut stmt=c.prepare("SELECT json_remove(payload,'$.source.screenshot'), coalesce(json_type(payload,'$.source.screenshot')='text', 0) FROM captures WHERE json_extract(payload,'$.status')=? AND instr(capture_lower(json_extract(payload,'$.text')),capture_lower(?))>0 ORDER BY json_extract(payload,'$.updatedAt') DESC,id DESC LIMIT 51 OFFSET ?").app()?;
     let rows = stmt
         .query_map(
             params![
@@ -213,11 +221,18 @@ pub fn list(c: &Connection, query: &str, filed: bool, offset: usize) -> Result<P
                 query,
                 offset.min(1_000_000) as i64
             ],
-            |r| r.get::<_, String>(0),
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)),
         )
         .app()?;
     let mut items = rows
-        .map(|v| serde_json::from_str(&v.app()?).app())
+        .map(|row| {
+            let (raw, image) = row.app()?;
+            let mut capture: Capture = serde_json::from_str(&raw).app()?;
+            if let Some(source) = &mut capture.source {
+                source.has_screenshot = image;
+            }
+            Ok(capture)
+        })
         .collect::<Result<Vec<Capture>>>()?;
     for item in &mut items {
         if item.status == "ready" {

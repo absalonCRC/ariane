@@ -1,3 +1,5 @@
+export const captureDragType = 'application/x-ariane-capture';
+
 export interface CaptureSelection {
   anchor: number;
   head: number;
@@ -11,6 +13,17 @@ export interface CaptureDestination {
   title: string;
   fingerprint: string;
 }
+export interface CaptureSource {
+  application: string;
+  bundleId?: string;
+  title?: string;
+  url?: string;
+  hasScreenshot?: boolean;
+}
+export interface CaptureSourceAccess {
+  accessibility: boolean;
+  screen: boolean;
+}
 export interface InboxCapture {
   id: string;
   revision: number;
@@ -22,6 +35,7 @@ export interface InboxCapture {
   destination: CaptureDestination | null;
   pendingDestination?: CaptureDestination | null;
   mirrorPending?: boolean;
+  source?: CaptureSource;
 }
 export interface CapturePreferences {
   shortcut: string | null;

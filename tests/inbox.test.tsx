@@ -3,6 +3,7 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { Inbox } from '../src/capture/Inbox';
+import { WorkspaceScreenHost } from '../src/components/WorkspaceScreen';
 import type { InboxCapture } from '../src/contracts/inbox';
 import type { Project } from '../src/contracts/project';
 const runtime = vi.hoisted(() => ({ request: vi.fn() }));
@@ -13,14 +14,6 @@ vi.mock('../src/app/commands/ShortcutSettings', () => ({ ShortcutSettings: () =>
 
 it('retries a lost filing response with the same identity and proposes navigation without closing the inbox', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  const show = HTMLDialogElement.prototype.showModal,
-    close = HTMLDialogElement.prototype.close;
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false;
-  };
   const capture: InboxCapture = {
     id: 'capture',
     revision: 2,
@@ -30,6 +23,12 @@ it('retries a lost filing response with the same identity and proposes navigatio
     status: 'ready',
     selection: { anchor: 0, head: 0 },
     destination: null,
+    source: {
+      application: 'Safari',
+      bundleId: 'com.apple.Safari',
+      url: 'https://example.test/lecture',
+      title: 'Une page de recette',
+    },
   };
   const project: Project = {
     path: '/synthetique',
@@ -45,6 +44,7 @@ it('retries a lost filing response with the same identity and proposes navigatio
     if (type === 'inboxList')
       return { items: args.filed ? (filed ? [filed] : []) : filed ? [] : [capture], more: false };
     if (type === 'inboxTarget') return { projectId: 'project-id', branchId: 'main' };
+    if (type === 'inboxSourceOpen') return true;
     if (type === 'inboxTransfer') {
       filed = {
         ...capture,
@@ -61,8 +61,14 @@ it('retries a lost filing response with the same identity and proposes navigatio
     imported = vi.fn(async () => {}),
     transferred = vi.fn(async () => {}),
     closed = vi.fn();
+  const host = document.createElement('div');
+  const sidebar = document.createElement('aside');
+  const page = document.createElement('main');
+  host.append(sidebar, page);
+  const container = document.createElement('div');
+  host.append(container);
   function Harness() {
-    const [selection, setSelection] = useState<string | null>('capture');
+    const [selection, setSelection] = useState<string | null>(null);
     return (
       <Inbox
         project={project}
@@ -83,6 +89,7 @@ it('retries a lost filing response with the same identity and proposes navigatio
         onBranch={async () => {}}
         selectedId={selection}
         onSelection={setSelection}
+        listTarget={sidebar}
         onClose={closed}
         onOpenProject={async () => {}}
         onCreate={() => {}}
@@ -94,14 +101,30 @@ it('retries a lost filing response with the same identity and proposes navigatio
       />
     );
   }
-  const host = document.createElement('div');
   document.body.append(host);
-  const root = createRoot(host);
+  const root = createRoot(container);
   const button = (label: string) =>
     [...host.querySelectorAll('button')].find((b) => b.textContent === label)!;
   try {
-    await act(async () => root.render(<Harness />));
-    expect(host.textContent).toContain('Été 🌿');
+    await act(async () =>
+      root.render(
+        <WorkspaceScreenHost value={{ target: page, returnFocus: { current: null }, onBusy: () => {} }}>
+          <Harness />
+        </WorkspaceScreenHost>,
+      ),
+    );
+    const captureButton = sidebar.querySelector<HTMLButtonElement>('.inbox-list button')!;
+    expect(captureButton.textContent).toContain('Été 🌿');
+    expect(page.querySelector('.inbox-list')).toBeNull();
+    expect(page.querySelector('section')).toBeNull();
+    await act(async () => captureButton.click());
+    const editor = page.querySelector('.cm-content')!;
+    expect(editor.getAttribute('contenteditable')).toBe('false');
+    expect(editor.textContent).toContain('Une idée');
+    expect(page.textContent).toContain('Une page de recette');
+    expect(page.textContent).toContain('Safari');
+    await act(async () => button('Ouvrir la page d’origine').click());
+    expect(runtime.request).toHaveBeenCalledWith('inboxSourceOpen', { id: 'capture', target: 'link' });
     await act(async () => button('Ranger dans ce projet').click());
     expect(failed).toHaveBeenCalledWith(Error('réponse perdue'));
     expect(imported).not.toHaveBeenCalled();
@@ -111,13 +134,11 @@ it('retries a lost filing response with the same identity and proposes navigatio
     expect(operations[1][1]).toEqual(operations[0][1]);
     expect(transferred).toHaveBeenCalledOnce();
     expect(imported).not.toHaveBeenCalled();
-    expect(host.querySelector('dialog')!.open).toBe(true);
+    expect(page.querySelector('.inbox-screen')).not.toBeNull();
     await act(async () => button('Rejoindre le texte').click());
     expect(imported).toHaveBeenCalledWith('imported');
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    HTMLDialogElement.prototype.showModal = show;
-    HTMLDialogElement.prototype.close = close;
   }
 });

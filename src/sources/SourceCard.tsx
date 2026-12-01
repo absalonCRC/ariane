@@ -91,31 +91,33 @@ export function SourceCard({
       <span className="source-kind">{t(s.kind)}</span>
       <h2>{s.title}</h2>
       {marginPin && <MarginPinAction {...marginPin} />}
-      <dl>
-        {fields.map(([k, v]) => (
-          <div key={k}>
-            <dt>
-              {t(k)}
-              {s.enrichment?.fields.some((f) => f.field === k && f.status === 'derived') && (
-                <small className="derived-label">{t(' · manuscrit')}</small>
-              )}
-            </dt>
-            <dd>
-              {Array.isArray(v)
-                ? v.join(', ')
-                : typeof v === 'object'
-                  ? JSON.stringify(v)
-                  : String(v)}
-            </dd>
-          </div>
-        ))}
-        {s.tags.length > 0 && (
-          <div>
-            <dt>{t('Tags')}</dt>
-            <dd>{s.tags.map((t) => '#' + t).join(' ')}</dd>
-          </div>
-        )}
-      </dl>
+      {(fields.length > 0 || s.tags.length > 0) && (
+        <dl>
+          {fields.map(([k, v]) => (
+            <div key={k}>
+              <dt>
+                {t(k)}
+                {s.enrichment?.fields.some((f) => f.field === k && f.status === 'derived') && (
+                  <small className="derived-label">{t(' · manuscrit')}</small>
+                )}
+              </dt>
+              <dd>
+                {Array.isArray(v)
+                  ? v.join(', ')
+                  : typeof v === 'object'
+                    ? JSON.stringify(v)
+                    : String(v)}
+              </dd>
+            </div>
+          ))}
+          {s.tags.length > 0 && (
+            <div>
+              <dt>{t('Tags')}</dt>
+              <dd>{s.tags.map((t) => '#' + t).join(' ')}</dd>
+            </div>
+          )}
+        </dl>
+      )}
       <div
         className="source-excerpt"
         onDragStart={(e) => {
@@ -151,22 +153,24 @@ export function SourceCard({
         {s.path}
         {s.page && ` · p. ${s.page}`}
       </p>
-      <button className="associate-source" onClick={onAssociate}>
-        {t('Associer à la préparation')}
-      </button>
-      <div className="source-actions">
-        <button onClick={onRead}>
-          <ArrowUpRight size={12} />
-          {t('Ouvrir la note')}
+      <footer className="source-card-footer">
+        <button className="associate-source" onClick={onAssociate}>
+          {t('Associer à la préparation')}
         </button>
-        <button onClick={() => onCite(s, selected())}>
-          <Quote size={12} />
-          {t('Citer')}
-        </button>
-        <button aria-label={t('Insérer une référence')} onClick={() => onCite(s, '')}>
-          <Link2 size={12} />
-        </button>
-      </div>
+        <div className="source-actions">
+          <button onClick={onRead}>
+            <ArrowUpRight size={12} />
+            {t('Ouvrir la note')}
+          </button>
+          <button onClick={() => onCite(s, selected())}>
+            <Quote size={12} />
+            {t('Citer')}
+          </button>
+          <button aria-label={t('Insérer une référence')} onClick={() => onCite(s, '')}>
+            <Link2 size={12} />
+          </button>
+        </div>
+      </footer>
     </section>
   );
 }

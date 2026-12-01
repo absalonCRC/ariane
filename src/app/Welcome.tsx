@@ -16,10 +16,12 @@ export function Welcome({
   onOpen,
   onError,
   beforeOpen,
+  hidden = false,
 }: {
   beforeOpen?: () => Promise<void>;
   onOpen: (p: Project) => void;
   onError: (e: unknown) => void;
+  hidden?: boolean;
 }) {
   const locale = useLocale();
   const [draft, setDraft] = useState<NewProjectFields | null>(null);
@@ -28,7 +30,6 @@ export function Welcome({
   const [busy, setBusy] = useState(false);
   const [firstProject, setFirstProject] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!native) return;
     let live = true;
     void request('projects').then(
       (entries) => {
@@ -125,7 +126,7 @@ export function Welcome({
     }
   }
   return (
-    <div className="welcome">
+    <div className="welcome" hidden={hidden}>
       <LanguageSwitcher compact />
       <ViewTitleCapsule
         view={{
@@ -181,7 +182,7 @@ export function Welcome({
         </main>
       )}
       <Presence>
-        {screen === 'open' && (
+        {!hidden && screen === 'open' && (
           <Dialog
             title={t('Ouvrir un projet')}
             onClose={() => {

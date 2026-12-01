@@ -1,7 +1,7 @@
 import type { NoteActivityController } from '../notes/useNoteActivity';
 import type { Project, Section } from '../contracts/project';
-import type { VisibleText, EditorHandle } from '../editor/types';
-import type { RefObject, Dispatch, SetStateAction } from 'react';
+import type { VisibleText } from '../editor/types';
+import type { Dispatch, SetStateAction } from 'react';
 import type { Source } from '../contracts/sources';
 import type { PanelOrigin } from '../components/useSharedPanel';
 import type { ProjectController } from '../project/useProject';
@@ -16,9 +16,7 @@ export interface EntityInput {
   doc: ProjectController;
   viewport: VisibleText | null;
   scenes: Section[];
-  editor: RefObject<EditorHandle | null>;
   sourceVersion: number;
-  enrichmentVersion: number;
   setSourceVersion: Dispatch<SetStateAction<number>>;
   setCard: Dispatch<SetStateAction<{ source: Source; top: number; origin?: PanelOrigin } | null>>;
   setReader: Dispatch<SetStateAction<Source | null>>;
@@ -26,7 +24,6 @@ export interface EntityInput {
 
 export function useInlineEntities(
   workspace: EntityInput,
-  memoryResult: unknown,
   analysisError = '',
   analysisRevision = 0,
 ) {
@@ -79,8 +76,7 @@ export function useInlineEntities(
         const values: EntityBatch[] = [];
         for (const section of scenes) {
           if (!alive) return;
-          const active = workspace.editor?.current?.context()?.section ?? scenes[0]?.id;
-          const stamp = `${section.revision}:${workspace.sourceVersion}:${workspace.enrichmentVersion}:${refresh}:${analysisRevision}:${section.id === active ? JSON.stringify(memoryResult) : ''}`;
+          const stamp = `${section.revision}:${workspace.sourceVersion}:${refresh}:${analysisRevision}`;
           if (fetched.current.get(section.id) === stamp) continue;
           const value = await request('inlineEntities', {
             projectPath: p.path,
@@ -147,8 +143,6 @@ export function useInlineEntities(
     doc.generation,
     doc.settings.enrichment,
     workspace.sourceVersion,
-    workspace.enrichmentVersion,
-    memoryResult,
     analysisRevision,
     refresh,
   ]);

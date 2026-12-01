@@ -3,6 +3,7 @@ import { WritingLandmarks } from './writing/WritingLandmarks';
 import { WorkspaceMargin } from './writing/WorkspaceMargin';
 import { useSelectionReading } from './writing/useSelectionReading';
 import { WorkspaceSidebar } from './chrome/WorkspaceSidebar';
+import { WorkspaceHome } from './chrome/WorkspaceHome';
 import { WorkspaceTitle, workspaceTitleView } from './chrome/WorkspaceTitle';
 import { WritingFooter } from './chrome/WritingFooter';
 import { useWritingControls } from './chrome/useWritingControls';
@@ -29,7 +30,6 @@ import { useCallback, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useInlineAnnotations } from '../project/useInlineAnnotations';
 import { ChevronRight } from 'lucide-react';
 import { request, native } from '../platform/client';
-import { Welcome } from './Welcome';
 import { modelNotifications } from './modelNotifications';
 import { RuntimeModelsProvider, useRuntimeModels } from './runtimeModels';
 import { Annotations } from '../project/AnnotationMargin';
@@ -85,7 +85,6 @@ function WorkspaceApp() {
   const memory = useMemory(workspace, catalog.status?.installed.includes('memory') ?? false);
   const inlineEntities = useInlineEntities(
     workspace,
-    memory.result,
     memory.entityError,
     memory.entityRevision,
   );
@@ -233,9 +232,9 @@ function WorkspaceApp() {
   const chromeBusy = workspace.libraryBusy || historyBusy || branches.busy || pageBusy;
   const documentOpen = reader?.kind === 'PDF' || reader?.kind === 'Image';
   const focusActive =
-    !!doc.settings.immersiveFocus && surface === 'none' &&
-    !pageActive && !documentOpen && !workspace.annotationsOpen &&
-    !workspace.historyMode && !newProject && !workspace.newSection;
+    !!doc.settings.immersiveFocus && surface === 'none' && !pageActive && !inboxOpen && !documentOpen &&
+    !workspace.annotationsOpen && !workspace.historyMode && !newProject && !workspace.newSection;
+  const drawerOpen = binder && pages.drawer && !focusActive;
   const { filteredTag, lineDetailVisible } = focusActive ? {} : filters;
   useEffect(() => {
     if (focusActive) {
@@ -251,7 +250,7 @@ function WorkspaceApp() {
     continuous: doc.settings.continuous,
     activity: workspace.activity,
     bounds: workspace.marginBounds,
-    groups: workspace.groups, sourceCatalog: manager.sources,
+    groups: workspace.groups, sourceCatalog: manager.sources, batches: inlineEntities.batches, scenes, viewport: workspace.viewport,
     card,
     groupOpen: workspace.groupOpen,
     setGroupOpen: workspace.setGroupOpen,
@@ -295,8 +294,13 @@ function WorkspaceApp() {
       branches={branches.state}
       onBranch={branches.switchBranch}
       selectedId={pages.inboxSelection}
-      onSelection={pages.setInboxSelection}
-      onClose={() => pages.setInboxOpen(false)}
+      onSelection={pages.selectCapture}
+      onClose={pages.closeCapture}
+      onOpenFiled={() => pages.setInboxOpen(false)}
+      listTarget={pages.inboxListHost}
+      canInsert={!!p && !newProject && !pageActive && !workspace.historyMode && !filteredTag && scenes.length > 0 && !chromeBusy}
+      onCaptureDrag={pages.setCaptureDragging} onInsertCapture={pages.insertCapture}
+      returnLabel={!p || newProject ? t('Accueil') : undefined}
       onError={fail}
       onNotice={(message) => workspace.setLibraryNotice({ message, undo: false })}
       onOpenProject={workspace.openProject}
@@ -321,14 +325,8 @@ function WorkspaceApp() {
   if (!p || newProject)
     return (
       <ViewTitleCapsuleProvider value={renderCapsule}>
-        <WindowDragRegion onError={workspace.fail} />
-        <Welcome beforeOpen={workspace.activity.flush} onOpen={activate} onError={fail} />
-        {inbox}
-        {newProject && p && (
-          <button className="return-project" onClick={() => setNewProject(false)}>
-            {t('Revenir au projet')}
-          </button>
-        )}
+        <WorkspaceHome pages={pages} inbox={inbox} beforeOpen={workspace.activity.flush} onOpen={activate}
+          onError={fail} onReturn={newProject && p ? () => setNewProject(false) : undefined} />
       </ViewTitleCapsuleProvider>
     );
   return (
@@ -377,7 +375,7 @@ function WorkspaceApp() {
             <ChevronRight size={17} strokeWidth={1.5} aria-hidden="true" />
           </button>
         )}
-        {!workspace.historyMode && !focusActive && !pageActive && (
+        {!workspace.historyMode && !focusActive && !pageActive && !drawerOpen && (
           <HistoryEdge
             open={memory.view?.kind === 'resume'}
             disabled={workspace.libraryBusy || historyBusy || branches.busy}
@@ -406,7 +404,7 @@ function WorkspaceApp() {
           historyMode={workspace.historyMode}
           busy={chromeBusy}
           binder={binder}
-          focusActive={focusActive}
+          focusActive={focusActive} drawerOpen={drawerOpen}
           setBinder={setBinder}
           appearance={workspace.appearance}
           pages={pages}
@@ -434,7 +432,7 @@ function WorkspaceApp() {
         />
         <main
           hidden={pageActive}
-          inert={pageActive || workspace.libraryBusy || branches.busy}
+          inert={pageActive || (drawerOpen && !pages.captureDragging) || workspace.libraryBusy || branches.busy}
           aria-busy={workspace.libraryBusy || historyBusy || branches.busy}
           className={
             'writing-layout' +
@@ -454,7 +452,7 @@ function WorkspaceApp() {
             filters={filters}
             scrollActivity={scrollActivity}
             input={{
-              sections: scenes,
+              sections: scenes, onCaptureDrop: pages.finishCaptureDrag,
               readOnly:
                 pageActive ||
                 workspace.historyMode ||
@@ -548,12 +546,12 @@ function WorkspaceApp() {
         </main>
         <main
           ref={pages.setPageHost}
-          className={'workspace-page-layout' + (binder ? ' sidebar-open' : '')}
+          className={'workspace-page-layout' + (binder && !drawerOpen ? ' sidebar-open' : '')}
           hidden={!pageActive}
-          inert={workspace.libraryBusy || historyBusy || branches.busy}
+          inert={drawerOpen || workspace.libraryBusy || historyBusy || branches.busy}
           aria-busy={workspace.libraryBusy || historyBusy || branches.busy}
         />
-        <div className="writing-tools" hidden={pageActive} inert={pageActive}>
+        <div className="writing-tools" hidden={pageActive} inert={pageActive || drawerOpen}>
           <ManuscriptLineDetails
             project={p}
             filters={filters}

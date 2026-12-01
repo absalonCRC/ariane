@@ -3,6 +3,7 @@ import { useRuntimeModels } from './runtimeModels';
 import { RuntimeModuleSettings } from './RuntimeModuleSettings';
 import { PredictionSettings } from '../prediction/PredictionSettings';
 import { CapturePreferences } from '../capture/CapturePreferences';
+import { loadCapturePreferences } from '../capture/preferences';
 import { ShortcutSettings } from './commands/ShortcutSettings';
 import { consumeShortcutSettings } from './commands/shortcuts';
 import { EntityColorToggle } from '../components/EntityColorToggle';
@@ -12,7 +13,7 @@ import { t, useLocale } from '../i18n';
 import { ReadingComfort } from '../components/ReadingComfort';
 import { WritingModes } from '../components/WritingModes';
 import { depthLevel } from '../components/depthLevels';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Settings as Values } from '../contracts/settings';
 import type { Project } from '../contracts/project';
 import { native, request } from '../platform/client';
@@ -47,6 +48,7 @@ export function Preferences({
   onHistory,
   onTags,
   onError,
+  onNotice,
   flush,
 }: {
   value: Values;
@@ -61,6 +63,7 @@ export function Preferences({
   onHistory: () => void;
   onTags?: () => void;
   onError: (error: unknown) => void;
+  onNotice?: (message: string) => void;
   flush?: () => Promise<void>;
 }) {
   useLocale();
@@ -68,8 +71,9 @@ export function Preferences({
   const [expandedTool, setExpandedTool] = useState<string>();
   const [page, setPage] = useState<PreferencePage>(() => {
     const saved = locations.get(project.path)?.page;
-    return consumeShortcutSettings() ? 'shortcuts' : saved === 'models' && !native ? 'appearance' : saved ?? 'appearance';
+    return consumeShortcutSettings() ? 'shortcuts' : saved ?? 'appearance';
   });
+  const mixedScope = page === 'appearance' || (native && (page === 'writing' || page === 'project'));
   const detach = useRef<() => void>(undefined);
   const rememberPage = useCallback((inner: HTMLDivElement | null) => {
     detach.current?.();
@@ -101,6 +105,8 @@ export function Preferences({
   }, [project.path, page]);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupResult, setBackupResult] = useState('');
+  const restoreAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => restoreAbort.current?.abort(), []);
   const backup = async (restore: boolean) => {
     if (backupBusy) return;
     setBackupBusy(true);
@@ -128,6 +134,64 @@ export function Preferences({
       setBackupBusy(false);
     }
   };
+  const backupCaptures = async (restore: boolean) => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    setBackupResult('');
+    const operation = new AbortController();
+    restoreAbort.current = operation;
+    try {
+      const path = await choosePath(restore ? 'inbox-restore' : 'inbox-backup', {
+        title: t(restore ? 'Restaurer les captures' : 'Sauvegarder les captures'),
+      });
+      if (!path || operation.signal.aborted) return;
+      if (!restore) {
+        await request('inboxBackup', { path });
+        onNotice?.(t('Captures sauvegardées.'));
+        return;
+      }
+
+      const { listen } = await import('@tauri-apps/api/event');
+      operation.signal.throwIfAborted();
+      const count = await new Promise<number>((resolve, reject) => {
+        let finished = false;
+        const listeners: (() => void)[] = [];
+        const add = (dispose: () => void) => {
+          if (finished) dispose();
+          else listeners.push(dispose);
+        };
+        const cleanup = () => {
+          finished = true;
+          clearTimeout(timeout);
+          operation.signal.removeEventListener('abort', abort);
+          listeners.forEach((dispose) => dispose());
+        };
+        const fail = (error: unknown) => {
+          cleanup();
+          reject(error);
+        };
+        const abort = () => fail(operation.signal.reason);
+        const timeout = setTimeout(() => fail(Error('La restauration n’a pas été confirmée.')), 20000);
+        operation.signal.addEventListener('abort', abort, { once: true });
+        void (async () => {
+          add(await listen<number>('inbox-restored', ({ payload }) => {
+            cleanup();
+            resolve(payload);
+          }));
+          if (finished) return;
+          add(await listen<string>('app-lifecycle-error', ({ payload }) => fail(Error(payload))));
+          if (!finished) await request('inboxRestore', { path });
+        })().catch(fail);
+      });
+      onNotice?.(t('{0} captures restaurées.', { 0: count }));
+      await loadCapturePreferences();
+    } catch (error) {
+      if (!operation.signal.aborted) onError(error);
+    } finally {
+      restoreAbort.current = null;
+      setBackupBusy(false);
+    }
+  };
   return (
     <WorkspaceScreen
       title={t('Paramètres')}
@@ -140,7 +204,7 @@ export function Preferences({
     >
       <div className="settings-workspace">
         <nav aria-label={t('Catégories de paramètres')}>
-          {pages.filter(([id]) => id !== 'models' || native).map(([id, label]) => (
+          {pages.map(([id, label]) => (
             <button
               key={id}
               aria-current={page === id ? 'page' : undefined}
@@ -152,7 +216,9 @@ export function Preferences({
           ))}
         </nav>
         <div className="settings-page" key={page} ref={rememberPage}>
-          <small className="settings-scope">{t(page === 'models' || page === 'shortcuts' ? 'Application' : page === 'appearance' || (page === 'writing' && native) ? 'Application et projet' : 'Ce projet')}</small>
+          <small className="settings-scope">
+            {t(page === 'models' || page === 'shortcuts' ? 'Application' : mixedScope ? 'Application et projet' : 'Ce projet')}
+          </small>
           {page === 'models' && <><h2>{t('Modèles locaux')}</h2><RuntimeModuleSettings documentLanguage={value.language} expandedTool={expandedTool} /></>}
           {page === 'appearance' && (
             <>
@@ -161,9 +227,7 @@ export function Preferences({
                 <section className="settings-group">
                   <h3>{t('Interface')}</h3>
                   <p className="settings-description">
-                    {t(
-                      'Une interface calme, adaptée à votre lumière. Le thème s’applique à toute l’application.',
-                    )}
+                    {t('Le thème s’applique à toute l’application.')}
                   </p>
                   <LanguageSwitcher />
                   <fieldset>
@@ -416,13 +480,16 @@ export function Preferences({
                         <button disabled={backupBusy} onClick={() => void backup(true)}>
                           {t('Restaurer une copie du projet')}
                         </button>
-                        <button
-                          disabled={backupBusy}
-                          onClick={() => window.dispatchEvent(new Event('ariane-inbox-open'))}
-                        >
-                          {t('Sauvegarder ou restaurer les captures')}
+                        <button disabled={backupBusy} onClick={() => void backupCaptures(false)}>
+                          {t('Sauvegarder les captures')}
+                        </button>
+                        <button disabled={backupBusy} onClick={() => void backupCaptures(true)}>
+                          {t('Restaurer les captures')}
                         </button>
                       </div>
+                      <p className="settings-description">
+                        {t('La sauvegarde comprend les captures et leurs réglages. Sauvegardez vos projets séparément.')}
+                      </p>
                       {backupResult && <p role="status">{backupResult}</p>}
                     </>
                   )}

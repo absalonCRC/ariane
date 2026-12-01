@@ -47,3 +47,46 @@ export function visiblePassages(
   }
   return result;
 }
+
+export interface SuggestionLine extends Passage {
+  lineOffset: number;
+  lineEnd: number;
+  lineIndex: number;
+}
+
+export const suggestionLineKey = (line: SuggestionLine) =>
+  `${passageKey(line)}\u001f${line.lineIndex}`;
+
+export function visibleSuggestionLines(sections: Section[], viewport: { from: number; text: string }): SuggestionLine[] {
+  const result: SuggestionLine[] = [];
+  let sectionOffset = 0;
+  for (const [index, section] of sections.entries()) {
+    const sectionEnd = sectionOffset + section.text.length;
+    if (sectionEnd >= viewport.from && sectionOffset <= viewport.from + viewport.text.length) {
+      for (const block of passages(section, sectionOffset)) {
+        let lineIndex = 0;
+        for (const match of block.text.matchAll(/[^\n]*\n|[^\n]+$/g)) {
+          const currentIndex = lineIndex++;
+          if (!match[0].trim()) continue;
+          const from = block.from + match.index;
+          const to = from + match[0].length;
+          if (to < viewport.from || from > viewport.from + viewport.text.length) continue;
+          result.push({
+            ...block,
+            from,
+            to,
+            text: match[0],
+            signature: match[0].endsWith('\n') ? match[0].slice(0, -1) : match[0],
+            lineOffset: from - sectionOffset,
+            lineEnd: to - sectionOffset,
+            lineIndex: currentIndex,
+          });
+        }
+      }
+    }
+    sectionOffset = sectionEnd +
+      (index < sections.length - 1 && !section.text.endsWith('\n\n') ? 2 : 0);
+    if (sectionOffset > viewport.from + viewport.text.length) break;
+  }
+  return result;
+}

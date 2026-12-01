@@ -21,6 +21,7 @@ type ManuscriptInput = Pick<
   | 'onEntity'
   | 'onEntityHover'
   | 'onTyping'
+  | 'onCaptureDrop'
   | 'onSearchSources'
   | 'onOpenNote'
   | 'noteCreate'

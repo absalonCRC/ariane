@@ -4,7 +4,7 @@
   top: 10px;
 }
 .source-kind {
-  font-size: 9px;
+  font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 1.2px;
   color: var(--theme-quiet, #aaa);
@@ -40,18 +40,35 @@
   padding-top: 18px;
   white-space: pre-line;
   cursor: grab;
-  max-height: 240px;
-  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.source-card-footer {
+  position: sticky;
+  bottom: -18px;
+  margin: auto -18px -18px;
+  padding: var(--space-xs) 18px var(--space-sm);
+  border-top: 1px solid var(--theme-line);
+  background: var(--shared-panel-background, var(--theme-surface));
+}
+.source-card-footer .associate-source {
+  margin: 0 0 var(--space-2xs);
+  font-size: 11px;
 }
 .source-actions {
   display: flex;
-  gap: 0;
-  justify-content: space-between;
-  margin: 16px -8px -4px;
+  gap: var(--space-2xs);
+  flex-wrap: wrap;
 }
 .source-actions button {
-  font-size: 10px;
+  min-height: 28px;
+  font-size: 11px;
   padding: 7px;
+}
+.source-actions button:first-child {
+  background: var(--theme-paper);
+}
+.source-actions button:first-child:hover {
+  background: var(--theme-hover);
 }
 .reader {
   position: fixed;
@@ -66,13 +83,13 @@
   overflow: auto;
 }
 .reader .panel-top > span {
-  font-size: 9px;
-  letter-spacing: 0.8px;
+  font-size: 11px;
   color: var(--theme-quiet, #999);
 }
 .reader h2 {
-  margin: 42px 0 25px;
+  margin: var(--space-lg) 0 var(--space-md);
   font-size: 33px;
+  overflow-wrap: anywhere;
 }
 .read-prose {
   font-family: var(--literary);

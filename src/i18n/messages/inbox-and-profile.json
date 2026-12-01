@@ -1,4 +1,84 @@
 {
+  "Capture": [
+    "Capture",
+    "Captura"
+  ],
+  "Insérer « {0} » dans le texte": [
+    "Insert “{0}” into the text",
+    "Insertar «{0}» en el texto"
+  ],
+  "Source de la capture": [
+    "Capture source",
+    "Origen de la captura"
+  ],
+  "Ouvrir le fichier d’origine": [
+    "Open original file",
+    "Abrir el archivo original"
+  ],
+  "Ouvrir la page d’origine": [
+    "Open original page",
+    "Abrir la página original"
+  ],
+  "Ouvrir l’application": [
+    "Open application",
+    "Abrir la aplicación"
+  ],
+  "Voir l’image de la fenêtre": [
+    "Show window image",
+    "Ver la imagen de la ventana"
+  ],
+  "Masquer l’image de la fenêtre": [
+    "Hide window image",
+    "Ocultar la imagen de la ventana"
+  ],
+  "Fenêtre de {0}": [
+    "{0} window",
+    "Ventana de {0}"
+  ],
+  "Image de la fenêtre indisponible.": [
+    "Window image unavailable.",
+    "Imagen de la ventana no disponible."
+  ],
+  "macOS peut autoriser Ariane à retrouver la page ou le fichier actif, ou à conserver une image de la fenêtre.": [
+    "macOS can let Ariane find the active page or file, or save an image of the window.",
+    "macOS puede permitir que Ariane encuentre la página o el archivo activo, o guarde una imagen de la ventana."
+  ],
+  "Réglages d’accessibilité de macOS": [
+    "macOS Accessibility Settings",
+    "Ajustes de accesibilidad de macOS"
+  ],
+  "Réglages de capture d’écran de macOS": [
+    "macOS Screen Recording Settings",
+    "Ajustes de grabación de pantalla de macOS"
+  ],
+  "Impossible d’ouvrir les réglages de macOS.": [
+    "Could not open macOS settings.",
+    "No se pudieron abrir los ajustes de macOS."
+  ],
+  "Impossible d’ouvrir la source de cette capture.": [
+    "Could not open the source of this capture.",
+    "No se pudo abrir el origen de esta captura."
+  ],
+  "Application d’origine indisponible.": [
+    "Original application unavailable.",
+    "Aplicación original no disponible."
+  ],
+  "Lien d’origine indisponible.": [
+    "Original link unavailable.",
+    "Enlace original no disponible."
+  ],
+  "Le fichier d’origine est introuvable.": [
+    "The original file could not be found.",
+    "No se encuentra el archivo original."
+  ],
+  "Source de capture indisponible.": [
+    "Capture source unavailable.",
+    "Origen de la captura no disponible."
+  ],
+  "Source de capture invalide ou trop volumineuse.": [
+    "Invalid or oversized capture source.",
+    "Origen de la captura no válido o demasiado grande."
+  ],
   "Vues concernées": [
     "Affected views",
     "Vistas afectadas"
@@ -54,10 +134,6 @@
   "Captures sauvegardées.": [
     "Captures backed up.",
     "Capturas guardadas."
-  ],
-  "Des idées à retrouver et à ranger dans vos projets.": [
-    "Ideas to revisit and file in your projects.",
-    "Ideas para recuperar y archivar en tus proyectos."
   ],
   "Rechercher une capture": [
     "Search captures",
@@ -338,18 +414,6 @@
   "Votre atelier": [
     "Your studio",
     "Tu taller"
-  ],
-  "Retrouver les étapes de votre texte.": [
-    "Revisit the stages of your text.",
-    "Vuelve a las etapas de tu texto."
-  ],
-  "Passer d’un univers à l’autre.": [
-    "Move between your worlds.",
-    "Pasa de un universo a otro."
-  ],
-  "Faire place à votre façon d’écrire.": [
-    "Make room for the way you write.",
-    "Haz espacio a tu forma de escribir."
   ],
   "Les compteurs concernent les textes inclus dans le manuscrit. Les textes hors manuscrit et la corbeille sont exclus.": [
     "Counts cover texts included in the manuscript. Texts outside the manuscript and the trash are excluded.",

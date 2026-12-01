@@ -16,6 +16,7 @@ import { prepareCitationInsertion } from '../citationInsertion';
 import { reviewTarget } from '../reviewTarget';
 import { setMarginMatch } from '../entities';
 import { normalizedMatches } from '../normalizedSearch';
+import { insertCapture } from '../captureDrop';
 interface RuntimeRefs {
   view: RefObject<EditorView | null>;
   outlineRef: RefObject<OutlineEditor | null>;
@@ -45,6 +46,11 @@ export function createEditorHandle({ view, outlineRef, spans, latest, writingAid
     return true;
   };
   return {
+    insertCapture(text) {
+      const current = view.current;
+      if (!current || latest.current.readOnly) return false;
+      return insertCapture(current, spans.current, current.state.selection.main.head, text);
+    },
     captureMarginLine(anchor, preview) {
       const v = view.current;
       const span = spans.current.find((s) => s.id === anchor.section);
@@ -135,15 +141,18 @@ export function createEditorHandle({ view, outlineRef, spans, latest, writingAid
       const y=v.coordsAtPos(span.from+offset)?.top, bounds=documentBounds(v);
       return y!==undefined && y>=bounds.top && y<bounds.bottom-70 ? y:null;
     },
-    highlightMarginMatch(section, node, terms) {
+    highlightMarginMatch(section, node, terms, lineOffset) {
       const editor = view.current;
       const outline = outlineRef.current;
       if (!editor || !outline) return;
       const span = spans.current.find((entry) => entry.id === section);
       const nodes = editor.state.field(outline.field).nodes;
       const index = nodes.findIndex((entry) => entry.section === section && entry.id === node);
-      const start = node ? nodes[index]?.from : span?.from;
-      const end = index >= 0 && nodes[index + 1]?.section === section
+      const line = span && lineOffset !== undefined && lineOffset >= 0 && span.from + lineOffset <= span.to
+        ? editor.state.doc.lineAt(span.from + lineOffset)
+        : null;
+      const start = line ? Math.max(span!.from, line.from) : node ? nodes[index]?.from : span?.from;
+      const end = line ? Math.min(span!.to, line.to) : index >= 0 && nodes[index + 1]?.section === section
         ? nodes[index + 1].from : span?.to;
       const text = start !== undefined && end !== undefined ? editor.state.sliceDoc(start, end) : '';
       const word = /[\p{L}\p{N}\p{M}_]/u;

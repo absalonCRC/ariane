@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { InboxChange } from '../../contracts/inbox';
 import type { EditorHandle } from '../../editor/types';
 import { native } from '../../platform/client';
 import { loadGlobalShortcut } from '../commands/shortcuts';
 import type { Surface } from './types';
+import { isWorkspaceNarrow, narrowWorkspaceQuery } from './viewport';
 
 interface PagesInput {
   project: { path: string } | null;
@@ -15,7 +16,7 @@ interface PagesInput {
   setBinder: (open: boolean) => void;
   setSurface: (next: Surface) => void;
   close: () => void;
-  select: (id: string) => Promise<boolean>;
+  select: (id: string, continuous?: boolean) => Promise<boolean>;
   fail: (error: unknown) => void;
 }
 export function useWorkspacePages({
@@ -31,6 +32,7 @@ export function useWorkspacePages({
   fail,
 }: PagesInput) {
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [captureDragging, setCaptureDragging] = useState(false);
   const [inboxSelection, setInboxSelection] = useState<string | null>(null);
   const resumeInbox = useRef(false);
   const pageSurface =
@@ -40,18 +42,22 @@ export function useWorkspacePages({
     surface === 'entities'
       ? surface
       : null;
-  const pageActive = !!project && !newProject && (!!pageSurface || inboxOpen);
+  const captureOpen = inboxOpen && !!inboxSelection;
+  const pageActive = !!project && !newProject && (!!pageSurface || captureOpen);
+  const [drawer, setDrawer] = useState(isWorkspaceNarrow);
   useLayoutEffect(() => {
-    if (!pageActive && !historyMode) return;
-    const narrow = window.matchMedia('(max-width: 760px)');
-    const revealPage = () => {
-      if (narrow.matches) setBinder(false);
-    };
-    revealPage();
-    narrow.addEventListener('change', revealPage);
-    return () => narrow.removeEventListener('change', revealPage);
-  }, [pageActive, pageSurface, inboxOpen, historyMode, setBinder]);
+    const media = window.matchMedia?.(narrowWorkspaceQuery);
+    if (!media) return;
+    const update = () => setDrawer(media.matches);
+    update();
+    media.addEventListener?.('change', update);
+    return () => media.removeEventListener?.('change', update);
+  }, []);
+  useLayoutEffect(() => {
+    if (drawer && (pageActive || (historyMode && !inboxOpen))) setBinder(false);
+  }, [drawer, pageActive, pageSurface, historyMode, inboxOpen, setBinder]);
   const [pageHost, setPageHost] = useState<HTMLElement | null>(null);
+  const [inboxListHost, setInboxListHost] = useState<HTMLDivElement | null>(null);
   const pageReturnFocus = useRef<HTMLElement | null>(null);
   const [pageBusy, setPageBusy] = useState(false);
   const pageBusyRef = useRef(false);
@@ -60,18 +66,53 @@ export function useWorkspacePages({
     () => ({ target: pageHost, returnFocus: pageReturnFocus, onBusy: setPageBusy }),
     [pageHost],
   );
+  const openInbox = useCallback(() => {
+    if (pageBusyRef.current || document.documentElement.dataset.flushing) return;
+    setSurface('none');
+    setInboxOpen(true);
+    setBinder(true);
+  }, [setBinder, setSurface]);
+  useLayoutEffect(() => {
+    if (inboxOpen && project && !newProject) setBinder(true);
+  }, [inboxOpen, project?.path, newProject, setBinder]);
+  const closeCapture = () => setInboxSelection(null);
+  const finishCaptureDrag = () => {
+    setCaptureDragging(false);
+    if (isWorkspaceNarrow()) setBinder(false);
+  };
+  const insertCapture = (text: string) => {
+    const target = editor.current;
+    if (!target?.insertCapture(text)) return;
+    finishCaptureDrag();
+    if (isWorkspaceNarrow())
+      requestAnimationFrame(() => {
+        if (editor.current === target) target.focus();
+      });
+  };
+  const selectCapture = (id: string) => {
+    setInboxSelection(id);
+    if (isWorkspaceNarrow()) setBinder(false);
+  };
   const closePage = () => {
     if (pageBusy) return;
     setInboxOpen(false);
     if (pageSurface) close();
   };
-  const selectFromChrome = (id: string) => {
+  const selectFromChrome = async (
+    id: string,
+    { continuous = false, closeDrawer = false }: { continuous?: boolean; closeDrawer?: boolean } = {},
+  ) => {
     if (pageBusy) return;
     closePage();
-    void select(id);
+    if ((await select(id, continuous)) && closeDrawer && isWorkspaceNarrow()) {
+      setBinder(false);
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) editor.current?.focus();
+      });
+    }
   };
   useLayoutEffect(() => {
-    if (pageActive || !pageReturnFocus.current) return;
+    if (pageActive || captureOpen || !pageReturnFocus.current) return;
     const previous = pageReturnFocus.current;
     pageReturnFocus.current = null;
     const current = document.activeElement;
@@ -87,7 +128,16 @@ export function useWorkspacePages({
         : editor.current;
     if (destination instanceof HTMLElement) destination.focus({ preventScroll: true });
     else destination?.focus();
-  }, [pageActive]);
+  }, [pageActive, captureOpen]);
+  useEffect(() => {
+    if (!inboxOpen && !resumeInbox.current) {
+      setCaptureDragging(false);
+      setInboxSelection(null);
+    }
+  }, [inboxOpen]);
+  useEffect(() => {
+    setCaptureDragging(false);
+  }, [project?.path, newProject]);
   useEffect(() => {
     if (surface !== 'none') setInboxOpen(false);
   }, [surface]);
@@ -95,12 +145,7 @@ export function useWorkspacePages({
     if (historyMode) setInboxOpen(false);
   }, [historyMode]);
   useEffect(() => {
-    const open = () => {
-      if (pageBusyRef.current) return;
-      setSurface('none');
-      setInboxOpen(true);
-    };
-    window.addEventListener('ariane-inbox-open', open);
+    window.addEventListener('ariane-inbox-open', openInbox);
     let active = true;
     const cleanups: (() => void)[] = [];
     const add = (fn: () => void) => {
@@ -112,7 +157,7 @@ export function useWorkspacePages({
         .then(async ({ listen }) => {
           add(
             await listen<string>('app-command', (e) => {
-              if (e.payload === 'inbox-open') open();
+              if (e.payload === 'inbox-open') openInbox();
             }),
           );
           add(
@@ -127,16 +172,17 @@ export function useWorkspacePages({
     return () => {
       active = false;
       cleanups.forEach((fn) => fn());
-      window.removeEventListener('ariane-inbox-open', open);
+      window.removeEventListener('ariane-inbox-open', openInbox);
     };
-  }, []);
+  }, [openInbox, fail]);
   useEffect(() => {
     if (resumeInbox.current && !newProject && project) {
       resumeInbox.current = false;
-      setInboxOpen(true);
+      openInbox();
     }
-  }, [newProject, project?.path]);
+  }, [newProject, project?.path, openInbox]);
   return {
+    drawer,
     pageActive,
     pageSurface,
     pageBusy,
@@ -146,8 +192,17 @@ export function useWorkspacePages({
     selectFromChrome,
     inboxOpen,
     setInboxOpen,
+    captureDragging,
+    setCaptureDragging,
+    finishCaptureDrag,
+    insertCapture,
+    openInbox,
+    closeCapture,
+    captureOpen,
+    inboxListHost,
+    setInboxListHost,
     inboxSelection,
-    setInboxSelection,
+    selectCapture,
     resumeAfterCreation: () => {
       resumeInbox.current = true;
       setInboxOpen(false);

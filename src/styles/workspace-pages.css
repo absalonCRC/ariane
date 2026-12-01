@@ -49,7 +49,8 @@
   padding: 0;
   margin: 0;
   border-radius: 0;
-  font: 11px var(--ui);
+  min-height: 24px;
+  font: 12px var(--ui);
   color: var(--workspace-muted);
   gap: var(--space-xs);
 }
@@ -84,7 +85,9 @@
 .workspace-page-actions button {
   font: 12px var(--ui);
   gap: var(--space-xs);
-  padding: var(--space-xs) 0;
+  min-height: 32px;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--theme-line);
 }
 .workspace-page > .profile-scroll {
   overflow: visible;
@@ -155,11 +158,6 @@
 .workspace-page .settings-workspace > nav button:hover {
   background: var(--workspace-hover);
   color: var(--ink);
-}
-.workspace-page .settings-workspace > nav [aria-current='page'] {
-  color: var(--ink);
-  background: var(--workspace-hover);
-  box-shadow: none;
 }
 .workspace-page .settings-page {
   overflow: visible;
@@ -252,20 +250,13 @@
   max-width: 65ch;
   font: 13px/1.7 var(--ui);
 }
-.workspace-page .inbox-body {
-  padding: 0;
-  overflow: visible;
-}
-.workspace-page .inbox-toolbar {
-  gap: var(--space-sm);
-  margin-bottom: var(--space-lg);
-}
-.workspace-page .inbox-toolbar input {
+.inbox-unavailable {
   margin: 0;
+  color: var(--theme-secondary);
+  font: 14px/1.6 var(--ui);
 }
-.workspace-page .inbox-columns {
-  grid-template-columns: minmax(220px, 26%) minmax(0, 1fr);
-  gap: var(--space-xl);
+.workspace-screen.inbox-screen {
+  --workspace-max-width: 860px;
 }
 .app .history-editor {
   width: 100%;
@@ -278,10 +269,16 @@
 }
 .app .history-editor .history-tabs {
   margin-inline: 0;
-  gap: var(--space-lg);
+  gap: var(--space-xs);
 }
 .app .history-editor .history-tabs button {
   font-size: 12px;
+}
+.workspace-page .settings-workspace > nav [aria-current='page'],
+.app .history-editor .history-tabs [aria-current='page'] {
+  color: var(--ink);
+  background: var(--navigation-selection);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--library-active) 24%, transparent);
 }
 .app .history-editor .history-first-version {
   margin: var(--space-lg) 0;
@@ -318,9 +315,6 @@
   }
 }
 @media (max-width: 760px) {
-  .workspace-page-layout.sidebar-open {
-    margin-left: 0;
-  }
   .workspace-screen.workspace-page,
   .app .history-editor {
     --workspace-gutter: var(--space-lg);
@@ -332,8 +326,7 @@
   .workspace-page-actions {
     flex-shrink: 1;
   }
-  .workspace-page .tag-workspace,
-  .workspace-page .inbox-columns {
+  .workspace-page .tag-workspace {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-xl);
   }
@@ -492,7 +485,7 @@
 .model-action:hover:enabled {
   background: var(--theme-hover, #efefef);
 }
-.voice-picker .model-note {
+.model-library .model-note {
   color: var(--theme-secondary, #666);
   font: 13px/1.5 var(--ui);
   margin: 0 0 16px;

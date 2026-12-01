@@ -3,6 +3,7 @@ export interface MarginGroup {
   id: number | string;
   top: number;
   sources: Source[];
+  anchor?: { section: string; node: string | null; from: number; to: number };
   annotationHeight?: number;
   previewSource?: string;
 }
@@ -15,8 +16,8 @@ export function previewMarginSource(
   fallback?: Source,
 ): MarginGroup[] {
   const group =
-    groups.find((g) => g.id === 'pinned' && g.sources.some((s) => s.id === sourceId)) ??
-    groups.find((g) => g.id === groupId);
+    groups.find((g) => g.id === groupId) ??
+    groups.find((g) => g.id === 'pinned' && g.sources.some((s) => s.id === sourceId));
   const present = group?.sources.find((source) => source.id === sourceId);
   const source =
     present ?? groups.flatMap((g) => g.sources).find((s) => s.id === sourceId) ?? fallback;
@@ -41,9 +42,9 @@ function marginGroupItems(group: MarginGroup, openGroup: string | number | null)
   const open = openGroup === group.id;
   const visible = open
     ? group.sources
-    : group.sources.filter((source, index) => index < 2 || source.id === group.previewSource);
+    : group.sources.filter((source, index) => index < 2 || source.score === 100 || source.id === group.previewSource);
   const hidden = group.sources.length - visible.length;
-  return { visible, hidden, open, hasToggle: hidden > 0 || (open && visible.length > 2) };
+  return { visible, hidden, open, hasToggle: hidden > 0 || (open && group.sources.some((source, index) => index >= 2 && source.score !== 100)) };
 }
 
 // Preserve passage anchors, then reserve the actual expanded card height.
@@ -53,6 +54,7 @@ export function marginLayout(
   expandedId: string | undefined,
   expandedHeight: number,
   measuredHeights?: ReadonlyMap<string, number>,
+  expandedGroup?: string,
 ) {
   const gap = 12;
   let annotationBottom = -Infinity;
@@ -70,7 +72,8 @@ export function marginLayout(
     .filter((group) => group.annotationHeight === undefined)
     .map((group) => {
       const items = marginGroupItems(group, openGroup);
-      const expanded = items.visible.some((source) => source.id === expandedId);
+      const expanded = (!expandedGroup || String(group.id) === expandedGroup) &&
+        items.visible.some((source) => source.id === expandedId);
       const height =
         measuredHeights?.get(String(group.id)) ??
         items.visible.length * 54 +

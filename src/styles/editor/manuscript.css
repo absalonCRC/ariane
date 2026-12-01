@@ -39,6 +39,9 @@
   outline: none !important;
   background: transparent !important;
 }
+.manuscript-column .document-title:focus-visible {
+  box-shadow: inset 0 -1px var(--focus-ring);
+}
 .editor-host {
   height: auto;
   --writing-font: var(--manuscript-font, var(--writing-serif));
@@ -92,6 +95,23 @@
 .cm-line {
   padding: 0 !important;
   transition: color 0.18s;
+}
+.cm-capture-preview {
+  margin: 0.2em 0;
+  padding: 0.25em 0;
+  border-block: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  color: color-mix(in srgb, var(--ink) 65%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+.cm-capture-preview-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  max-height: 7.5em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .markdown-table-preview {
   max-width: 100%;

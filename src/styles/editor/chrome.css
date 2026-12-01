@@ -526,3 +526,49 @@
 .binder-edge-trigger:focus-visible svg {
   top: 50%;
 }
+
+@media (max-width: 760px) {
+  .app {
+    --binder-drawer-top: var(--space-2xl);
+  }
+  .app:not([data-macos-window]) > .window-title {
+    inset-inline: 52px 86px;
+  }
+  .app:has(.binder-scrim) .app-header .app-wordmark {
+    top: calc(var(--binder-drawer-top) + var(--space-md));
+  }
+  .app .path-heading-content {
+    max-width: 100%;
+  }
+  .app .path-branch-current {
+    min-width: 0;
+    flex-basis: 100px;
+  }
+  .edge-trigger:not(.history-edge-trigger) {
+    top: var(--window-title-top);
+    bottom: auto;
+    left: var(--space-xs);
+    width: 36px;
+    height: 28px;
+  }
+  .app[data-macos-window] .edge-trigger:not(.history-edge-trigger) {
+    top: 42px;
+  }
+  .binder-edge-trigger {
+    top: var(--space-xs);
+    right: var(--space-2xs);
+    bottom: auto;
+    width: 32px;
+    height: 32px;
+  }
+  .edge-trigger svg,
+  .binder-edge-trigger svg {
+    top: 50%;
+    opacity: 1;
+  }
+  .edge-trigger:not(.history-edge-trigger) svg,
+  .binder-edge-trigger svg {
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+}

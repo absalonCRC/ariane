@@ -11,7 +11,7 @@ import { Plus, X } from 'lucide-react';
 import type { Source } from '../../contracts/sources';
 import { sourceContext, sourceExcerpt } from '../contextMenu';
 import type { Settings } from '../../contracts/settings';
-import type { marginLayout } from '../marginLayout';
+import type { MarginGroup, marginLayout } from '../marginLayout';
 function previewText(source: Source) {
   const description = source.fields?.Description ?? source.fields?.description;
   return plainExcerpt(
@@ -24,7 +24,7 @@ interface Props {
   setGroupHeights: Dispatch<SetStateAction<Map<string, number>>>;
   setRailScroll: Dispatch<SetStateAction<number>>;
   sourcePresence: {
-    value: { id: string; top: number; sources: Source[] }[] | null;
+    value: MarginGroup[] | null;
     exiting: boolean;
   };
   workspaceMarginBounds: { top: number; bottom: number; right: number } | undefined;
@@ -33,16 +33,16 @@ interface Props {
   railGroups: ReturnType<typeof marginLayout>;
   colors: Settings['entityColors'];
   cardPresence: {
-    value: { source: Source; top: number; origin?: PanelOrigin } | null;
+    value: { source: Source; top: number; origin?: PanelOrigin; groupId?: string } | null;
     exiting: boolean;
   };
   expandedHeight: number;
   openMenu: OpenMenu;
   read: (s: Source) => Promise<void>;
   cite: (s: Source, text: string) => Promise<void>;
-  card: { source: Source; top: number; origin?: PanelOrigin } | null;
+  card: { source: Source; top: number; origin?: PanelOrigin; groupId?: string } | null;
   setSurface: (value: Surface) => void;
-  setCard: Dispatch<SetStateAction<{ source: Source; top: number; origin?: PanelOrigin } | null>>;
+  setCard: Dispatch<SetStateAction<{ source: Source; top: number; origin?: PanelOrigin; groupId?: string } | null>>;
   associated: Set<string>;
   marginPins: {
     sources: Source[];
@@ -200,7 +200,8 @@ export function DocumentaryMargin({
                   className="source-label margin-mention entity-tinted"
                   style={{
                     ...entityTint(s.kind, colors),
-                    ...(cardPresence.value?.source.id === s.id
+                    ...(cardPresence.value?.source.id === s.id &&
+                    (!cardPresence.value.groupId || cardPresence.value.groupId === String(g.id))
                       ? { height: expandedHeight, minHeight: expandedHeight }
                       : {}),
                   }}
@@ -216,12 +217,13 @@ export function DocumentaryMargin({
                       }),
                     )
                   }
-                  data-expanded={card?.source.id === s.id}
+                  data-expanded={card?.source.id === s.id && (!card.groupId || card.groupId === String(g.id))}
                   onClick={(event) => {
                     setSurface('none');
                     setCard({
                       source: s,
                       top: g.top,
+                      groupId: String(g.id),
                       origin: panelOrigin(event.currentTarget, s.title),
                     });
                   }}

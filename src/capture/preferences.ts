@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { CapturePreferences } from '../contracts/inbox';
+import type { CapturePreferences, CaptureSourceAccess } from '../contracts/inbox';
 import { native, request } from '../platform/client';
 let value: CapturePreferences = {
   shortcut: 'Mod+Shift+Space',
@@ -9,6 +9,8 @@ let value: CapturePreferences = {
 };
 let shortcutError: string | null = null;
 let activeShortcut: string | null = value.shortcut;
+let sourceAccess: CaptureSourceAccess | undefined;
+export const captureSourceAccess = () => sourceAccess;
 export const activeCaptureShortcut = () => activeShortcut;
 const listeners = new Set<() => void>();
 export const getCapturePreferences = () => value;
@@ -32,6 +34,7 @@ export async function loadCapturePreferences() {
   value = result.value;
   shortcutError = result.shortcutError;
   activeShortcut = result.activeShortcut;
+  sourceAccess = result.sourceAccess;
   for (const fn of listeners) fn();
   return value;
 }
@@ -43,6 +46,7 @@ export function updateCapturePreferences(patch: Partial<CapturePreferences>) {
     value = result.value;
     shortcutError = result.shortcutError;
     activeShortcut = result.activeShortcut;
+    sourceAccess = result.sourceAccess;
     for (const fn of listeners) fn();
   });
   queue = task.catch(() => {});

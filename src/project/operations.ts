@@ -21,7 +21,6 @@ interface OperationContext {
   setBinder: Dispatch<SetStateAction<boolean>>;
   fail: (e: unknown) => void;
   setLibraryNotice: Dispatch<SetStateAction<{ message: string; undo: boolean } | null>>;
-  setSourceVersion: Dispatch<SetStateAction<number>>;
   setNewSection: Dispatch<
     SetStateAction<{
       parent: string | null;
@@ -54,7 +53,6 @@ export function createProjectOperations({
   setBinder,
   fail,
   setLibraryNotice,
-  setSourceVersion,
   setNewSection,
   setNewTitle,
   setSearch,
@@ -142,7 +140,6 @@ export function createProjectOperations({
       const next = await request('libraryOperation', { operation });
       doc.activate(next);
       setLibraryNotice({ message, undo: operation.action !== 'undo' });
-      setSourceVersion((v) => v + 1);
       setBinder(true);
     } catch (e) {
       fail(e);

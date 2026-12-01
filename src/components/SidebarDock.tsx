@@ -101,10 +101,13 @@ export function SidebarDock({
       onPointerOver={(event) => {
         if (!visible || expanded || busy || event.pointerType === 'touch') return;
         const button = event.target instanceof Element && event.target.closest('button');
-        const host = actions.current;
-        if (button && host && button.parentElement === host) {
+        const angle =
+          button && actions.current?.contains(button)
+            ? Number.parseFloat(getComputedStyle(button).getPropertyValue('--shortcut-angle'))
+            : NaN;
+        if (Number.isFinite(angle)) {
           clearRelease();
-          setLiquidTarget(Array.from(host.children).indexOf(button));
+          setLiquidTarget((angle * Math.PI) / 180);
         } else if (liquidTarget !== null && release.current === null) {
           // Keep the drop extended across the gaps between shortcuts.
           release.current = setTimeout(() => {

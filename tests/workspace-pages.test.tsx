@@ -18,11 +18,10 @@ it('uses the same app chrome across pages and preserves the mounted manuscript, 
       disconnect() {}
     },
   );
-  vi.stubGlobal('matchMedia', () => ({
-    matches: false,
-    addEventListener() {},
-    removeEventListener() {},
-  }));
+  const narrow = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', (query: string) =>
+    query === '(max-width: 760px)' ? narrow : { matches: false, addEventListener() {}, removeEventListener() {} },
+  );
   const rects = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects');
   const rect = Object.getOwnPropertyDescriptor(Range.prototype, 'getBoundingClientRect');
   Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: () => [] });
@@ -69,11 +68,28 @@ it('uses the same app chrome across pages and preserves the mounted manuscript, 
     const header = host.querySelector('.app-header'),
       sidebar = host.querySelector('#project-sidebar'),
       dock = host.querySelector('.binder-footer');
+    const tabs = Array.from(sidebar!.querySelectorAll<HTMLButtonElement>('.library-tabs > button'));
+    expect(tabs.map((button) => button.textContent?.trim())).toEqual([
+      'Textes', 'Sources', 'Capture',
+    ]);
+    await act(async () => tabs[2].click());
+    expect(tabs.map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    expect(host.querySelector('.workspace-page-layout .inbox-screen')).toBeNull();
+    expect(host.querySelector<HTMLElement>('.writing-layout')?.hidden).toBe(false);
+    expect(sidebar?.querySelector('.inbox-unavailable')).not.toBeNull();
+    expect(host.querySelector('dialog[open]')).toBeNull();
+    expect(sidebar?.querySelector('.tree')?.hasAttribute('hidden')).toBe(true);
+    await act(async () => tabs[1].click());
+    expect(host.querySelector('.inbox-screen')).toBeNull();
+    expect(tabs[1].getAttribute('aria-pressed')).toBe('true');
+    await act(async () => tabs[0].click());
+    expect(tabs[0].getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('.cm-editor')).toBe(manuscript);
+    expect(view.state.selection.main.head).toBe(7);
     for (const [control, title] of [
       ['Profil', 'Profil'],
       ['Paramètres', 'Paramètres'],
       ['Smart-tags', 'Smart-tags'],
-      ['Boîte de réception', 'Boîte de réception'],
       ['Paramètres', 'Paramètres'],
     ] as const) {
       await click(control);
@@ -127,12 +143,69 @@ it('uses the same app chrome across pages and preserves the mounted manuscript, 
       undo(view);
     });
     expect(view.state.doc.toString()).toBe('');
+    await click('Replier la sidebar');
+    await act(async () => {
+      narrow.matches = true;
+      narrow.dispatchEvent(new Event('change'));
+      host.querySelector<HTMLButtonElement>('.edge-trigger[aria-controls="project-sidebar"]')!.focus();
+    });
+    await click('Déplier la sidebar');
+    expect(host.querySelector('.writing-layout')?.hasAttribute('inert')).toBe(true);
+    expect(document.activeElement?.classList.contains('binder-edge-trigger')).toBe(true);
+    await act(async () =>
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape', bubbles: true, cancelable: true,
+      })),
+    );
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    expect(document.activeElement?.classList.contains('edge-trigger')).toBe(true);
+    expect(host.querySelector('.writing-layout')?.hasAttribute('inert')).toBe(false);
+    expect(host.querySelector('.cm-editor')).toBe(manuscript);
+    await act(async () => window.dispatchEvent(new Event('ariane-inbox-open')));
+    const inboxTab = host.querySelector<HTMLButtonElement>('.library-tabs > button:last-child');
+    expect(inboxTab?.textContent?.trim()).toBe('Capture');
+    expect(inboxTab?.getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('.binder-scrim')).not.toBeNull();
+    expect(host.querySelector('.inbox-screen')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     host.remove();
     localStorage.clear();
     if (rects) Object.defineProperty(Range.prototype, 'getClientRects', rects);
     if (rect) Object.defineProperty(Range.prototype, 'getBoundingClientRect', rect);
+    vi.unstubAllGlobals();
+  }
+});
+
+it('opens the inbox sidebar without replacing welcome before a project exists', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <ContextMenuProvider>
+          <App />
+        </ContextMenuProvider>,
+      ),
+    );
+    const welcome = host.querySelector<HTMLElement>('.welcome')!;
+    const create = welcome.querySelector<HTMLButtonElement>('.primary')!;
+    create.focus();
+    await act(async () => window.dispatchEvent(new Event('ariane-inbox-open')));
+    const inbox = host.querySelector('aside[aria-label="Boîte de réception"]')!;
+    expect(inbox.querySelector('.inbox-unavailable')).not.toBeNull();
+    expect(welcome.hidden).toBe(false);
+    expect(host.querySelector('dialog')).toBeNull();
+    expect(host.querySelector('.workspace-page-layout .inbox-screen')).toBeNull();
+    await act(async () => inbox.querySelector('button')?.click());
+    expect(host.querySelector('aside[aria-label="Boîte de réception"]')).toBeNull();
+    expect(welcome.hidden).toBe(false);
+    expect(document.activeElement).toBe(create);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
     vi.unstubAllGlobals();
   }
 });

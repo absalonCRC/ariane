@@ -154,18 +154,16 @@ export function ProjectSetup({
           )}
         </fieldset>
       </details>
-      {native && firstProject !== null && (
-        <details className="setup-models" open={firstProject}>
-          <summary>
-            <span>{t('Modèles locaux')}</span>
-            <ChevronDown size={16} aria-hidden="true" />
-            <small>
-              {t('Ces outils sont facultatifs. Vous pouvez aussi les ajouter dans les paramètres.')}
-            </small>
-          </summary>
-          <RuntimeModuleSettings documentLanguage={language} firstProject={firstProject} />
-        </details>
-      )}
+      <details className="setup-models" open={firstProject === true}>
+        <summary>
+          <span>{t('Modèles locaux')}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+          <small>
+            {t('Ces outils sont facultatifs. Vous pouvez aussi les ajouter dans les paramètres.')}
+          </small>
+        </summary>
+        <RuntimeModuleSettings documentLanguage={language} firstProject={firstProject === true} />
+      </details>
     </main>
   );
 }

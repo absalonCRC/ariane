@@ -214,7 +214,6 @@ it('keeps the same theme control available as the sidebar opens and closes', asy
       [...dock.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
     ).toEqual([
       'Thème sombre',
-      'Boîte de réception',
       'Smart-tags',
       'Versions',
       'Corbeille',
@@ -246,7 +245,7 @@ it('keeps the same theme control available as the sidebar opens and closes', asy
     expect(dock.querySelector('[role="switch"]')).toBe(theme);
     expect(theme.getAttribute('aria-checked')).toBe('true');
     expect(actions.hasAttribute('inert')).toBe(false);
-    expect(dock.querySelectorAll('button')).toHaveLength(7);
+    expect(dock.querySelectorAll('button')).toHaveLength(6);
     await act(async () => theme.click());
     expect(theme.getAttribute('aria-checked')).toBe('false');
   } finally {

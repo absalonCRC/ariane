@@ -149,6 +149,11 @@ export function WriterProfile({
                     <dd>{number(summary.chapters)}</dd>
                   </div>
                 </dl>
+                <p className="profile-statistics-note">
+                  {t(
+                    'Les compteurs concernent les textes inclus dans le manuscrit. Les textes hors manuscrit et la corbeille sont exclus.',
+                  )}
+                </p>
                 <div className="profile-goal">
                   <div>
                     <h3>{t('Objectifs en mots du manuscrit')}</h3>
@@ -184,25 +189,17 @@ export function WriterProfile({
               <h2>{t('Votre atelier')}</h2>
               {(
                 [
-                  ['history', GitCompareArrows, 'Versions', 'Retrouver les étapes de votre texte.'],
-                  ['projects', LibraryBig, 'Vos projets', 'Passer d’un univers à l’autre.'],
-                  ['preferences', Settings2, 'Paramètres', 'Faire place à votre façon d’écrire.'],
+                  ['history', GitCompareArrows, 'Versions'],
+                  ['projects', LibraryBig, 'Vos projets'],
+                  ['preferences', Settings2, 'Paramètres'],
                 ] as const
-              ).map(([surface, Icon, title, description]) => (
+              ).map(([surface, Icon, title]) => (
                 <button key={surface} onClick={() => onNavigate(surface)}>
                   <Icon size={18} strokeWidth={1.4} aria-hidden="true" />
-                  <span>
-                    <strong>{t(title)}</strong>
-                    <small>{t(description)}</small>
-                  </span>
+                  <span>{t(title)}</span>
                   <ArrowUpRight size={14} aria-hidden="true" />
                 </button>
               ))}
-              <p>
-                {t(
-                  'Les compteurs concernent les textes inclus dans le manuscrit. Les textes hors manuscrit et la corbeille sont exclus.',
-                )}
-              </p>
             </aside>
           </div>
         </div>

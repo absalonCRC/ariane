@@ -105,7 +105,10 @@ export function Library({
       if (!result.errors.length)
         setReport([result.cancelled ? t('Indexation suspendue.') : t('Les sources sont prêtes.')]);
       setVaults(await request('vaults'));
-      onRefresh();
+      // The native index-finished event already refreshes the workspace.
+      if (!native && (result.indexed === undefined || result.indexed > 0 ||
+          (result.removed ?? 0) > 0 || (result.vectorsIndexed ?? 0) > 0))
+        onRefresh();
     } catch (e) {
       onError(e);
     } finally {

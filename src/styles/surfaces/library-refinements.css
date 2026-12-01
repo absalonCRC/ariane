@@ -64,37 +64,51 @@
   gap: 2px;
   margin-left: auto;
 }
-.library-tabs .library-actions .icon-button {
+.library-view-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-2xs);
+  flex-shrink: 0;
+}
+.binder > [hidden] {
+  display: none;
+}
+.library-actions .icon-button {
   width: 28px;
   height: 28px;
   padding: 5px;
   border: 0;
   border-radius: 50%;
 }
-.library-tabs .library-actions .icon-button:hover {
+.library-actions .icon-button:hover {
   background: var(--theme-hover, #f1f1f1);
 }
 .library-tabs [aria-pressed='true'] {
-  color: var(--theme-ink, #333);
-  background: var(--theme-hover, #ededed);
+  color: var(--ink);
+  background: var(--navigation-selection);
 }
 .binder-toolbar {
   margin-bottom: var(--space-xs);
   padding-bottom: var(--space-xs);
   border-bottom: 1px solid var(--binder-rule);
 }
-.binder-toolbar button {
+.binder-toolbar > button {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
   color: var(--binder-secondary);
   font-weight: 500;
   white-space: nowrap;
+  padding-inline: var(--space-xs);
 }
 .binder-toolbar > button[aria-pressed='true'],
 .binder-toolbar button:hover,
-.binder-toolbar .library-actions .icon-button:hover {
+.library-view-actions .library-actions .icon-button:hover {
   color: var(--ink);
   background: var(--binder-hover);
 }
-.binder-toolbar .library-actions .icon-button:active {
+.library-view-actions .library-actions .icon-button:active {
   background: var(--binder-rule);
 }
 .binder .tree {
@@ -104,7 +118,7 @@
 }
 .binder-footer {
   --binder-footer-inset: 0px;
-  --shortcut-radius: 78px;
+  --shortcut-radius: 100px;
   position: fixed;
   z-index: 37;
   left: var(--space-lg);
@@ -138,7 +152,7 @@
 }
 .binder-footer-theme {
   display: flex;
-  flex: 1 1 20%;
+  flex: 1 1 25%;
   justify-content: center;
   align-items: center;
 }
@@ -149,8 +163,8 @@
 }
 .binder-footer-project {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  flex: 4 1 80%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 3 1 75%;
   align-items: center;
   justify-items: center;
   min-width: 0;
@@ -188,7 +202,8 @@
   border-top-right-radius: 100%;
   pointer-events: auto;
 }
-.binder-footer:where([data-sidebar-open='false']) .binder-footer-project > button {
+.binder-footer:where([data-sidebar-open='false'])
+  :is(.binder-footer-project > button, .binder-footer-utilities > button) {
   position: absolute;
   left: 1px;
   bottom: 1px;
@@ -196,7 +211,8 @@
     translate var(--motion-standard) var(--motion-ease),
     background-color var(--motion-fast) ease-out;
 }
-.binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-project > button {
+.binder-footer[data-sidebar-open='false'][data-expanded='true']
+  :is(.binder-footer-project > button, .binder-footer-utilities > button) {
   translate:
     calc(var(--shortcut-radius) * cos(var(--shortcut-angle)))
     calc(var(--shortcut-radius) * sin(var(--shortcut-angle)));
@@ -204,8 +220,11 @@
 }
 .binder-footer-project > button:nth-child(1) { --shortcut-angle: -90deg; }
 .binder-footer-project > button:nth-child(2) { --shortcut-angle: -60deg; }
-.binder-footer-project > button:nth-child(3) { --shortcut-angle: -30deg; }
-.binder-footer-project > button:nth-child(4) { --shortcut-angle: 0deg; }
+.binder-footer-utilities > button:first-child { --shortcut-angle: -30deg; }
+.binder-footer-utilities > button:last-child { --shortcut-angle: 0deg; }
+.binder-footer[data-sidebar-open='false'] .binder-footer-trash {
+  display: none;
+}
 
 /* Filter the moving backgrounds separately so the buttons stay sharp and clickable. */
 .binder-footer-liquid {
@@ -224,10 +243,10 @@
 .binder-footer[data-sidebar-open='false'] .binder-footer-actions button {
   background: transparent;
 }
-.binder-footer[data-sidebar-open='false'] .binder-footer-project > button > svg {
+.binder-footer[data-sidebar-open='false'] .binder-footer-project button > svg {
   transition: scale var(--motion-standard) var(--motion-ease);
 }
-.binder-footer[data-sidebar-open='false'] .binder-footer-project > button:hover > svg {
+.binder-footer[data-sidebar-open='false'] .binder-footer-project button:hover > svg {
   scale: 1.12;
 }
 .binder-footer-utilities {
@@ -240,7 +259,7 @@
   padding-block: var(--space-2xs);
   border-top: 1px solid var(--theme-line, #e0e0e0);
 }
-.binder-footer-utilities > button {
+.binder-footer[data-sidebar-open='true'] .binder-footer-utilities > button {
   width: 100%;
   min-width: 0;
   gap: var(--space-xs);
@@ -257,6 +276,9 @@
   text-overflow: ellipsis;
 }
 .binder-footer[data-sidebar-open='false'] .binder-footer-utilities {
+  display: contents;
+}
+.binder-footer[data-sidebar-open='false'] .binder-footer-utilities span {
   display: none;
 }
 .binder-footer-actions button svg {
@@ -289,7 +311,7 @@
   color: var(--binder-secondary);
   gap: var(--space-xs);
   padding: var(--space-2xs) var(--space-xs);
-  margin: 0 0 var(--space-2xs);
+  margin: 0;
   white-space: nowrap;
 }
 .binder .binder-manuscript:hover {
