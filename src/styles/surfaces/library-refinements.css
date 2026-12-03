@@ -520,16 +520,6 @@
 .catalog-entry .icon-button {
   flex-shrink: 0;
 }
-.welcome > .project-catalog {
-  display: block !important;
-  width: min(440px, calc(100vw - 48px));
-  max-height: 34vh;
-  overflow: auto;
-}
-.welcome > .project-catalog button {
-  border: none;
-  padding: 8px;
-}
 .welcome {
   gap: 28px;
 }

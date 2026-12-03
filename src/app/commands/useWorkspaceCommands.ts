@@ -10,15 +10,17 @@ import type { Dispatch, SetStateAction, RefObject } from 'react';
 import { t } from '../../i18n';
 import { type DocumentRole } from '../../contracts/library';
 import type { PanelOrigin } from '../../components/useSharedPanel';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { native, request } from '../../platform/client';
 import type { Project, Section } from '../../contracts/project';
 import type { Source } from '../../contracts/sources';
-import type { Surface } from '../workspace/types';
+import type { ProjectSwitch, Surface } from '../workspace/types';
 import type { Command } from '../Palette';
 import type { EditorHandle } from '../../editor/Editor';
 import type { ProjectController } from '../../project/useProject';
 interface CommandContext {
+  projectSwitch: RefObject<ProjectSwitch | null>;
+  libraryBusy: boolean;
   landmarkActions: RefObject<{ lastEdit: () => void; tomorrow: () => void } | null>;
   p: Project | null;
   doc: ProjectController;
@@ -45,6 +47,8 @@ interface CommandContext {
   setMenu: Dispatch<SetStateAction<boolean>>;
 }
 export function useWorkspaceCommands({
+  projectSwitch,
+  libraryBusy,
   landmarkActions,
   p,
   doc,
@@ -253,13 +257,34 @@ export function useWorkspaceCommands({
     if (Object.hasOwn(bindings, c.id)) c.detail = bindings[c.id] ?? undefined;
   const keyboardCommands = useRef(commands);
   keyboardCommands.current = commands;
-  const lastGesture = useRef<{ id: string; time: number; origin: 'keyboard' | 'native' } | null>(
-    null,
-  );
+  useLayoutEffect(() => {
+    const opening = projectSwitch.current;
+    if (!opening || libraryBusy || libraryLock.current || p?.path !== opening.path) return;
+    projectSwitch.current = null;
+    if (opening.navigation)
+      keyboardCommands.current.find((command) => command.id === opening.navigation)?.action();
+  }, [p, libraryBusy, libraryLock, projectSwitch]);
+  // A single macOS gesture may reach both listeners, even across a project change.
+  const gestures = useRef(new Map<string, { time: number; origin: 'keyboard' | 'native' }>());
+  function duplicateGesture(id: string, origin: 'keyboard' | 'native') {
+    const now = performance.now();
+    const previous = gestures.current.get(id);
+    if (previous && previous.origin !== origin && now - previous.time < 250) {
+      gestures.current.delete(id);
+      return true;
+    }
+    gestures.current.set(id, { time: now, origin });
+    return false;
+  }
+  const blockingSurface = 'dialog[open]:not([inert]), .app[data-page-busy="true"]';
   const nativeCommand = useRef<(id: string) => void>(() => {});
   nativeCommand.current = (id) => {
-    if (libraryLock.current || document.querySelector('dialog[open], .app[data-page-busy="true"]'))
+    if (projectSwitch.current) {
+      if (!document.documentElement.dataset.flushing && (id === 'commands' || id === 'open-project'))
+        projectSwitch.current.navigation = id;
       return;
+    }
+    if (libraryLock.current || document.querySelector(blockingSurface)) return;
     if (!p || newProject) return;
     if (id === 'focus') {
       toggleFocus();
@@ -305,14 +330,7 @@ export function useWorkspaceCommands({
     void import('@tauri-apps/api/event')
       .then(({ listen }) =>
         listen<string>('app-command', (e) => {
-          const now = performance.now(),
-            last = lastGesture.current;
-          if (last?.id === e.payload && last.origin === 'keyboard' && now - last.time < 250) {
-            lastGesture.current = null;
-            return;
-          }
-          lastGesture.current = { id: e.payload, time: now, origin: 'native' };
-          nativeCommand.current(e.payload);
+          if (!duplicateGesture(e.payload, 'native')) nativeCommand.current(e.payload);
         }),
       )
       .then((unlisten) => {
@@ -327,17 +345,20 @@ export function useWorkspaceCommands({
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (
-        document.documentElement.dataset.flushing ||
-        document.querySelector('dialog[open], .app[data-page-busy="true"]')
-      )
-        return;
-      if (libraryLock.current) {
-        e.preventDefault();
-        return;
-      }
+      if (document.documentElement.dataset.flushing) return;
       if ((e.target as HTMLElement)?.closest?.('.shortcut-settings input')) return;
       if (e.isComposing || e.key === 'Dead' || e.defaultPrevented) return;
+      const opening = projectSwitch.current;
+      if (opening) {
+        e.preventDefault();
+        e.stopPropagation();
+      } else {
+        if (document.querySelector(blockingSurface)) return;
+        if (libraryLock.current) {
+          e.preventDefault();
+          return;
+        }
+      }
       const value = shortcutFromEvent(e);
       if (!value) return;
       const inEditor = !!(e.target as HTMLElement)?.closest?.('.cm-editor');
@@ -345,19 +366,18 @@ export function useWorkspaceCommands({
         (c) => c.scope !== 'global' && bindings[c.id] === value && (c.scope === 'app' || inEditor),
       );
       if (match) {
+        if (opening) {
+          if (native && match.native && duplicateGesture(match.id, 'keyboard')) return;
+          if (match.id === 'commands' || match.id === 'open-project') opening.navigation = match.id;
+          return;
+        }
         if (match.id === 'prediction-accept') return;
         // Capture before CodeMirror's default search keymap. A menu event for this
         // same gesture must not execute the action a second time.
         e.preventDefault();
         e.stopPropagation();
         if (native && match.native) {
-          const now = performance.now(),
-            last = lastGesture.current;
-          if (last?.id === match.id && last.origin === 'native' && now - last.time < 250) {
-            lastGesture.current = null;
-            return;
-          }
-          lastGesture.current = { id: match.id, time: now, origin: 'keyboard' };
+          if (duplicateGesture(match.id, 'keyboard')) return;
           if (
             !['focus', 'binder', 'commands', 'sections', 'search', 'save', 'export'].includes(
               match.id,

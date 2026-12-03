@@ -239,7 +239,7 @@ export function Binder(p: BinderProps) {
         </div>
       ) : (
         <>
-          {trash && (
+          {trash && rows.length > 0 && (
             <p className="hint" hidden={inboxActive}>
               {t('Restaurez un document pour le retrouver à son emplacement.')}
             </p>
@@ -322,10 +322,7 @@ export function Binder(p: BinderProps) {
               if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
                 event.preventDefault();
                 setPicked(
-                  rows
-                    .filter((r) => r.section.id !== draftId)
-                    .map((r) => r.section.id)
-                    .filter((id) => id !== draftId),
+                  rows.map((r) => r.section.id).filter((id) => id !== draftId),
                 );
                 return;
               }
@@ -417,6 +414,11 @@ export function Binder(p: BinderProps) {
               }
             }}
           >
+            {!rows.length && (
+              <p className="hint">
+                {trash ? t('La corbeille est vide.') : t('Vos textes apparaîtront ici.')}
+              </p>
+            )}
             <div style={{ height: rows.length * rowHeight, position: 'relative' }}>
               {[...indices]
                 .sort((a, b) => a - b)
@@ -431,11 +433,6 @@ export function Binder(p: BinderProps) {
                 ))}
             </div>
           </nav>
-          {!rows.length && (
-            <p className="hint" hidden={inboxActive}>
-              {trash ? t('La corbeille est vide.') : t('Vos textes apparaîtront ici.')}
-            </p>
-          )}
           {!trash && (
             <div
               className="library-root-drop"

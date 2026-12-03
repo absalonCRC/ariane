@@ -5,11 +5,12 @@ import { type LibraryOperation, type DocumentRole } from '../contracts/library';
 import { request } from '../platform/client';
 import type { ManuscriptOperation } from '../contracts/library';
 import type { Project, Section } from '../contracts/project';
-import type { Surface } from '../app/workspace/types';
+import type { ProjectSwitch, Surface } from '../app/workspace/types';
 import { ordered } from './tree';
 import type { ProjectController } from './useProject';
 interface OperationContext {
   beforeSwitch?: () => Promise<void>;
+  projectSwitch: RefObject<ProjectSwitch | null>;
   libraryLock: RefObject<boolean>;
   setLibraryBusy: Dispatch<SetStateAction<boolean>>;
   doc: ProjectController;
@@ -42,6 +43,7 @@ interface OperationContext {
 }
 export function createProjectOperations({
   beforeSwitch,
+  projectSwitch,
   libraryLock,
   setLibraryBusy,
   doc,
@@ -60,8 +62,10 @@ export function createProjectOperations({
   newTitle,
   p,
 }: OperationContext) {
-  async function openProject(path: string, section?: string) {
+  async function openProject(path: string, section?: string, origin: 'workspace' | 'home' = 'workspace') {
     if (libraryLock.current) return;
+    const opening: ProjectSwitch = { path, navigation: null };
+    projectSwitch.current = opening;
     libraryLock.current = true;
     setLibraryBusy(true);
     try {
@@ -84,12 +88,15 @@ export function createProjectOperations({
           searchText: '',
           documentPosition: null,
         };
+      opening.path = project.path;
       activate(project);
       setSurface('none');
-      setBinder(
-        !project.settings.immersiveFocus && (!!section || (project.settings.binderOpen ?? true)),
-      );
+      if (origin === 'workspace')
+        setBinder(
+          !project.settings.immersiveFocus && (!!section || (project.settings.binderOpen ?? true)),
+        );
     } catch (e) {
+      projectSwitch.current = null;
       fail(e);
     } finally {
       libraryLock.current = false;

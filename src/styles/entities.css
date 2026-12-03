@@ -150,13 +150,18 @@
   color: var(--workspace-muted);
   font: 12px var(--ui);
 }
-.shortcut-settings > [data-command] {
+.shortcut-settings [data-command] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 4.5em;
   align-items: center;
   gap: var(--space-xs);
   padding: var(--space-xs) 0;
   border-bottom: 1px solid var(--line);
+}
+.unassigned-shortcuts > summary {
+  padding-block: var(--space-sm);
+  cursor: pointer;
+  font-weight: 500;
 }
 .shortcut-settings label {
   display: grid;

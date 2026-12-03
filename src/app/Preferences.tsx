@@ -7,7 +7,6 @@ import { CapturePreferences } from '../capture/CapturePreferences';
 import { loadCapturePreferences } from '../capture/preferences';
 import { ShortcutSettings } from './commands/ShortcutSettings';
 import { consumeShortcutSettings } from './commands/shortcuts';
-import { EntityColorToggle } from '../components/EntityColorToggle';
 import { EntityPreferences } from '../enrichment/EntityPreferences';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { t, useLocale } from '../i18n';
@@ -75,6 +74,7 @@ export function Preferences({
     return consumeShortcutSettings() ? 'shortcuts' : saved ?? 'appearance';
   });
   const mixedScope = page === 'appearance' || (native && (page === 'writing' || page === 'project'));
+  const texts = page === 'project' ? project.sections.filter((s) => s.kind === 'scene' && !s.trashed) : [];
   const detach = useRef<() => void>(undefined);
   const rememberPage = useCallback((inner: HTMLDivElement | null) => {
     detach.current?.();
@@ -196,7 +196,6 @@ export function Preferences({
   return (
     <WorkspaceScreen
       title={t('Paramètres')}
-      subtitle={project.name}
       onClose={onClose}
       onError={onError}
       busy={backupBusy}
@@ -307,7 +306,6 @@ export function Preferences({
                 <section className="settings-group">
                   <h3>{t('Ce projet')}</h3>
                   <WritingModes value={value} onChange={onChange} />
-                  <EntityColorToggle value={value} onChange={onChange} />
                   {value.typewriter && (
                     <label className="preference-toggle">
                       <span>
@@ -450,13 +448,11 @@ export function Preferences({
                     <dd>{project.name}</dd>
                     <dt>{t('Emplacement')}</dt>
                     <dd>{native ? project.path : t('Aperçu local de ce navigateur')}</dd>
-                    <dt>{t('Textes')}</dt>
+                    <dt>{t('Inclus dans le manuscrit')}</dt>
                     <dd>
-                      {t('{0} textes · {1} inclus dans le manuscrit', {
-                        0: project.sections.filter((s) => s.kind === 'scene').length,
-                        1: project.sections.filter(
-                          (s) => s.kind === 'scene' && s.included !== false,
-                        ).length,
+                      {t('{0} sur {1}', {
+                        0: texts.filter((s) => s.included !== false).length,
+                        1: texts.length,
                       })}
                     </dd>
                   </dl>

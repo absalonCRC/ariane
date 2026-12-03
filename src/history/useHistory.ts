@@ -339,7 +339,6 @@ export function useHistory(p: HistoryProps) {
     diffRef,
     comparisonVersions,
     incompatible,
-    entries,
     visible,
     selected,
     metadata,

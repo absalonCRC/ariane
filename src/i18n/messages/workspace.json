@@ -451,9 +451,9 @@
     "Texts",
     "Textos"
   ],
-  "{0} textes · {1} inclus dans le manuscrit": [
-    "{0} texts · {1} included in the manuscript",
-    "{0} textos · {1} incluidos en el manuscrito"
+  "{0} sur {1}": [
+    "{0} of {1}",
+    "{0} de {1}"
   ],
   "Enregistrement": [
     "Saving",

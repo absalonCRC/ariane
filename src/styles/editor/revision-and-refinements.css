@@ -207,12 +207,6 @@
   gap: 12px;
   margin: 0;
 }
-.entity-color-grid input[type='color'] {
-  width: 36px;
-  height: 28px;
-  padding: 2px;
-  cursor: pointer;
-}
 .manuscript-note-link {
   display: inline;
   padding: 0;

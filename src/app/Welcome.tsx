@@ -3,9 +3,8 @@ import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { t, useLocale } from '../i18n';
 import { ProjectSetup, type NewProjectFields } from './ProjectSetup';
 import { ProjectCatalog } from '../project/ProjectCatalog';
-import { Presence } from '../components/Presence';
+import { WorkspacePageHeading } from '../components/WorkspacePageHeading';
 import { useState, useEffect, useRef } from 'react';
-import { Dialog } from '../components/Dialog';
 import { choosePath } from './choosePath';
 import { native, request } from '../platform/client';
 import type { Project } from '../contracts/project';
@@ -14,12 +13,14 @@ import { ViewTitleCapsule } from '../components/ViewTitleCapsule';
 
 export function Welcome({
   onOpen,
+  onOpenExisting,
   onError,
   beforeOpen,
   hidden = false,
 }: {
   beforeOpen?: () => Promise<void>;
   onOpen: (p: Project) => void;
+  onOpenExisting: (path: string) => Promise<void>;
   onError: (e: unknown) => void;
   hidden?: boolean;
 }) {
@@ -27,6 +28,7 @@ export function Welcome({
   const [draft, setDraft] = useState<NewProjectFields | null>(null);
   const [screen, setScreen] = useState<'none' | 'create' | 'open'>('none');
   const createTrigger = useRef<HTMLButtonElement>(null);
+  const openTrigger = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [firstProject, setFirstProject] = useState<boolean | null>(null);
   useEffect(() => {
@@ -107,10 +109,7 @@ export function Welcome({
   async function openProject(path: string) {
     setBusy(true);
     try {
-      await beforeOpen?.();
-      onOpen(await request('open', { path }));
-      setScreen('none');
-      setDraft(null);
+      await onOpenExisting(path);
     } catch (e) {
       onError(e);
     } finally {
@@ -124,6 +123,11 @@ export function Welcome({
     } catch (e) {
       onError(e);
     }
+  }
+  function backFromCatalog() {
+    if (busy) return;
+    setScreen('none');
+    requestAnimationFrame(() => openTrigger.current?.focus());
   }
   return (
     <div className="welcome" hidden={hidden}>
@@ -152,6 +156,41 @@ export function Welcome({
             requestAnimationFrame(() => createTrigger.current?.focus());
           }}
         />
+      ) : screen === 'open' ? (
+        <main
+          className="workspace-screen workspace-page welcome-projects"
+          aria-label={t('Ouvrir un projet')}
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Escape' &&
+              !event.nativeEvent.isComposing &&
+              !event.defaultPrevented
+            ) {
+              event.preventDefault();
+              backFromCatalog();
+            }
+          }}
+        >
+          <WorkspacePageHeading
+            title={t('Ouvrir un projet')}
+            returnLabel={t('Accueil')}
+            onClose={backFromCatalog}
+            busy={busy}
+            actions={
+              native && (
+                <button disabled={busy} onClick={() => void chooseFolder()}>
+                  <FolderOpen size={15} aria-hidden="true" /> {t('Choisir un dossier…')}
+                </button>
+              )
+            }
+          />
+          <ProjectCatalog
+            autoFocusFilter={!hidden}
+            disabled={busy}
+            onOpen={openProject}
+            onError={onError}
+          />
+        </main>
       ) : (
         <main className="welcome-intro" aria-labelledby="welcome-title">
           <ArianeSymbol draw />
@@ -175,34 +214,12 @@ export function Welcome({
             >
               {t('Créer un projet')} <ArrowRight size={15} aria-hidden="true" />
             </button>
-            <button onClick={() => setScreen('open')}>
+            <button ref={openTrigger} onClick={() => setScreen('open')}>
               <FolderOpen size={15} aria-hidden="true" /> {t('Ouvrir un projet')}
             </button>
           </div>
         </main>
       )}
-      <Presence>
-        {!hidden && screen === 'open' && (
-          <Dialog
-            title={t('Ouvrir un projet')}
-            onClose={() => {
-              if (!busy) setScreen('none');
-            }}
-          >
-            {native && (
-              <button disabled={busy} onClick={() => void chooseFolder()}>
-                {t('Choisir un dossier…')}
-              </button>
-            )}
-            <ProjectCatalog
-              onOpen={(path) => {
-                if (!busy) void openProject(path);
-              }}
-              onError={onError}
-            />
-          </Dialog>
-        )}
-      </Presence>
     </div>
   );
 }

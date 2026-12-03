@@ -41,7 +41,7 @@ it('switches the welcome screen immediately and remembers the choice when reopen
   const host = document.createElement('div'),
     root = createRoot(host);
   try {
-    await act(async () => root.render(<Welcome onOpen={vi.fn()} onError={vi.fn()} />));
+    await act(async () => root.render(<Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />));
     expect(host.textContent).toContain('Un espace pour écrire.');
     const select = host.querySelector('select')!;
     expect([...select.options].map((option) => option.value)).toEqual(['fr', 'en', 'es']);
@@ -64,7 +64,7 @@ it('switches the welcome screen immediately and remembers the choice when reopen
       setLocale('es');
       root.render(null);
     });
-    await act(async () => root.render(<Welcome onOpen={vi.fn()} onError={vi.fn()} />));
+    await act(async () => root.render(<Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />));
     expect(host.querySelector('select')?.value).toBe('es');
     expect(host.querySelector('h1')?.textContent).toBe('Un espacio para escribir.');
   } finally {

@@ -1,4 +1,4 @@
-import { useImperativeHandle } from 'react';
+import { useImperativeHandle, useRef } from 'react';
 import { useVoiceSession, pendingKey } from './useVoiceSession';
 import type { VoiceButtonProps } from './types';
 import { localizeMessage, t } from '../i18n';
@@ -7,6 +7,7 @@ import { Mic } from 'lucide-react';
 import { recordingTime } from './waveform';
 export function VoiceButton(props: VoiceButtonProps) {
   const { panel, open, onClose } = props;
+  const trigger = useRef<HTMLButtonElement>(null);
   const {
     phase,
     message,
@@ -40,6 +41,7 @@ export function VoiceButton(props: VoiceButtonProps) {
   return (
     <div className="voice-control" data-phase={phase} data-open={open}>
       <button
+        ref={trigger}
         className="voice-trigger"
         aria-label={
           mode === 'continuous' || session.current?.deliver ? t('Arrêter la dictée') : props.needsInstall ? t('Installer la dictée') : t('Dicter')
@@ -155,6 +157,7 @@ export function VoiceButton(props: VoiceButtonProps) {
               <button
                 aria-label={t('Fermer')}
                 onClick={() => {
+                  trigger.current?.focus({ preventScroll: true });
                   setMessage('');
                   setPending('');
                   sessionStorage.removeItem(pendingKey);

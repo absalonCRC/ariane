@@ -109,6 +109,7 @@ async function run() {
     await until(() => (settings().documentPosition?.top ?? 0) >= 70, 'PDF scroll stored');
     check(settings().documentPosition?.page === 2, 'PDF page stored');
   } else if (settings().tomorrow?.text === note) {
+    const saved = settings().documentPosition!;
     await until(() => document.querySelector('.document-text span'), 'PDF restored');
     check(
       document.querySelector('.document-controls')?.textContent?.includes('125 %') &&
@@ -116,9 +117,14 @@ async function run() {
       'reopened PDF page and zoom',
     );
     await until(
-      () => (document.querySelector<HTMLElement>('.document-scroll')?.scrollTop ?? 0) >= 70,
+      () => {
+        const frame = document.querySelector<HTMLElement>('.document-scroll');
+        return frame && Math.abs(frame.scrollTop - saved.top) <= 1 &&
+          Math.abs(frame.scrollLeft - saved.left) <= 1;
+      },
       'PDF scroll restored',
     );
+    check(saved.top >= 70 && saved.left >= 20, 'reopened PDF scroll offsets');
     check(
       settings().sessionWords === 3 &&
         settings().projectGoal === 12 &&

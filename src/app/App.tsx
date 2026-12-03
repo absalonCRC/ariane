@@ -209,7 +209,6 @@ function WorkspaceApp() {
     setReader,
     searching,
     setSearch,
-    ready,
     createPage,
     menu,
     setMenu,
@@ -312,7 +311,7 @@ function WorkspaceApp() {
       activate={activate}
     />
   ) : null;
-  if (!ready)
+  if (!workspace.ready)
     return (
       <div className="boot" aria-label={t('Ouverture du projet')}>
         <WindowDragRegion onError={fail} />
@@ -325,6 +324,7 @@ function WorkspaceApp() {
     return (
       <ViewTitleCapsuleProvider value={renderCapsule}>
         <WorkspaceHome pages={pages} inbox={inbox} beforeOpen={workspace.activity.flush} onOpen={activate}
+          onOpenExisting={(path) => workspace.openProject(path, undefined, 'home')}
           onError={fail} onReturn={newProject && p ? () => setNewProject(false) : undefined} />
       </ViewTitleCapsuleProvider>
     );

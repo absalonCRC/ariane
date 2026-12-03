@@ -27,7 +27,7 @@ const scopes = [
   {
     root: '.history-editor',
     content:
-      '.history-modebar, .workspace-page-heading, .history-controls, .history-diff-summary, .history-diff-row, .history-metadata, .history-first-version',
+      '.workspace-page-heading, .history-controls, .history-diff-summary, .history-diff-row, .history-metadata, .history-first-version',
   },
 ];
 

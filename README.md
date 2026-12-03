@@ -13,9 +13,9 @@
 
 The page stays at the centre. The structure, notes and tools are there when you need them; your words remain yours to write and revise. **No account or cloud service is required to write.**
 
-[![ariane 0.3.2: a fictional manuscript in the literary writing view, with contextual notes in the margin](docs/media/0.3.2/edited/writing.png)](docs/media/0.3.2/edited/writing.png)
+[![The blank page in the native ariane editor, with manuscript prose and linked research notes in the right margin](docs/media/current-writing.jpg)](docs/media/current-writing.jpg)
 
-_The screenshots come from the experimental ariane 0.3.2 on macOS, using the fictional project The atlas of small things. Window controls and cursors were retouched for presentation; [see the capture notes](docs/media/0.3.2/README.md)._ [Try the current version](#try-ariane).
+_The images show the macOS development build on 3 December 2026 with the fictional manuscript The Human Thread._ [Capture notes](docs/media/README.md)
 
 ## How ariane fits into your work
 
@@ -27,6 +27,10 @@ A long text carries more than its paragraphs: a character’s earlier name, the 
 4. **Revisit and share the manuscript.** Compare versions, recover a passage and export the whole manuscript or the current section.
 
 You can also use ariane simply to write. Research connections and local AI modules are optional; your manuscript stays on your Mac.
+
+From Welcome, **Open a project** puts recent and archived manuscripts in one searchable catalogue. Pin a project to keep it at the top, or choose another folder on your Mac.
+
+![The Open a project page on macOS, with a pinned manuscript, two recent projects and a name filter](docs/media/current-projects.jpg)
 
 ## Capture a thought and find it later
 
@@ -46,29 +50,13 @@ The small controls have specific jobs:
 
 Short transitions accompany panels as they open and close, and follow the system’s reduced-motion preference. The immersive focus mode clears the surrounding tools when you want to stay with the page.
 
-![ariane 0.3.2 in dark mode, showing the same fictional manuscript](docs/media/0.3.2/edited/dark.png)
-
-<details>
-<summary>See the writing and reading controls</summary>
-
-![The writing and reading panel in ariane 0.3.2, with typography, focus, scrolling and reading-comfort controls](docs/media/0.3.2/edited/settings.png)
-
-</details>
+![The same manuscript and margin notes in the dark theme](docs/media/current-dark.jpg)
 
 ## Research that meets you in the sentence
 
 Write a person’s name or a place into a scene. With the local entity module installed, ariane can recognize it, give it a color by type and create an entry in the project’s vault. Existing research notes can appear alongside the passage. Open the card to inspect its details and the places where it appears in your manuscript.
 
-![ariane 0.3.2 with a source card for the fictional character Clara Dumas beside her scene](docs/media/0.3.2/edited/sources.png)
-
-<details>
-<summary>See a note open beside the manuscript</summary>
-
-![Animation recorded in ariane 0.3.2: a contextual note opens beside the manuscript](docs/media/0.3.2/actions/note.gif)
-
-![Animation recorded in ariane 0.3.2: the full source reader opens from the note](docs/media/0.3.2/actions/reader.gif)
-
-</details>
+![Mara Vale’s fictional research note open beside the passage that mentions her](docs/media/current-sources.jpg)
 
 Connect an existing **Obsidian vault in read-only mode**, or keep new notes in a vault owned by the project. External notes stay in their original files. Add aliases to a project entry so a former name or pseudonym points to the same person; when a name is ambiguous, choose the relevant entry or confirm a separate one.
 
@@ -76,25 +64,9 @@ The **source-depth control** broadens the research around a passage: detected no
 
 Use annotations for your own questions and reminders. They stay attached to a selected passage, separate from the manuscript and its exports. When a source belongs in the text, insert a citation or reference at the cursor.
 
-<details>
-<summary>Read the source beside your manuscript</summary>
-
-![The native source reader in ariane 0.3.2, opened on a fictional research note](docs/media/0.3.2/edited/research.png)
-
-</details>
-
 ## Pick up the thread of your work
 
 Open **History** from the right edge to see the local note journal and your recent writing context. The journal records actions such as opening, creating, citing or pinning a note. Reopen a note directly from its entry.
-
-![ariane 0.3.2 with the resume panel and its local note-activity journal](docs/media/0.3.2/edited/resume.png)
-
-<details>
-<summary>See the resume panel open</summary>
-
-![Animation recorded in ariane 0.3.2: the resume panel opens with recent note activity](docs/media/0.3.2/actions/resume.gif)
-
-</details>
 
 New activity appears briefly in the top capsule while you work. The journal keeps the dated entries for later; opening it does not replay old notifications. It starts with activity observed by the updated app and does not reconstruct earlier actions.
 
@@ -104,20 +76,9 @@ Keep chapters, scenes and working texts in the binder. Reorder them, choose whic
 
 Inside a page, the **outliner** works at the scale of an idea. Nest a passage beneath another, move its whole branch and fold it away. Drag above, below or inside a line, or use Tab, Shift+Tab and Option+↑/↓ from the keyboard. The hierarchy is saved with the text.
 
-![A native ariane 0.3.2 outline with nested scenes and working questions](docs/media/0.3.2/edited/outliner.png)
-
 **Live Markdown** renders headings, emphasis and tables as you write. Table cells remain editable in place. Search within the open text, or find vault notes by wording and meaning, with priority given to exact titles and unambiguous aliases.
 
 Use **Smart-tags** to group related passages across chapters and view them together as text or in a table. Search can combine `#tags` and `@entities` and save the query as a project view. Results take you back to the original passage.
-
-<details>
-<summary>Editable tables and contextual search</summary>
-
-![An editable Markdown table in ariane 0.3.2](docs/media/0.3.2/edited/tables.png)
-
-![The search surface in ariane 0.3.2 with results from the demonstration project](docs/media/0.3.2/edited/search.png)
-
-</details>
 
 ## Find a rhythm, then revisit the draft
 
@@ -125,18 +86,11 @@ Keep a **word, sentence or paragraph** in focus while the surrounding text dims.
 
 The local **writing profile** shows your current project and a calendar of writing days with net words added. Quick captures are excluded from these totals.
 
-![Paragraph focus in ariane 0.3.2, with the surrounding prose dimmed](docs/media/0.3.2/edited/focus.png)
-
-<details>
-<summary>See immersive focus mode</summary>
-
-![Animation recorded in ariane 0.3.2: the surrounding controls and notes recede as immersive focus opens](docs/media/0.3.2/actions/focus.gif)
-
-</details>
+![The blank page in immersive focus, with the current word emphasized and the surrounding text dimmed](docs/media/current-focus.jpg)
 
 Versions are saved automatically as you write, after a pause and when leaving a text. Automatic captures are grouped into writing sessions, and naming a capture preserves it. Independent variants keep their own drafts and automatic history. The top title capsule shows the active variant and lets you switch through its project menu. Compare wording, choose passages and resolve differences before bringing a variant into the main text. The previous state remains recoverable. See [Versions and writing variants](docs/versionnement-ecriture.md) for the workflow and migration details.
 
-![ariane 0.3.2 comparing an earlier and current draft in its native two-column Versions view](docs/media/0.3.2/edited/versions.png)
+![The named First draft and the current text side by side, with a wording change highlighted](docs/media/current-versions.jpg)
 
 ## Local assistance, at your request
 
@@ -144,7 +98,9 @@ Optional **local dictation** lets you speak a thought into the page. Click for c
 
 For revision, select a passage and ask ariane to review it. Grammar suggestions appear first, followed by suggestions from the local model, using nearby text as context. Each correction needs your choice. Suggestions can be wrong or miss something; your manuscript remains yours to revise.
 
-Semantic search is included on Mac. You can start writing immediately. Open **Settings → Local models** at any time to add French, English or Spanish read-aloud voices, entity detection, dictation, grammar or style review. Writing and playback use local files after installation. **You can write, save and export without installing the optional modules.**
+Semantic search is included on Mac. You can start writing immediately. Open **Settings → Local models** at any time to add French, English or Spanish read-aloud voices, entity detection, dictation, grammar or style review. Writing and playback use local files after installation. **You can write, save and export without installing the optional modules.** On your first project, the seven choices appear together. **Show examples** opens a demonstration for each one.
+
+![Seven local tools in the new-project form, with individual download controls and semantic search already included](docs/media/current-models.jpg)
 
 ## A manuscript you can take with you
 
@@ -153,7 +109,7 @@ Export the whole manuscript or the current section as **Markdown, PDF, Word or E
 <details>
 <summary>Choose an export format</summary>
 
-![The native ariane 0.3.2 export panel with Markdown, PDF, Word and EPUB formats](docs/media/0.3.2/edited/export.png)
+![The native export panel with Markdown, PDF, Word and EPUB formats](docs/media/current-export.jpg)
 
 </details>
 
@@ -163,7 +119,7 @@ Export the whole manuscript or the current section as **Markdown, PDF, Word or E
 
 [![ariane — In context: watch the 59.5-second film](docs/media/film-poster.jpg)](https://github.com/absalonCRC/ariane/raw/refs/heads/main/docs/media/ariane-film.mp4)
 
-**This film is an earlier look at ariane 0.2.0-alpha.1, not a recording of the current interface.** The screenshots above show 0.3.2. The film follows native interactions on macOS: live Markdown, automatic entity colors and entry creation, search results, local transcription, mouse outlining, focus, word counts, Pomodoro and draft comparison. It opens on a line being typed, with ariane’s mechanical key sounds before the music. A male English voice-over follows the actions, with animated paper-and-thread transitions made using Imagegen and Fal.
+**This film was recorded with ariane 0.2.0-alpha.1.** It follows native interactions on macOS including live Markdown, automatic entity colors and entry creation, search results, local transcription, mouse outlining, focus, word counts, Pomodoro and draft comparison. It opens on a line being typed, with ariane’s mechanical key sounds before the music. A male English voice-over follows the actions, with animated paper-and-thread transitions made using Imagegen and Fal.
 
 The dictation sequence uses GPT-generated audio supplied to the real local transcription and editor pipeline in a dedicated capture build. [Recording methods and media provenance](docs/media/README.md) explain the setup.
 
@@ -173,7 +129,7 @@ _The Human Thread_ is fictional demo material about AI and authorship. The newer
 
 ## Try ariane
 
-**ariane 0.6.1 is experimental and available as source code for Apple Silicon Macs running macOS 26 or later.** Clone the repository and follow the build guide below.
+**ariane is available as experimental source code for Apple Silicon Macs running macOS 26 or later.** Clone the repository and follow the build guide below.
 
 [Detailed build guide](docs/building.md) · [Changelog](CHANGELOG.md) · [Roadmap to 1.0.0](docs/roadmap-1.0.0.md)
 

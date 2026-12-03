@@ -162,7 +162,7 @@ export function ProjectSetup({
             {t('Ces outils sont facultatifs. Vous pouvez aussi les ajouter dans les paramètres.')}
           </small>
         </summary>
-        <RuntimeModuleSettings documentLanguage={language} firstProject={firstProject === true} />
+        <RuntimeModuleSettings documentLanguage={language} setup />
       </details>
     </main>
   );

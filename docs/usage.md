@@ -191,7 +191,9 @@ Saisir `#enquête + #à revoir` pour une intersection, `#enquête, #à revoir` p
 
 Donner un nom à une requête puis « Enregistrer la vue » la rend accessible depuis la même barre de recherche. Les IDs conservés permettent de retrouver tags et entités après renommage ; une référence manquante est signalée. La vue peut être renommée, modifiée ou supprimée.
 
-`/Configurer les raccourcis` ouvre leur page dans les paramètres. Sélectionner un champ et presser la combinaison souhaitée ; un conflit explique quelle action l’utilise. Les actions Retirer et Rétablir les raccourcis par défaut permettent de revenir au réglage voulu. Le raccourci global de capture arrive avec le jalon 0.6.0.
+`/Configurer les raccourcis` ouvre la page **Raccourcis** dans les paramètres. Les commandes déjà attribuées apparaissent en premier. Dépliez **Commandes sans raccourci** pour en attribuer une autre. Sélectionnez son champ et pressez la combinaison souhaitée. En cas de conflit, le message indique quelle commande l’utilise. **Retirer** libère une combinaison et **Rétablir les raccourcis par défaut** restaure les attributions initiales.
+
+Si vous demandez la palette de commandes (**⌘ K** par défaut) ou le catalogue des projets (**⌘ O**) pendant l’ouverture d’un projet, votre dernière demande s’ouvre dans le projet de destination. Si l’ouverture échoue, vous pouvez réessayer depuis le projet courant.
 
 ## Annoter un PDF ou une image sur Mac
 

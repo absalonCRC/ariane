@@ -85,7 +85,6 @@ input:not([type='range']), textarea, select {
 .search-result,
 .project-list-item { transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out; }
 .reader.memory-reader[data-view='resume'] { transition: top 260ms var(--motion-ease), bottom 260ms var(--motion-ease); }
-.resume-content h2 { transition: margin 260ms var(--motion-ease), max-height 260ms var(--motion-ease), opacity var(--motion-fast) ease; }
 .resume-content .search-result { transition: padding 260ms var(--motion-ease), background-color var(--motion-fast) ease; }
 .resume-content .search-result strong { transition: font-size 260ms var(--motion-ease); }
 .animated-details summary { transition: color var(--motion-fast) ease-out; }

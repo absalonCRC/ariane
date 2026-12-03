@@ -184,7 +184,6 @@ export function WritingFooter({
           id="bottom-writing-panel"
           className="bottom-panel"
           data-open={paletteOpen || voiceOpen}
-          aria-hidden={!paletteOpen && !voiceOpen}
           inert={!paletteOpen && !voiceOpen}
         />
       </div>

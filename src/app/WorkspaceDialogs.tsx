@@ -208,7 +208,7 @@ export function WorkspaceDialogs({
       </Presence>
       <Presence>
         {surface === 'projects' && (
-          <Dialog title={t('Vos projets')} onClose={close}>
+          <Dialog key={p.path} title={t('Vos projets')} onClose={close}>
             <button
               onClick={() => {
                 close();

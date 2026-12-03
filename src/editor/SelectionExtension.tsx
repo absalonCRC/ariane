@@ -83,7 +83,6 @@ export function SelectionExtension({
       ref={ref}
       role="dialog"
       aria-label={title}
-      aria-hidden={exiting || undefined}
       inert={exiting}
       data-phase={exiting ? 'exit' : 'open'}
       className="selection-toolbar selection-extension"

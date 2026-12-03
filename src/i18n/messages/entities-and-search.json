@@ -23,10 +23,6 @@
     "Close history",
     "Cerrar el historial"
   ],
-  "HISTORIQUE": [
-    "HISTORY",
-    "HISTORIAL"
-  ],
   "Entités": [
     "Entities",
     "Entidades"
@@ -262,6 +258,10 @@
   "Non attribué": [
     "Unassigned",
     "Sin asignar"
+  ],
+  "Commandes sans raccourci ({0})": [
+    "Commands without a shortcut ({0})",
+    "Comandos sin atajo ({0})"
   ],
   "Sélectionnez un raccourci puis appuyez sur la combinaison souhaitée.": [
     "Select a shortcut and press the desired key combination.",

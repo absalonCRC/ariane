@@ -8,11 +8,15 @@ export function ProjectCatalog({
   onError,
   searchable = true,
   currentPath,
+  autoFocusFilter = false,
+  disabled = false,
 }: {
   onOpen: (path: string) => unknown;
   onError?: (e: unknown) => void;
   currentPath?: string;
   searchable?: boolean;
+  autoFocusFilter?: boolean;
+  disabled?: boolean;
 }) {
   useLocale();
   const [entries, setEntries] = useState<ProjectEntry[]>([]);
@@ -63,10 +67,12 @@ export function ProjectCatalog({
     <div
       className="project-catalog"
       aria-label={t('Bibliothèque de projets')}
-      aria-busy={loading || busy}
+      aria-busy={loading || busy || disabled}
+      inert={disabled}
     >
       {searchable && (
         <input
+          autoFocus={autoFocusFilter}
           aria-label={t('Filtrer les projets')}
           placeholder={t('Retrouver un projet…')}
           value={query}

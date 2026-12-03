@@ -35,7 +35,7 @@ const render = (page: ReactNode) =>
 
 it('shows which optional models are available on Mac when starting a first project in the browser', async () => {
   const request = vi.spyOn(platform, 'request');
-  await render(<Welcome onOpen={vi.fn()} onError={vi.fn()} />);
+  await render(<Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />);
   await act(async () => host.querySelector<HTMLButtonElement>('.welcome-actions .primary')!.click());
 
   const disclosure = host.querySelector<HTMLDetailsElement>('.setup-models');
@@ -43,6 +43,7 @@ it('shows which optional models are available on Mac when starting a first proje
   expect(disclosure?.textContent).toContain('application macOS');
   expect(disclosure?.textContent).toContain('Parakeet');
   expect(disclosure?.textContent).toContain('LanguageTool');
+  expect(disclosure?.querySelector('.model-demo')).toBeNull();
   expect(disclosure?.querySelector('.model-action')).toBeNull();
   expect(request.mock.calls).toEqual([['projects']]);
 });

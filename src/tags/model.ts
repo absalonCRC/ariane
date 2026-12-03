@@ -76,7 +76,7 @@ export function effectiveTags(
           tag,
           section,
           node,
-          origin: sections.find((s) => s.id === section)?.title,
+          origin: byId.get(section)?.title,
           inherited: section !== sectionId || node !== (nodeId ?? null),
         });
     }
@@ -98,14 +98,17 @@ export function effectiveTags(
   }
   return [...result.values()];
 }
-export function tagUsages(sections: Section[], id: string) {
-  return sections.reduce(
-    (count, s) =>
-      count +
-      Number(s.tagIds?.includes(id) ?? false) +
-      (s.outline?.nodes.filter((n) => n.tagIds?.includes(id)).length ?? 0),
-    0,
-  );
+export function tagUsageCounts(sections: Section[]) {
+  const counts = new Map<string, number>();
+  const count = (ids?: string[]) => {
+    if (!ids?.length) return;
+    for (const id of new Set(ids)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  };
+  for (const section of sections) {
+    count(section.tagIds);
+    for (const node of section.outline?.nodes ?? []) count(node.tagIds);
+  }
+  return counts;
 }
 export function validateTag(tag: SmartTag, tags: SmartTag[]) {
   const fields = tag.properties ?? [];

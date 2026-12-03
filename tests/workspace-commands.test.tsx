@@ -24,6 +24,8 @@ it('garde la navigation native et sa sauvegarde distinctes des actions de palett
     p: { path: 'fixture' },
     doc: { settings: {}, flush, checkpoint },
     libraryLock: { current: false },
+    libraryBusy: false,
+    projectSwitch: { current: null },
     newProject: false,
     openSurface,
     setSurface,
@@ -74,6 +76,8 @@ it('captures native search before CodeMirror and ignores its duplicate menu even
     setSearch: search,
     setPalette: vi.fn(),
     libraryLock: { current: false },
+    libraryBusy: false,
+    projectSwitch: { current: null },
     newProject: false,
     fail: vi.fn(),
     editor: { current: { selection: () => '' } },
@@ -96,4 +100,57 @@ it('captures native search before CodeMirror and ignores its duplicate menu even
   await act(async () => events.callback({ payload: 'search' }));
   expect(search).toHaveBeenCalledTimes(1);
   await act(async () => root.unmount());
+});
+
+it('applies only the last navigation to the opened project, including interleaved macOS menu events', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const projectSwitch: Parameters<typeof useWorkspaceCommands>[0]['projectSwitch'] = {
+    current: { path: 'destination', navigation: null },
+  };
+  const setPalette = vi.fn(), setSurface = vi.fn(), flush = vi.fn();
+  const context = {
+    p: { path: 'origin' }, doc: { settings: {}, flush }, setPalette, setSurface,
+    projectSwitch, libraryBusy: true, libraryLock: { current: true }, newProject: false,
+    editor: { current: null }, fail: vi.fn(),
+  } as unknown as Parameters<typeof useWorkspaceCommands>[0];
+  const root = createRoot(document.createElement('div'));
+  const dialog = document.createElement('dialog');
+  document.body.append(dialog);
+  dialog.open = true;
+  const press = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', {
+    key, metaKey: true, bubbles: true, cancelable: true,
+  }));
+  function Harness() {
+    useWorkspaceCommands(context);
+    return null;
+  }
+  try {
+    await act(async () => root.render(<Harness />));
+    await act(async () => {
+      press('o');
+      press('k');
+      events.callback({ payload: 'open-project' });
+      press('s');
+    });
+    expect(projectSwitch.current?.navigation).toBe('commands');
+    expect(setPalette).not.toHaveBeenCalled();
+    expect(flush).not.toHaveBeenCalled();
+    context.p = { ...context.p!, path: 'destination' };
+    context.libraryBusy = context.libraryLock.current = false;
+    dialog.setAttribute('inert', '');
+    await act(async () => root.render(<Harness />));
+    await act(async () => events.callback({ payload: 'commands' }));
+    await act(async () => events.callback({ payload: 'save' }));
+    expect(flush).not.toHaveBeenCalled();
+    expect(setPalette).toHaveBeenCalledExactlyOnceWith('commands');
+    expect(projectSwitch.current).toBeNull();
+    await act(async () => { press('o'); });
+    expect(setSurface).toHaveBeenCalledExactlyOnceWith('projects');
+    dialog.removeAttribute('inert');
+    await act(async () => { press('k'); });
+    expect(setPalette).toHaveBeenCalledTimes(1);
+  } finally {
+    dialog.remove();
+    await act(async () => root.unmount());
+  }
 });

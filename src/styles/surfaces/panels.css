@@ -683,14 +683,9 @@
   overflow-y: auto;
   flex: 1;
 }
-.resume-content h2 {
-  max-height: 50px;
-  overflow: hidden;
-}
-.reader.memory-reader[data-partitioned='true'] .resume-content h2 {
-  max-height: 0;
+.reader.memory-reader[data-view='resume'] .panel-top h2 {
   margin: 0;
-  opacity: 0;
+  font: 24px/1.2 var(--literary);
 }
 .reader.memory-reader[data-partitioned='true'] .resume-content .search-result {
   padding: 10px 0;

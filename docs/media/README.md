@@ -1,12 +1,23 @@
 # Ariane presentation media
 
-## Current screenshots — ariane 0.3.2
+## Current macOS screenshots
 
-The main README uses screenshots and short animations from [ariane 0.3.2](0.3.2), captured on **5 November 2026**. The stills were retouched for presentation; the animations show real interactions. See [the current capture notes](0.3.2/README.md) for the edits, source version, views and isolation method.
+Eight windows were captured on 3 December 2026 from the local development tree on `codex/0.9.5` (base commit `49955b4`). The screenshots show the running Tauri app in English. A capture driver selected the views in an isolated profile using the fictional manuscript and research notes from [The Human Thread](../../examples/the-human-thread). The project catalogue contains three synthetic entries. The Versions image compares a saved draft with a subsequent edit.
+
+The original window captures measure 2880 × 2000 pixels. The README uses 1800 × 1250 JPEGs of the full windows. Only resizing and JPEG encoding were applied.
+
+- [Writing with margin notes](current-writing.jpg) and [the dark theme](current-dark.jpg)
+- [Project catalogue](current-projects.jpg) and [first-project model choices](current-models.jpg)
+- [Source reader](current-sources.jpg) and [immersive focus](current-focus.jpg)
+- [Draft comparison](current-versions.jpg) and [export formats](current-export.jpg)
+
+## Archived screenshots and animations from 0.3.2
+
+The 5 November 2026 series used the fictional project _The atlas of small things_. Its retouched stills, original windows and short interaction recordings are preserved with their [capture notes](0.3.2/README.md).
 
 ## Earlier film and screenshots — 0.2.0-alpha.1
 
-The film and the older images directly in this directory were captured for the 0.2.0-alpha.1 presentation on 2 November 2026. They are preserved as historical media. **The film does not represent the current interface.** The provenance below describes that earlier production.
+The film and the original stills listed below were captured for the 0.2.0-alpha.1 presentation on 2 November 2026. They are preserved as historical media. **The film does not represent the current interface.** The provenance below describes that earlier production.
 
 ## Provenance
 
@@ -36,7 +47,7 @@ The opening uses Ariane’s own key, space and carriage-return samples from `src
 
 `ariane-film.mp4` is **1920 × 1080 at 60 fps**, H.264, with 48 kHz stereo AAC and optional English captions, disabled by default. The mix targets −16 LUFS and −1.5 dBTP before AAC encoding. Standalone captions: [WebVTT](ariane-film.en.vtt) · [SRT](ariane-film.en.srt).
 
-`film-poster.jpg` shows the final official wordmark composition. No animation autoplays in the README. The current writing, source, outliner and focus stills preserve the full native window; other detail views are identified by their captions. `versions.jpg` stacks two exact comparison excerpts for readability.
+`film-poster.jpg` shows the final official wordmark composition. No animation autoplays in the README. The 0.2.0-alpha.1 writing, source, outliner and focus stills preserve the full native window; other detail views are identified by their captions. `versions.jpg` stacks two exact comparison excerpts for readability.
 
 **GitHub releases remain withdrawn pending a notarized distribution.** This update publishes presentation media only.
 

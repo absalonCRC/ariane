@@ -98,28 +98,29 @@ it.each([
   { entries: [], expanded: true },
   { entries: [{ archived: true, available: false }], expanded: false },
 ])(
-  'shows the download examples on first project creation (expanded=$expanded)',
+  'keeps model choices available with examples on demand (expanded=$expanded)',
   async ({ entries, expanded }) => {
     request.mockResolvedValueOnce(entries);
     await act(async () =>
       root.render(
         <RuntimeModelsProvider>
-          <Welcome onOpen={vi.fn()} onError={vi.fn()} />
+          <Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />
         </RuntimeModelsProvider>,
       ),
     );
     await click(host.querySelector('.welcome-actions button'));
     const panel = host.querySelector<HTMLDetailsElement>('.setup-models')!;
     expect(panel.open).toBe(expanded);
-    const groups = [...panel.querySelectorAll<HTMLDetailsElement>('.model-group')];
-    expect(groups.length).toBeGreaterThan(0);
-    for (const group of groups) {
-      expect(group.open).toBe(expanded);
-      expect(group.querySelector('.model-demo')).toBeTruthy();
-      expect(group.querySelector('.model-action')).toBeTruthy();
-    }
     await click(panel.querySelector('summary'));
     expect(panel.open).toBe(!expanded);
+    if (!panel.open) await click(panel.querySelector('summary'));
+    expect(panel.querySelectorAll('.model-action')).toHaveLength(6);
+    expect(panel.querySelector('.model-included')?.textContent).toContain('Recherche sémantique');
+    expect(panel.querySelector('.model-demo')).toBeNull();
+    await click(panel.querySelector('.setup-examples'));
+    expect(panel.querySelectorAll('.model-demo')).toHaveLength(7);
+    await click(panel.querySelector('.setup-examples'));
+    expect(panel.querySelector('.model-demo')).toBeNull();
     expect(request.mock.calls).toEqual([['runtimeModules'], ['projects']]);
   },
 );
@@ -128,7 +129,7 @@ it('requests only the model explicitly downloaded from the first-project form', 
   await act(async () =>
     root.render(
       <RuntimeModelsProvider>
-        <Welcome onOpen={vi.fn()} onError={vi.fn()} />
+        <Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />
       </RuntimeModelsProvider>,
     ),
   );

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Section } from '../src/contracts/project';
-import { effectiveTags, tagUsages, applyTagOperation, nextTagColor } from '../src/tags/model';
+import { effectiveTags, tagUsageCounts, applyTagOperation, nextTagColor } from '../src/tags/model';
 import { taggedPassages } from '../src/tags/passages';
 const tags = [
   { id: 'place', name: 'Paris', color: '#72816a', category: 'Lieu' },
@@ -54,7 +54,7 @@ it('unions both hierarchies, prefers direct provenance, and reevaluates a moved 
   const moved = structuredClone(sections);
   moved[1].outline!.nodes[1].parent = null;
   expect(effectiveTags(tags, moved, 'scene', 'b').map((v) => v.tag.id)).toEqual(['own', 'place']);
-  expect(tagUsages(sections, 'place')).toBe(3);
+  expect(tagUsageCounts(sections).get('place')).toBe(3);
 });
 it('keeps identities on rename and merges every explicit reference without touching text', () => {
   const p = {

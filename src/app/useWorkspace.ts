@@ -20,7 +20,7 @@ import type { AnnotationTarget } from '../project/annotations';
 import type { Project, Section } from '../contracts/project';
 import type { DocumentPosition } from '../contracts/writingSession';
 import type { Source } from '../contracts/sources';
-import type { Surface } from './workspace/types';
+import type { ProjectSwitch, Surface } from './workspace/types';
 import { isWorkspaceNarrow } from './workspace/viewport';
 import { useProject } from '../project/useProject';
 import { manuscriptSections, scenesFor, sectionPath } from '../project/tree';
@@ -78,6 +78,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   );
   const [revealInBinder, setRevealInBinder] = useState(0);
   const libraryLock = useRef(false);
+  const projectSwitch = useRef<ProjectSwitch | null>(null);
   const [binder, setBinder] = useState(false);
   const binderBeforeFocus = useRef<boolean | null>(null);
   const [palette, storePalette] = useState<'text' | 'commands' | 'sections' | null>(null);
@@ -476,6 +477,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     update,
     apply,
   } = createProjectOperations({
+    projectSwitch,
     beforeSwitch: async () => {
       await beforeLeave?.();
       await activity.flush();
@@ -534,6 +536,8 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   }, [blankTarget]);
   const landmarkActions = useRef<{ lastEdit: () => void; tomorrow: () => void } | null>(null);
   const commands = useWorkspaceCommands({
+    projectSwitch,
+    libraryBusy,
     landmarkActions,
     p,
     doc,
