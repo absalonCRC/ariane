@@ -1,9 +1,7 @@
 # Signaler un problème de sécurité
 
-Ariane est actuellement une alpha ; seule la dernière révision de cette alpha est ciblée par les corrections. Aucun délai de réponse n’est garanti.
+Pour joindre les mainteneurs d’ariane, utilisez **Report a vulnerability** dans l’onglet **Security** de GitHub. Le signalement est privé. [Ouvrir le formulaire confidentiel](https://github.com/absalonCRC/ariane/security/advisories/new)
 
-Lors de l’ouverture du dépôt public, le mainteneur doit activer le signalement privé de vulnérabilités GitHub (onglet Security → Report a vulnerability). Tant que ce canal n’est pas disponible, demander au mainteneur un moyen de contact privé sans publier les détails exploitables.
+Précisez la branche ou le commit, la version de macOS ou de Chrome, le comportement observé et son impact. Utilisez un projet fictif pour les exemples et retirez des pièces jointes tout manuscrit personnel, vault, enregistrement ou secret. Un dysfonctionnement ordinaire peut être décrit dans le [formulaire de bug](https://github.com/absalonCRC/ariane/issues/new?template=bug.yml).
 
-Indiquer la version, la plateforme, les étapes de reproduction sur des données synthétiques et l’impact observé. Ne jamais joindre de manuscrit, de vault, d’enregistrement, de clé ou de base de données personnelle à une issue publique.
-
-Le traitement du texte et des modèles est local. La construction et les installations facultatives téléchargent des dépendances externes ; cela reste une surface à vérifier. Les tests et l’audit npm ne constituent pas un audit de sécurité complet.
+Les correctifs ciblent la dernière révision de développement. Le délai de réponse dépend des mainteneurs. Le traitement du manuscrit et des modèles s’effectue localement. La préparation du paquet et l’installation de modèles facultatifs téléchargent des ressources dont les versions et les empreintes sont documentées. [Construction et ressources](docs/building.md) · [Composants tiers](THIRD_PARTY.md)

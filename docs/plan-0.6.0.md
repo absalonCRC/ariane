@@ -10,7 +10,7 @@ Date : **13 novembre 2026**. Statut : **implémentation locale 0.6.0 ; qualifica
 
 ## 1. Référence initiale inspectée avant implémentation
 
-Référence locale : `main`, commit `099a27f0092e64594164304d974f43a91a673bec`, arbre propre avant cette rédaction. `git ls-remote` confirme le même commit pour `origin/main` et `v0.5.0`. Les manifestes npm, Cargo et Tauri indiquent **0.5.0**. La [release publique 0.5.0](https://github.com/absalonCRC/ariane/releases/tag/v0.5.0), publiée le 12 novembre, décrit un paquet expérimental signé ad hoc et non notarié.
+Référence locale : `main`, commit `099a27f0092e64594164304d974f43a91a673bec`, arbre propre avant cette rédaction. `git ls-remote` confirme le même commit pour `origin/main` et `v0.5.0`. Les manifestes npm, Cargo et Tauri indiquent **0.5.0**. La publication du 12 novembre décrivait un paquet expérimental signé ad hoc. Le téléchargement a été retiré. [Notes 0.5.0](release-notes-0.5.0.md) · [Sources du tag 0.5.0](https://github.com/absalonCRC/ariane/tree/v0.5.0)
 
 | Domaine | Observation dans le code 0.5.0 | Conséquence pour 0.6.0 |
 | --- | --- | --- |

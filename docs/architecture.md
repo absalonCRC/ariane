@@ -1,6 +1,8 @@
 # Organisation du code
 
-Ariane est une application macOS Tauri 2, Rust, React/TypeScript et CodeMirror 6. Elle conserve les projets localement et sépare l’écriture, les sources externes et les traitements documentaires. Ce document décrit le code après la refactorisation modulaire de novembre 2026 ; les fonctionnalités retirées restent décrites dans `annulations-2026-11-01.md`.
+ariane utilise Tauri 2 et Rust pour l’application macOS, React et TypeScript pour les vues et CodeMirror 6 pour le manuscrit. Ce document décrit la branche `codex/0.9.5`. Les chapitres portant un numéro de version indiquent quand une fonctionnalité est entrée dans le projet. [Décisions de retrait](annulations-2026-11-01.md) · [Guide d’utilisation](usage.md)
+
+Sur Mac, les commandes passent par le transport Tauri et la base SQLite du projet. Dans Chrome, le même éditeur passe par un adaptateur qui utilise le stockage du navigateur. Les deux transports partagent les contrats de données. Le lecteur de fichiers, les moteurs et la capture système sont natifs. [Contrats et plateformes](#contrats-et-plateformes) · [Format de projet et invariants](#format-de-projet-et-invariants)
 
 ## Frontières des modules
 
@@ -18,13 +20,14 @@ flowchart TD
 
 Les contrats ne dépendent ni de React, ni de Tauri, ni des contrôleurs. Les fonctions métier ne dépendent pas d’`App` ou du type global `Workspace`. Les interfaces de domaine sont importées directement depuis leur propriétaire ; les anciennes façades `app/types.ts` et `app/client.ts` ont été retirées.
 
-`npm run verify:architecture` contrôle ces frontières, les 119 noms de commandes communs à `Requests`, `Responses` et l’énumération Rust, ainsi que la limite de 800 lignes physiques par fichier de code ou de traductions maintenu dans le projet. Les tests de comportement, le témoin IPC partagé et la recette native vérifient les données et les opérations qui traversent ces interfaces.
+`npm run verify:architecture` contrôle ces frontières, les 122 noms de commandes communs à `Requests`, `Responses` et l’énumération Rust, ainsi que la limite de 800 lignes physiques par fichier de code ou de traductions maintenu dans le projet. Les tests de comportement, le témoin IPC partagé et la recette native vérifient les données et les opérations qui traversent ces interfaces.
 
 ## Frontend : responsabilités et état
 
 | Module | Responsabilité et propriétaire de l’état |
 | --- | --- |
 | `app/App.tsx` | Compose les domaines, relie leurs événements, conserve les états de présentation transversaux et les points d’ancrage des portails. |
+| `app/Welcome.tsx`, `app/ProjectSetup.tsx`, `project/ProjectCatalog.tsx` | L’accueil distingue création et ouverture. Le formulaire de création partage le catalogue des outils locaux avec les paramètres. Le catalogue des projets gère recherche, récents, épingles et archives. |
 | `app/chrome/` | `WorkspaceSidebar` compose le classeur, `WorkspaceTitle` la capsule et `WritingFooter` les contrôles du manuscrit. `useWritingControls` conserve les ancres, les aperçus de réglage et le mode du panneau recherche/dictée pendant les changements de vue. |
 | `app/workspace/useWorkspacePages.ts`, `WorkspaceInbox.tsx` | Le hook conserve l’état des pages centrales, leur point de retour du focus et les abonnements natifs de la réception. La vue de réception relie l’ouverture des captures et leur transfert au projet. |
 | `app/writing/WritingSurface.tsx` | Maintient titre et éditeur dans la même `.manuscript-column`, sans conteneur supplémentaire. Versions masque cette surface sans détruire l’éditeur. |
@@ -39,7 +42,7 @@ Les contrats ne dépendent ni de React, ni de Tauri, ni des contrôleurs. Les fo
 | `enrichment/` | Suggestions et fiches dérivées du manuscrit. Les hooks reçoivent des interfaces d’entrée explicites, pas le type global `Workspace`. Leurs contrôles de contexte et de fraîcheur restent auprès des tâches asynchrones. |
 | `history/` | `useHistory` possède chargements, sélection, comparaison, variantes et restauration ; `History` rend la vue ; `HistoryTools` rend les outils dans le portail existant. `useWritingBranches` synchronise la variante active avec la capsule du titre et attend la sauvegarde avant tout changement. Les états automatiques et les brouillons des variantes restent distincts. |
 | `voice/` | `useVoiceSession` possède acquisition, sessions, files audio, annulation et nettoyage ; `VoiceButton` rend les commandes et contenus du panneau. |
-| `export/`, `revision/` | Contrôleurs et vues existants : un export continue lorsque son dialogue est fermé ; les propositions de révision restent des suggestions. |
+| `export/`, `revision/` | Le travail d’export continue après fermeture du dialogue. `revision/diagnostics.ts` produit les remarques de l’éditeur sur les répétitions et les phrases longues. Les installateurs de grammaire et de style ont leur propre cycle de vie. |
 
 Le Markdown reste rendu en direct pendant le focus immersif. Les raccourcis clavier de gras et d’italique utilisent les mêmes commandes que la mise en forme. La saisie reste gérée par les transactions CodeMirror. React ne contrôle pas le texte à chaque touche. `sectionMapping`, les identifiants de l’outline, les offsets UTF-16, l’historique d’annulation et les abstractions de défilement restent communs aux commandes et au rendu. Le changement de panneau ne doit pas reconstruire l’éditeur.
 
@@ -78,7 +81,9 @@ Les traductions sont réparties par domaine dans `src/i18n/messages/`. Le catalo
 
 Un dossier contient `ariane.sqlite`, `manuscrit/<identifiant>.md` et, si nécessaire, `recuperation/`. SQLite reste la source transactionnelle ; les Markdown sont des miroirs lisibles. La transaction est validée avant matérialisation. Une erreur de miroir ne transforme pas un commit réussi en perte des données ; la reprise, les conflits externes et les copies de récupération restent explicitement gérés.
 
-Le schéma des versions passe à 2 avec une copie SQLite préalable dans `recuperation/`. Les origines, brouillons et parents de variantes sont stockés localement ; le journal d’activité des notes reste indépendant des restaurations. Les limites et exceptions des sauvegardes automatiques sont décrites dans [Versions et variantes d’écriture](versionnement-ecriture.md).
+Le schéma de projet actuel est **10**, défini dans [schema.rs](../src-tauri/src/project/schema.rs). Les migrations s’appliquent en ordre sous transaction, après copie de la base existante dans `recuperation/`. Le schéma 2 a introduit les parents de versions et les variantes. Le schéma 9 a ajouté l’unité des objectifs de scène. Le schéma 10 ajoute `sections.properties` avec un objet vide pour les textes existants. L’index dérivé des vaults et la base des captures suivent chacun leur propre schéma.
+
+Les origines, brouillons et parents de variantes sont stockés localement. Le journal d’activité des notes est indépendant des restaurations. Les limites et exceptions des sauvegardes automatiques sont décrites dans [Versions et variantes d’écriture](versionnement-ecriture.md).
 
 Les sections conservent rôle, inclusion et corbeille ; le champ historique `role` reste lisible sans imposer deux arborescences. La file de sauvegarde conserve les révisions et séquence les métadonnées avant les opérations qui en dépendent. Le catalogue `library.sqlite` et la dernière session ne remplacent pas les bases propres aux projets.
 
@@ -276,7 +281,7 @@ L’indexation suit les écritures confirmées via un worker indépendant. Le cl
 
 `vaults/access.rs` enregistre les consentements dans le profil d’Ariane, en dehors des bases de projet et de leurs sauvegardes. Un consentement lie l’identité locale de la base, l’identifiant du vault, son chemin canonique et l’identité du dossier sélectionné. L’application consomme le choix du dialogue macOS une fois. Un vault externe en attente reste visible dans les réglages de sources. Son contenu, y compris les entrées d’un éventuel index partagé, est écarté de la recherche, de la lecture et de l’indexation. La capsule signale l’autorisation à l’ouverture. Le vault possédé continue à s’appuyer sur le dossier interne vérifié.
 
-Une reconnexion garde l’identifiant du vault et le périmètre de dossiers. Un nouvel emplacement utilise un index isolé, ce qui conserve les références relatives et empêche deux projets de partager les données dérivées de dossiers différents. Une copie reçue ou restaurée a sa propre identité locale. Les références des projets antérieurs demandent un choix unique, puis le consentement est durable sur ce profil. SQLite embarqué passe à 3.54.1. Le schéma 6 des projets, le schéma 1 des captures et les formats de sauvegarde conservent leurs versions.
+Une reconnexion garde l’identifiant du vault et le périmètre de dossiers. Un nouvel emplacement utilise un index isolé, ce qui conserve les références relatives et empêche deux projets de partager les données dérivées de dossiers différents. Une copie reçue ou restaurée a sa propre identité locale. Les références des projets antérieurs demandent un choix unique, puis le consentement est durable sur ce profil. La mise à jour 0.7.5 a porté SQLite embarqué à 3.54.1. À cette étape, les projets utilisaient le schéma 6 et les captures le schéma 1.
 
 `runtime_install.rs` propose les installateurs existants dans les paramètres natifs. Il télécharge une version épinglée d’uv, contrôle l’empreinte de l’archive, puis lance l’installateur dans un répertoire temporaire. Le module est publié après sa vérification. Le bouton d’interruption arrête le groupe de processus. L’admission IPC de ces travaux est distincte des sauvegardes et de la prédiction.
 

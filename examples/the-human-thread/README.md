@@ -1,22 +1,20 @@
 # The Human Thread
 
-An original fictional demonstration essay about writing, AI and authorship, prepared for Ariane 0.2.0-alpha.1.
+*The Human Thread* is a fictional essay about Mara Vale and her editor, Jonas Reed, working on a manuscript at the Northlight Writing Lab. Their dialogue, the institution and the research notes were written for ariane. The material first appeared in the 0.2.0-alpha.1 presentation and supplies the English manuscript and notes for the current screenshots.
 
-All people, institutions, dialogue and editorial observations are invented. The essay is not a scientific study or a factual history of artificial intelligence. It includes no private research or real interview material.
+## What is in this folder
 
-## Contents
+- [Manuscript.md](Manuscript.md) is one portable Markdown file with four numbered chapters, subsections and an editable table.
+- [Vault](Vault) contains ten Markdown notes about the people, organisation, concepts and documents in the essay. Their YAML metadata and internal links are part of the example.
+- [Mara Vale’s note](Vault/Personnes/Mara%20Vale.md) and [Northlight Interview](Vault/Documents/Northlight%20Interview.md) are starting points for exploring a source beside the manuscript.
 
-- `Manuscript.md`: eight pages across four chapters, including a Markdown table.
-- `Vault/`: ten notes covering fictional people, an institution, concepts and sources. Notes use YAML front matter and Obsidian-style links.
+## Try it on your Mac
 
-## Explore it in Ariane
+1. Create a project and give it a name. Choose English as its document language under **Project details**.
+2. Open **File → Import a manuscript** and select `Manuscript.md`. Review the preview and confirm. A single Markdown file becomes one scene. Its chapter headings remain in the text. To turn part of it into a separate scene, place the cursor at the break and choose **Split the scene** from the command palette.
+3. In the project’s source settings, connect this example’s `Vault` folder for read-only access. To edit copies inside ariane, copy the note folders into your own project’s `Vault` instead. Refresh the index, then open **Mara Vale** from Sources.
+4. Save a named version before rewriting the opening. Change a sentence and compare it with the original in **Versions → Changes**.
 
-1. Create a new project in a folder of your choice.
-2. Import `Manuscript.md` into the open project. Use the import options to split the text into sections if desired.
-3. Connect this example’s `Vault` folder as a read-only source vault, or copy its note folders into the new project’s own `Vault` folder.
-4. Refresh the source index if needed, then open the beginning of the essay. Mara Vale, Jonas Reed and Northlight Writing Lab have matching notes.
-5. Save a named version before revising a sentence to try the comparison view.
+The native gallery uses a prepared scene arrangement and a named draft. The separate PDF interview *Field notes* was written for the reader screenshot. The example folder contains the Markdown essay and notes. [Screenshot gallery](../../docs/media/README.md) · [Import and export](../../docs/usage.md#import-et-export)
 
-The source files are portable. The exact screenshot session also has local UI preferences and two labelled sample drafts; those database files are not distributed here.
-
-Original demo text © 2026 Axel de Saint-Germain, distributed under the repository’s GPL-3.0-only license.
+Original demo text © 2026 Axel de Saint-Germain. [GPL-3.0-only](../../LICENSE)

@@ -2,6 +2,13 @@
 
 ## Non publié
 
+Cette section suit la branche `codex/0.9.5`. La version déclarée de l’application est 0.9.0.
+
+- **Accueil et projets.** La création présente les choix de modèles sur une liste compacte et déplie leurs exemples à la demande. L’ouverture dispose d’un catalogue dédié, avec recherche, épingles et archives.
+- **Écriture et recherche.** La recherche affiche le rang de l’occurrence active dans le texte ouvert. En marge, une même fiche peut accompagner plusieurs mentions sur des lignes différentes. Les liens indirects indiquent la fiche qui explique leur présence.
+- **Smart-tags et versions.** Les propriétés de texte et de ligne complètent les tags hérités. Dans Versions, deux textes identiques ouvrent une indication concise. Les changements de structure et de métadonnées restent consultables.
+- **Documentation.** Nouvelle présentation du dépôt, guide français illustré et galerie de neuf captures macOS et cinq captures Chrome. [Index des guides](docs/README.md) · [Galerie](docs/media/README.md)
+
 - Répartition des accès Profil et Paramètres au-dessus de la capsule de la sidebar, séparés du contenu ; leur affichage reste réservé à la sidebar ouverte.
 - Boutons, champs de saisie et sélecteurs harmonisés en formes rondes ou en capsules, avec des contenus recentrés et des repères d’activité arrondis.
 - Adaptation des commandes de thème, de Versions et du catalogue Smart-tags à ces formes et à l’espace disponible.

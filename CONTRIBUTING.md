@@ -1,10 +1,14 @@
-# Contribuer à Ariane
+# Contribuer à ariane
 
-Ariane est une alpha macOS Apple Silicon. Commencer par [construire l’application](docs/building.md) et lire [l’architecture](docs/architecture.md).
+La branche de développement `codex/0.9.5` contient l’application macOS Apple Silicon et son aperçu navigateur. Repérer le parcours concerné dans le guide, puis construire l’environnement correspondant. [Guide d’utilisation](docs/usage.md) · [Construction](docs/building.md) · [Architecture](docs/architecture.md)
 
-Pour un bug, indiquer la version d’Ariane, macOS, le type de Mac, les étapes et le résultat attendu. Utiliser un projet synthétique minimal ; ne pas joindre de manuscrit, vault, enregistrement ni base personnelle. Pour un changement important, discuter du problème avant de proposer une nouvelle fonction.
+Pour un bug, indiquer le commit ou la branche et la version affichée. Préciser s’il s’agit de l’application Mac ou de l’aperçu Chrome, donner les étapes et distinguer le résultat attendu du résultat observé. Utiliser un projet fictif. Pour une évolution, décrire le travail d’écriture que la fonction devrait faciliter. [Formulaires GitHub](https://github.com/absalonCRC/ariane/issues/new/choose) · [Signalement de sécurité privé](SECURITY.md)
 
 Les modifications doivent rester ciblées et suivre le style existant. Préserver le texte, la sauvegarde transactionnelle et la lecture seule des vaults externes. Ajouter un test de comportement lorsqu’une correction le justifie. Exécuter `npm run verify` et expliquer dans la proposition ce qui a été vérifié, ainsi que les limites. Les changements d’interface nécessitent aussi un contrôle dans l’application native.
+
+## Contribuer aux guides et aux captures
+
+Une instruction doit pouvoir être suivie depuis l’écran annoncé. Vérifier les libellés, les raccourcis et les différences Mac/navigateur dans la branche visée. Pour une capture, utiliser un profil isolé, du contenu fictif et une fenêtre stabilisée. Donner à l’image un texte alternatif décrivant le geste ou l’information visible, puis l’ajouter à la galerie avec sa langue et son environnement. Les notes de version et leurs captures datées conservent leur provenance. [Index des guides](docs/README.md) · [Galerie et crédits](docs/media/README.md)
 
 ## Contrôles GitHub
 

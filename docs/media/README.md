@@ -1,19 +1,40 @@
-# Ariane presentation media
+# ariane in pictures
 
-## Current macOS screenshots
+These screenshots were taken on 3 December 2026 from the running `codex/0.9.5` application at `9bda579`. The English series shows native macOS windows. The French series shows the browser preview in Google Chrome. The projects and their documents are fictional.
 
-Eight windows were captured on 3 December 2026 from the local development tree on `codex/0.9.5` (base commit `49955b4`). The screenshots show the running Tauri app in English. A capture driver selected the views in an isolated profile using the fictional manuscript and research notes from [The Human Thread](../../examples/the-human-thread). The project catalogue contains three synthetic entries. The Versions image compares a saved draft with a subsequent edit.
+## Native macOS windows
 
-The original window captures measure 2880 × 2000 pixels. The README uses 1800 × 1250 JPEGs of the full windows. Only resizing and JPEG encoding were applied.
+The capture build used a separate macOS bundle identifier and a synthetic local profile. A driver prepared the sample library and opened the views of the running app. Each 1800 × 1250 JPEG shows the full window, reduced from 2880 × 2000. The manuscript and Markdown sources come from the example project. The one-page interview *Field notes* was written for the PDF reader screenshot. [The Human Thread](../../examples/the-human-thread/README.md)
 
-- [Writing with margin notes](current-writing.jpg) and [the dark theme](current-dark.jpg)
-- [Project catalogue](current-projects.jpg) and [first-project model choices](current-models.jpg)
-- [Source reader](current-sources.jpg) and [immersive focus](current-focus.jpg)
-- [Draft comparison](current-versions.jpg) and [export formats](current-export.jpg)
+| Screen | What to look for |
+| --- | --- |
+| <a href="current-writing.jpg"><img src="current-writing.jpg" width="240" alt="Writing in the macOS app"></a> | **Writing**<br>The opening scene and the binder that holds the rest of the manuscript. |
+| <a href="current-projects.jpg"><img src="current-projects.jpg" width="240" alt="Project catalogue in the macOS app"></a> | **Project catalogue**<br>Two synthetic projects, the recent and archived views, name search and the option to choose a folder. |
+| <a href="current-models.jpg"><img src="current-models.jpg" width="240" alt="First-project tools in the macOS app"></a> | **First-project tools**<br>Optional tools share a compact list. Their examples can be opened below it. |
+| <a href="current-focus.jpg"><img src="current-focus.jpg" width="240" alt="Immersive focus in the macOS app"></a> | **Immersive focus**<br>The opening sentence stays fully visible while surrounding prose recedes. |
+| <a href="current-dark.jpg"><img src="current-dark.jpg" width="240" alt="Dark appearance in the macOS app"></a> | **Dark appearance**<br>The same manuscript in the dark theme with the binder closed. |
+| <a href="current-sources.jpg"><img src="current-sources.jpg" width="240" alt="Source note in the macOS app"></a> | **Source note**<br>Mara Vale’s Markdown note next to the scene that mentions her. |
+| <a href="current-reader.jpg"><img src="current-reader.jpg" width="240" alt="PDF reader in the macOS app"></a> | **PDF reader**<br>A research interview beside the passage being written, with page, zoom and area controls. |
+| <a href="current-versions.jpg"><img src="current-versions.jpg" width="240" alt="Draft comparison in the macOS app"></a> | **Draft comparison**<br>An named **First draft** beside the revised opening, with deletions and additions. |
+| <a href="current-export.jpg"><img src="current-export.jpg" width="240" alt="Export in the macOS app"></a> | **Export**<br>Output format and scope for a manuscript export. |
+
+## Google Chrome preview
+
+These 1440 × 1000 screenshots follow the French sample manuscript *Le cahier des marées*. The projects, tags and scene assignments were created in an isolated browser profile.
+
+| Screen | What to look for |
+| --- | --- |
+| <a href="guide-creation.jpg"><img src="guide-creation.jpg" width="240" alt="Create a project in Google Chrome"></a> | **Create a project**<br>Project details and the seven local tools on the first visit. |
+| <a href="guide-catalogue.jpg"><img src="guide-catalogue.jpg" width="240" alt="Reopen a project in Google Chrome"></a> | **Reopen a project**<br>A pinned title followed by the other recent projects. |
+| <a href="guide-tags.jpg"><img src="guide-tags.jpg" width="240" alt="Smart-tags in Google Chrome"></a> | **Smart-tags**<br>The tag **Enquête** and the two scenes it describes. |
+| <a href="guide-recherche.jpg"><img src="guide-recherche.jpg" width="240" alt="Find a passage in Google Chrome"></a> | **Find a passage**<br>The active occurrence of *marée* in the manuscript. |
+| <a href="guide-raccourcis.jpg"><img src="guide-raccourcis.jpg" width="240" alt="Keyboard shortcuts in Google Chrome"></a> | **Keyboard shortcuts**<br>Assigned commands and the control for opening the list of unassigned commands. |
+
+[French illustrated guide](../usage.md) · [Documentation index](../README.md)
 
 ## Archived screenshots and animations from 0.3.2
 
-The 5 November 2026 series used the fictional project _The atlas of small things_. Its retouched stills, original windows and short interaction recordings are preserved with their [capture notes](0.3.2/README.md).
+The 5 November 2026 series used the fictional project _The atlas of small things_. Its retouched stills and short interaction recordings are published with their capture notes. The original window captures were retained locally. [0.3.2 gallery and credits](0.3.2/README.md)
 
 ## Earlier film and screenshots — 0.2.0-alpha.1
 
@@ -49,7 +70,7 @@ The opening uses Ariane’s own key, space and carriage-return samples from `src
 
 `film-poster.jpg` shows the final official wordmark composition. No animation autoplays in the README. The 0.2.0-alpha.1 writing, source, outliner and focus stills preserve the full native window; other detail views are identified by their captions. `versions.jpg` stacks two exact comparison excerpts for readability.
 
-**GitHub releases remain withdrawn pending a notarized distribution.** This update publishes presentation media only.
+The film accompanied the source release. For the current developer build, see the [build guide](../building.md).
 
 ## Film sequence
 

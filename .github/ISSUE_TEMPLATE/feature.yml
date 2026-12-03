@@ -1,5 +1,5 @@
 name: Proposer une amélioration
-description: Partager un besoin ou une idée pour Ariane.
+description: Partager un besoin ou une idée pour ariane.
 title: "[Idée] "
 labels: []
 body:
@@ -7,7 +7,7 @@ body:
     id: need
     attributes:
       label: Quel besoin rencontres-tu ?
-      description: Décris ton contexte d’écriture et ce qui te manque aujourd’hui.
+      description: Précise le parcours concerné (écriture, sources, versions, capture…), ton environnement (Mac ou navigateur) et ce que tu essaies de faire.
     validations:
       required: true
   - type: textarea

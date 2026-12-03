@@ -1,12 +1,14 @@
 # Direction d’interface — ariane
 
-Ce document décrit les règles communes aux pages intégrées au projet. Il conserve l’identité existante ; il ne définit pas une nouvelle marque.
+Ces règles décrivent les écrans de la branche `codex/0.9.5`. La galerie montre les parcours de création, d’écriture, de recherche et de comparaison dans leurs fenêtres réelles. [Galerie macOS et Chrome](docs/media/README.md)
 
 ## Cadre et typographie
 
-Le logo, la capsule du titre, le classeur et les accès du projet appartiennent au cadre permanent. Profil, Paramètres, Boîte de réception et Smart-tags occupent la zone centrale. Versions utilise les mêmes titre, marges et repères, avec ses outils de comparaison propres. Les opérations de confirmation restent des dialogues.
+L’accueil propose deux parcours. **Créer un projet** accorde la première place au nom. Les détails et les exemples des modèles se déplient sur demande. **Ouvrir un projet** consacre la page au champ de recherche et à la liste des projets épinglés, récents ou archivés.
 
-Les titres emploient `--literary` (EB Garamond), les commandes et les champs `--ui`, les contenus de code `--mono`. Le nom visible reste `ariane`. Les palettes claire/sombre et leurs accents viennent de `styles/tokens.css` et `styles/theme.css` ; les pages ne créent pas de palette parallèle.
+Dans un projet, le logo, la capsule du titre et le classeur forment le cadre de navigation. Profil, Paramètres et Smart-tags occupent la zone centrale. L’onglet **Capture** liste les idées dans le classeur. La sélection ouvre la note en lecture seule dans la zone d’écriture. Versions reprend le cadre du manuscrit avec ses propres outils de comparaison. Les confirmations utilisent un dialogue.
+
+Les titres emploient `--literary` (EB Garamond), les commandes et les champs `--ui`, les contenus de code `--mono`. Le nom visible reste `ariane`. Les palettes claire/sombre et leurs accents viennent de `src/styles/tokens.css` et `src/styles/theme.css` ; les pages partagent ces variables.
 
 ## Espacement
 
@@ -18,7 +20,7 @@ L’échelle commune vit dans `src/styles/tokens.css` : 4, 8, 12, 16, 24, 32, 40
 - Le contenu commence à 96 px du haut, réduit à 80 px dans une fenêtre basse. La navigation de retour occupe la ligne qui précède le titre.
 - La largeur utile atteint 1280 px dans la zone centrale. Au-delà, le contenu reste centré dans cette zone. Les textes explicatifs gardent une mesure d’environ 65 caractères.
 
-Les groupes de réglages utilisent deux colonnes au plus et s’empilent lorsque chacune ne peut plus conserver une largeur lisible. Les listes de tags et de captures utilisent une colonne de sélection plus étroite que le détail. Le calendrier reste une grille annuelle avec défilement horizontal local sur petit écran. Aucun débordement du document ne doit servir à masquer une grille trop large.
+Les groupes de réglages utilisent deux colonnes au plus et s’empilent lorsque chacune ne peut plus conserver une largeur lisible. Le catalogue des smart-tags réserve une colonne à la sélection et une autre au détail. La liste des captures occupe la largeur du classeur. Le calendrier reste une grille annuelle avec défilement horizontal local sur petit écran. Aucun débordement du document ne doit servir à masquer une grille trop large.
 
 ## Densité et continuité
 
@@ -30,4 +32,4 @@ Les boutons utilisent un contour circulaire ou en capsule, également au survol 
 
 ## Mouvement et vérification
 
-Le changement de page utilise au plus une apparition de 150 ms en opacité, supprimée en mouvement réduit. Les contrôles gardent les états et la capsule de notifications existants. Vérifier le rendu clair et sombre, les fenêtres larges/étroites, le clavier et la restauration du contexte d’écriture.
+Le changement de page utilise au plus une apparition de 150 ms en opacité, supprimée en mouvement réduit. Les notifications globales et leurs actions utilisent la capsule supérieure. Dans la recherche, les résultats des vaults apparaissent près du champ. Dans le manuscrit, les annotations restent ancrées à leur passage. Vérifier le rendu clair et sombre, les fenêtres larges/étroites, le clavier et la restauration du contexte d’écriture.

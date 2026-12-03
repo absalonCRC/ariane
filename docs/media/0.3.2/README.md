@@ -1,6 +1,6 @@
 # ariane 0.3.2 — native screenshots
 
-Captured on **5 November 2026** from the macOS application, in its English interface. The source images show the complete application window at 1,440 × 1,000 logical points, captured at 2× resolution. The README uses presentation copies retouched with **OpenAI Imagegen**: the screen-sharing indicator was replaced with macOS-style window buttons, and the pointer, halo and visible insertion carets were removed. The resulting images are approximately 1,505 × 1,045 pixels. The original captures are retained locally outside the published presentation.
+Captured on **5 November 2026** from the macOS application, in its English interface. The source images show the complete application window at 1,440 × 1,000 logical points, captured at 2× resolution. The 0.3.2 README used presentation copies retouched with **OpenAI Imagegen**. The screen-sharing indicator was replaced with macOS-style window buttons, and the pointer, halo and visible insertion carets were removed. The resulting images are approximately 1,505 × 1,045 pixels. The original captures are retained locally outside the published presentation.
 
 ## Source and isolation
 
@@ -29,6 +29,6 @@ Captured on **5 November 2026** from the macOS application, in its English inter
 
 ## Animations
 
-The [note](actions/note.gif), [source reader](actions/reader.gif), [resume](actions/resume.gif) and [immersive focus](actions/focus.gif) animations are short excerpts of real interactions with the same 0.3.2 demonstration project. They were recorded with the pointer excluded and cropped at the top to remove the screen-sharing indicator; the remaining frames were resized and converted to GIF. They do not use generated application imagery. Each animation is five seconds and plays inside an expandable section of the README.
+The [note](actions/note.gif), [source reader](actions/reader.gif), [resume](actions/resume.gif) and [immersive focus](actions/focus.gif) animations are short excerpts of real interactions with the same 0.3.2 demonstration project. They were recorded with the pointer excluded and cropped at the top to remove the screen-sharing indicator; the remaining frames were resized and converted to GIF. They do not use generated application imagery. Each animation lasts five seconds. The 0.3.2 README presented them in expandable sections. [Current macOS and Chrome gallery](../README.md)
 
 These images document visible states of an experimental application. A screenshot of a control does not validate every function behind it. The older film remains linked separately and explicitly identified as 0.2.0-alpha.1.
