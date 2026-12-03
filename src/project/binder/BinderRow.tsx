@@ -43,6 +43,7 @@ export function BinderRow({
     drag,
     setDrag,
     drop,
+    dropPrefix,
     setDrop,
     picked,
     setPicked,
@@ -494,6 +495,7 @@ export function BinderRow({
           aria-label={`${{ folder: t('Section'), chapter: t('Chapitre'), scene: t('Scène') }[s.kind]} : ${s.title || t('Sans titre')}${s.included === false ? ' · Hors manuscrit' : ''}`}
           onClick={(e) => choose(s.id, e)}
         >
+          {drop?.id === s.id && <strong className="tree-drop-prefix">{dropPrefix} </strong>}
           {s.title || t('Sans titre')}
         </button>
       )}

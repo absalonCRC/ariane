@@ -28,8 +28,8 @@ import type { EditorHandle, VisibleText } from '../editor/Editor';
 import type { IndexProgress } from '../sources/Library';
 import { useNativeClose } from './useNativeClose';
 import { useExport } from '../export/useExport';
-import { useVaultSearch } from './useUnifiedSearch';
-import type { ManuscriptMatch } from './projectSearch';
+import { useVaultSearch } from '../sources/useVaultSearch';
+import type { ManuscriptLocation } from '../sources/occurrences';
 import { useEnrichment } from '../enrichment/useEnrichment';
 import { usePassageSuggestions } from '../enrichment/usePassageSuggestions';
 import { marginGroups } from '../sources/marginGroups';
@@ -400,17 +400,10 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     });
     return () => cancelAnimationFrame(frame);
   }, [active, pendingPassage]);
-  const [pendingMatch, setPendingMatch] = useState<{ hit: ManuscriptMatch; query: string; marker?: 'source' } | null>(
+  const [pendingMatch, setPendingMatch] = useState<{ hit: ManuscriptLocation; query: string; marker?: 'source' } | null>(
     null,
   );
-  async function locateMatch(hit: ManuscriptMatch) {
-    setHistoryMode(false);
-    const query = searchQuery.trim();
-    if (!(await select(hit.section))) return;
-    setPendingMatch({ hit, query });
-    if (!doc.settingsRef.current.immersiveFocus && !isWorkspaceNarrow()) setBinder(true);
-  }
-  async function locateSourceMatch(hit: ManuscriptMatch, matched: string, marker?: 'source') {
+  async function locateSourceMatch(hit: ManuscriptLocation, matched: string, marker?: 'source') {
     setHistoryMode(false);
     if (!(await select(hit.section, false, true))) return;
     if (card) {
@@ -716,7 +709,6 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     initialSearch,
     setSearchQuery,
     vaultSearch,
-    locateMatch,
     setSearch,
     progress,
     setProgress,

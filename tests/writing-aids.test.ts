@@ -334,6 +334,18 @@ it('previews a trial without editing text, follows a move and restores a detache
   }
 });
 
+it('keeps repetition marks inside scenes that start or end with empty lines', () => {
+  const { text, spans } = compose([
+    scene('first', '\n\nToulouse Toulouse\n\n\n'),
+    scene('next', 'Toulouse Toulouse\n\n'),
+  ]);
+  for (const span of spans) {
+    const from = text.indexOf('Toulouse', span.from);
+    const state = EditorState.create({ doc: text, selection: { anchor: from, head: from + 8 } });
+    expect(nearbyOccurrences(state, spans).map((range) => range.from)).toEqual([from + 9]);
+  }
+});
+
 it('underlines normalized whole words in the three paragraphs and clears on Escape and typing', () => {
   const text =
     'pas éloigné\n\npas avant\nligne souple\n\npas passage pàS\n\nPAS ensuite\n\npas éloigné';

@@ -249,6 +249,10 @@ pub fn source_hits(
     let snapshot = retrieval::cache::snapshot(root, index, false)?;
     let mut sources = Vec::new();
     for hit in hits {
+        // Entries written before provenance was recorded are rebuilt at this anchor.
+        let Some(via) = hit.get("via") else {
+            return Ok(None);
+        };
         let Some(id) = hit["sourceId"].as_str() else {
             return Ok(None);
         };
@@ -258,6 +262,7 @@ pub fn source_hits(
         let mut source = snapshot.sources.all[position].clone();
         source.score = hit["score"].as_f64().unwrap_or(0.);
         source.matched = hit["matched"].as_str().map(str::to_owned);
+        source.via = via.as_str().map(str::to_owned);
         source.page = hit["page"].as_i64();
         if let Some(excerpt) = hit["excerpt"].as_str() {
             source.text = excerpt.into();
@@ -280,7 +285,7 @@ pub fn put_source_hits(
     let snapshot = retrieval::cache::snapshot(root, index, false)?;
     let hits: Vec<_> = sources.iter().map(|s| {
         let original = snapshot.sources.by_id.get(&s.id).map(|&i|&snapshot.sources.all[i].text);
-        serde_json::json!({"sourceId":s.id,"score":s.score,"matched":s.matched,"page":s.page,"excerpt":if original == Some(&s.text) { None } else { Some(&s.text) }})
+        serde_json::json!({"sourceId":s.id,"score":s.score,"matched":s.matched,"via":s.via,"page":s.page,"excerpt":if original == Some(&s.text) { None } else { Some(&s.text) }})
     }).collect();
     put_if_current(
         root,
@@ -424,6 +429,7 @@ mod tests {
         let mut hit = source_b.clone();
         hit.text = "Un extrait précis.".into();
         hit.page = Some(7);
+        hit.via = Some("Les lettres".into());
         hit.score = 0.75;
         put_source_hits(
             root,
@@ -438,6 +444,7 @@ mod tests {
         let restored = source_hits(root, &index, "excerpt", "d").unwrap().unwrap();
         assert_eq!(restored[0].text, "Un extrait précis.");
         assert_eq!(restored[0].page, Some(7));
+        assert_eq!(restored[0].via.as_deref(), Some("Les lettres"));
         let generation = source_generation(root, &index).unwrap();
         put_source_hits(root, &index, "cold", "f", "Texte.", &[], &generation).unwrap();
         assert!(source_hits(root, &index, "cold", "f").unwrap().is_some());

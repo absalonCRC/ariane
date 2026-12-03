@@ -534,9 +534,5 @@
   "{0} déplacé{1} {2}.": [
     "{0} moved {2}.",
     "{0} movido{1} {2}."
-  ],
-  "Place le curseur dans un passage ou sélectionne du texte dans une seule scène.": [
-    "Place the cursor in a passage or select text within a single scene.",
-    "Coloca el cursor en un pasaje o selecciona texto dentro de una sola escena."
   ]
 }

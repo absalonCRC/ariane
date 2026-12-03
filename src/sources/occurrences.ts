@@ -1,9 +1,16 @@
 import { t } from '../i18n';
 import type { Section } from '../contracts/project';
 import type { Source } from '../contracts/sources';
-import type { ManuscriptMatch } from '../app/projectSearch';
 import { ordered } from '../project/tree';
-export interface SourceOccurrence extends ManuscriptMatch {
+export interface ManuscriptLocation {
+  section: string;
+  from: number;
+}
+export interface SourceOccurrence extends ManuscriptLocation {
+  key: string;
+  title: string;
+  to: number;
+  excerpt: string;
   kind: 'reference' | 'mention';
   matched: string;
 }
@@ -12,9 +19,11 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Mask Markdown regions that are source text rather than manuscript prose. Preserve
 // every UTF-16 position so a result still points to the original editor text.
 export function searchableText(text: string): string {
-  const masked = text.split('');
+  const chunks: string[] = [];
+  let copied = 0;
   const hide = (from: number, to: number) => {
-    for (let i = from; i < to; i++) if (masked[i] !== '\n') masked[i] = ' ';
+    chunks.push(text.slice(copied, from), ' '.repeat(to - from));
+    copied = to;
   };
   let fence: { marker: string; length: number } | null = null;
   let offset = 0;
@@ -31,15 +40,20 @@ export function searchableText(text: string): string {
     }
     offset += line.length + 1;
   }
-  for (const match of masked.join('').matchAll(/(`+)(?!`)[^`\n]*?\1(?!`)/gu)) {
-    hide(match.index, match.index + match[0].length);
-  }
-  return masked.join('');
+  const prose = chunks.length ? chunks.join('') + text.slice(copied) : text;
+  return prose.includes('`')
+    ? prose.replace(/(`+)(?!`)[^`\n]*?\1(?!`)/gu, (code) => ' '.repeat(code.length))
+    : prose;
 }
 
 // Literal names and aliases are navigation aids, not confirmed entity assignments.
 // Keep original UTF-16 offsets so CodeMirror can reveal the precise passage.
-export function sourceOccurrences(sections: Section[], source: Source): SourceOccurrence[] {
+export function sourceOccurrencePage(
+  sections: Section[],
+  source: Source,
+  limits = { reference: Infinity, mention: Infinity },
+) {
+  const counts = { reference: 0, mention: 0 };
   const names = [...new Set([source.title, ...source.aliases].map((s) => s.trim()).filter(Boolean))]
     .sort((a, b) => b.length - a.length)
     .map(escape);
@@ -56,6 +70,8 @@ export function sourceOccurrences(sections: Section[], source: Source): SourceOc
     for (const match of searchableText(section.text).matchAll(pattern)) {
       const from = match.index,
         to = from + match[0].length;
+      const kind = match[0].startsWith('[@') || match[0].startsWith('[^') ? 'reference' : 'mention';
+      if (++counts[kind] > limits[kind]) continue;
       const matched = section.text.slice(from, to);
       results.push({
         key: `${section.id}:${from}`,
@@ -64,7 +80,7 @@ export function sourceOccurrences(sections: Section[], source: Source): SourceOc
         from,
         to,
         matched,
-        kind: matched.startsWith('[@') || matched.startsWith('[^') ? 'reference' : 'mention',
+        kind,
         excerpt:
           (from > 55 ? '…' : '') +
           section.text.slice(Math.max(0, from - 55), to + 90).replace(/\s+/g, ' ') +
@@ -72,5 +88,9 @@ export function sourceOccurrences(sections: Section[], source: Source): SourceOc
       });
     }
   }
-  return results;
+  return { items: results, counts };
+}
+
+export function sourceOccurrences(sections: Section[], source: Source): SourceOccurrence[] {
+  return sourceOccurrencePage(sections, source).items;
 }

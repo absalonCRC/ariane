@@ -32,6 +32,7 @@ export function Binder(p: BinderProps) {
     setCollapsed,
     drag,
     drop,
+    dropPrefix,
     setDrop,
     picked,
     setPicked,
@@ -453,7 +454,7 @@ export function Binder(p: BinderProps) {
               {drag.length
                 ? dropError ||
                   (drop
-                    ? `${drop.placement === 'inside' ? t('Dans') : drop.placement === 'before' ? t('Avant') : t('Après')} ${p.project.sections.find((s) => s.id === drop.id)?.title || t('Sans titre')}`
+                    ? <span className="sr-only">{dropPrefix} {p.project.sections.find((s) => s.id === drop.id)?.title || t('Sans titre')}</span>
                     : t('Déposer à la racine'))
                 : ''}
             </div>

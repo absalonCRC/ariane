@@ -2,6 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import fixture from './fixtures/ipc-save.json';
 import captureFixture from './fixtures/ipc-capture-save.json';
+import relationFixture from './fixtures/ipc-entity-relation.json';
 import { request } from '../src/platform/client';
 import type { Requests } from '../src/contracts/requests';
 
@@ -22,6 +23,16 @@ it('conserve le payload natif, les révisions et les offsets UTF-16 du manuscrit
   expect(fixture.patches[0].text.slice(0, fixture.patches[0].outline.nodes[1].start)).toBe(
     'Été 🌿\n',
   );
+});
+
+it('transmet la confirmation et la provenance d’une relation au moteur natif', async () => {
+  const { projectPath, revision, operation: { relation } } = relationFixture;
+  await request('entityOperation', {
+    projectPath,
+    revision,
+    operation: { action: 'relation', relation: { ...relation, status: 'proposed' } },
+  });
+  expect(invoke).toHaveBeenLastCalledWith('dispatch', { request: relationFixture });
 });
 
 it('transmet les paramètres absents et propage les erreurs sans acquittement fictif', async () => {

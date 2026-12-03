@@ -14,6 +14,7 @@ type ManuscriptInput = Pick<
   | 'readOnly'
   | 'sourceVersion'
   | 'searchQuery'
+  | 'onSearchPosition'
   | 'focusPreview'
   | 'scrollPreview'
   | 'onVisible'

@@ -1,4 +1,5 @@
 import { EntityColorToggle } from '../components/EntityColorToggle';
+import { MarginTextSize } from '../components/MarginTextSize';
 import { t, useLocale } from '../i18n';
 import { useRef } from 'react';
 import { usePanelFocus } from '../components/usePanelFocus';
@@ -78,6 +79,7 @@ export function Settings({
           onChange={(e) => onChange({ fontSize: +e.target.value })}
         />
       </label>
+      <MarginTextSize value={value} onChange={onChange} />
       <WritingModes
         value={value}
         onChange={onChange}

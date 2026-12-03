@@ -13,7 +13,7 @@ import type { Workspace } from './useWorkspace';
 
 type Props = Pick<
   ComponentProps<typeof Palette>,
-  'panel' | 'retainContent' | 'onOpen' | 'onClose' | 'onTextSearch' | 'initialQuery'
+  'panel' | 'retainContent' | 'onOpen' | 'onClose' | 'onTextSearch' | 'initialQuery' | 'position'
 > &
   Pick<
     Workspace,
@@ -32,6 +32,7 @@ type Props = Pick<
     onMemory: (view: { kind: 'resume' | 'list' }) => void;
   };
 export function WorkspacePalette({
+  position,
   mode,
   query,
   project: p,
@@ -63,6 +64,7 @@ export function WorkspacePalette({
   }, [mode, p.sections, p.name, untitled]);
   return (
     <Palette
+      position={position}
       open={!!mode}
       sections={mode === 'sections'}
       textSearch={mode === 'text'}

@@ -90,7 +90,8 @@ export const entityMarks = StateField.define<{
             Decoration.mark({
               class: 'cm-entity ' + (m.sourceId ? 'cm-entity-known' : 'cm-entity-new'),
               attributes: {
-                style: `--entity-color:${enabled === false ? 'inherit' : entityColor(m.kind, colors)}`,
+                style: `--entity-color:${entityColor(m.kind, colors)}`,
+                ...(enabled === false ? { 'data-underline': '' } : {}),
                 'data-entity': String(index),
                 title: `${t(entityKind(m.kind))} · ${m.sourceId ? t('Fiche existante') : t('Identifier cette entité')} · ${t('Cliquer pour consulter')}`,
               },

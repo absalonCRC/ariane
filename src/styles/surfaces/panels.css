@@ -493,6 +493,23 @@
   align-items: center;
   gap: 2px;
 }
+.selection-actions button[data-format-state='true'] {
+  color: var(--ink);
+  background: var(--navigation-selection);
+  box-shadow: inset 0 -2px currentColor;
+}
+.selection-actions button[data-format-state='mixed'] {
+  color: var(--ink);
+  background: var(--theme-hover);
+  text-decoration: none;
+  position: relative;
+}
+.selection-actions button[data-format-state='mixed']::after {
+  content: '';
+  position: absolute;
+  inset: auto 7px 3px;
+  border-bottom: 2px dashed currentColor;
+}
 .selection-toolbar.selection-extension {
   display: grid;
   align-items: stretch;
@@ -627,13 +644,15 @@
   color: var(--shared-panel-accent);
 }
 .source-card.shared-panel h2 {
-  font-size: 25px;
+  font-size: calc(var(--margin-font-size, 11px) + 14px);
   margin: 12px 0 16px;
   overflow-wrap: anywhere;
 }
 .source-card.shared-panel {
   scroll-padding-bottom: 88px;
 }
+.source-card.shared-panel .source-kind { font-size: calc(var(--margin-font-size, 11px) - 1px); }
+.source-card.shared-panel .source-excerpt { font-size: calc(var(--margin-font-size, 11px) + 7px); }
 .source-card > .source-path {
   margin-bottom: var(--space-md);
 }

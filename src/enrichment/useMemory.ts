@@ -15,7 +15,7 @@ import type {
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { native, request } from '../platform/client';
-import { passages, passageKey } from './passages';
+import { passageSignature, passageKey } from './passages';
 export interface MemoryInput {
   activity?: Pick<NoteActivityController, 'record'>;
   doc: ProjectController;
@@ -88,7 +88,7 @@ export function useMemory(workspace: MemoryInput, entitiesEnabled = true) {
     if (!section) return null;
     return section.text === undefined
       ? (latest.current.viewport?.text ?? '')
-      : (passages(section).find((p) => p.node === position.node)?.signature ?? null);
+      : passageSignature(section, position.node);
   }
   function recallSignature(value: MemoryResult) {
     const target = value.recall;
@@ -96,7 +96,7 @@ export function useMemory(workspace: MemoryInput, entitiesEnabled = true) {
     const section = latest.current.doc.ref.current?.sections.find((s) => s.id === target.section);
     return section?.text === undefined
       ? null
-      : (passages(section).find((p) => p.node === target.node)?.signature ?? null);
+      : passageSignature(section, target.node);
   }
   function cached(position = latest.current.editor.current?.context()) {
     if (!position) return null;

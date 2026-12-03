@@ -45,7 +45,6 @@ export function identityOccurrences(
     project.sections.some((s) => s.id === b.section && !s.trashed && s.text === b.text),
   );
   const results = sourceOccurrences(project.sections, synthetic).flatMap((hit) => {
-    if (hit.from === null || hit.to === null) return [];
     const from = hit.from,
       to = hit.to,
       section = project.sections.find((s) => s.id === hit.section)!;
@@ -105,14 +104,14 @@ export function identityOccurrences(
     for (const hit of sourceOccurrences(project.sections, source).filter(
       (h) => h.kind === 'reference',
     )) {
-      if (hit.from === null || hit.to === null || results.some((r) => r.key === hit.key)) continue;
+      if (results.some((r) => r.key === hit.key)) continue;
       const section = project.sections.find((s) => s.id === hit.section)!;
       results.push({
         ...hit,
         from: hit.from,
         to: hit.to,
         node:
-          [...(section.outline?.nodes ?? [])].reverse().find((n) => n.start <= hit.from!)?.id ??
+          [...(section.outline?.nodes ?? [])].reverse().find((n) => n.start <= hit.from)?.id ??
           null,
         ambiguous: false,
       });

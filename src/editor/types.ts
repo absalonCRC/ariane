@@ -9,9 +9,8 @@ import type { SelectionActionsProps } from '../components/SelectionToolbar';
 import type { InlineAnnotationTools } from '../project/useInlineAnnotations';
 import type { WritingPoint } from '../contracts/writingSession';
 import { type SectionDraft } from '../project/draft';
-import { type SearchDirection } from './textSearch';
+import type { SearchDirection, SearchPosition } from './textSearch';
 import { type MarkdownFormat } from './formatMarkdown';
-import { type ReviewTarget } from './reviewTarget';
 import type { SmartTag } from '../contracts/smartTags';
 import type { AnnotationTarget } from '../project/annotations';
 export type MarginLineAnchor = Pick<AnnotationTarget, 'section' | 'from' | 'to'>;
@@ -75,7 +74,6 @@ export interface EditorHandle {
   clearTextSearch: () => void;
   revealMatch: (section: string, from: number | null, query: string, marker?: 'source') => boolean;
   format: (format: MarkdownFormat) => void;
-  reviewTarget: () => ReviewTarget | null;
   structure: (
     command: 'indent' | 'outdent' | 'up' | 'down' | 'fold' | 'fold-left' | 'fold-right',
   ) => void;
@@ -94,6 +92,7 @@ export interface EditorProps {
   sections: Section[];
   entities?: EntityBatch[];
   searchQuery?: string;
+  onSearchPosition?: (position: SearchPosition | null) => void;
   onEntity?: (mention: SelectedEntity) => void;
   onEntityHover?: (mention: EntityHover | null) => void;
   noteLookup?: (query: string) => Promise<NoteRef[]>;

@@ -20,6 +20,10 @@ it('finds French accents, decomposed characters, apostrophes and ligatures with 
     'l’œuvre',
     "L'OEUVRE",
   ]);
+  const adjacent = '\u0301œe\u0301🌿E';
+  expect(normalizedMatches(adjacent, 'e')).toEqual([
+    { from: 1, to: 2 }, { from: 2, to: 4 }, { from: 6, to: 7 },
+  ]);
 });
 it('inserts a quotation at the selection and retains note placement, stale guard and undo', () => {
   const first = {

@@ -31,7 +31,9 @@ describe('Composite manuscript', () => {
     expect(touchedSpans(c.spans, ch)).toEqual(new Set(['a', 'b']));
   });
   it('does not grow separators after save and reload', () => {
-    const c = compose([scene('a', 'A'), scene('b', 'B')]);
+    const c = compose([scene('a', 'A'), scene('empty', ''), scene('newline', '\n'), scene('b', 'B')]);
+    expect(c.text).toBe('A\n\n\nB');
+    expect(c.spans.map(({ from, to }) => [from, to])).toEqual([[0, 3], [3, 3], [3, 4], [4, 5]]);
     const parts = c.spans.map((s) => scene(s.id, c.text.slice(s.from, s.to)));
     expect(compose(parts).text).toBe(c.text);
   });

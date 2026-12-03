@@ -39,15 +39,7 @@ export function FloatingVaultResults({
       aria-label={t('Fiches du vault trouvées')}
       aria-busy={busy}
     >
-      {busy ? (
-        <p role="status" className="vault-search-status">
-          {t('Recherche…')}
-        </p>
-      ) : error ? (
-        <p role="alert" className="vault-search-status">
-          {localizeMessage(error)}
-        </p>
-      ) : sources.length ? (
+      {sources.length ? (
         <>
           <div className="floating-vault-cards">
             {sources.slice(current * 2, current * 2 + 2).map((source) => (
@@ -102,8 +94,15 @@ export function FloatingVaultResults({
           </div>
         </>
       ) : (
-        <p role="status" className="vault-search-status">
-          {t('Aucune source correspondante.')}
+        !error && (
+          <p role="status" className="vault-search-status">
+            {busy ? t('Recherche…') : t('Aucune source correspondante.')}
+          </p>
+        )
+      )}
+      {error && (
+        <p role="alert" className="vault-search-status">
+          {localizeMessage(error)}
         </p>
       )}
     </aside>

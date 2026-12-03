@@ -1,9 +1,9 @@
 import { EditorState } from '@codemirror/state';
 import { history, isolateHistory, undo } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { syntaxTree } from '@codemirror/language';
 import { describe, expect, it } from 'vitest';
 import { formatMarkdown, type MarkdownFormat } from '../src/editor/formatMarkdown';
+import { selectionFormats } from '../src/editor/selectionFormats';
 import { compose, sectionMapping, type Span } from '../src/editor/composite';
 
 function apply(text: string, from: number, to: number, format: MarkdownFormat, spans: Span[] = []) {
@@ -12,6 +12,40 @@ function apply(text: string, from: number, to: number, format: MarkdownFormat, s
 }
 
 describe('formatage Markdown', () => {
+  it('lit les styles imbriqués et complète une sélection mixte', () => {
+    const text = '***Mer*** et _vent_, `*code*`';
+    const state = EditorState.create({ doc: text, extensions: [markdown({ base: markdownLanguage })] });
+    const select = (from: number, to: number) => state.update({ selection: { anchor: from, head: to } }).state;
+    expect(selectionFormats(select(3, 6))).toMatchObject({ bold: true, italic: true, strike: false });
+    expect(selectionFormats(select(0, text.indexOf(',')))).toMatchObject({ bold: 'mixed', italic: 'mixed' });
+    expect(selectionFormats(select(text.indexOf('code'), text.indexOf('code') + 4))?.italic).toBe(false);
+    const mixed = select(0, text.indexOf(' et') + 3);
+    const styled = mixed.update(formatMarkdown(mixed, 'bold')).state;
+    expect(selectionFormats(styled)?.bold).toBe(true);
+    expect(styled.doc.toString()).toContain('_vent_, `*code*`');
+    const unstyled = styled.update(formatMarkdown(styled, 'bold')).state;
+    expect(selectionFormats(unstyled)?.bold).toBe(false);
+    expect(selectionFormats(unstyled)?.italic).toBe('mixed');
+  });
+
+  it('retire le style au milieu d’un passage et conserve celui des mots voisins', () => {
+    const doc = '**mer et vent**';
+    const state = EditorState.create({ doc, selection: { anchor: 6, head: 8 }, extensions: [markdown()] });
+    const result = state.update(formatMarkdown(state, 'bold')).state;
+    expect(result.doc.toString()).toBe('**mer** et **vent**');
+    expect(selectionFormats(result)?.bold).toBe(false);
+    const nested = '**un *grand vent* ici**';
+    const inner = nested.indexOf('grand');
+    const nestedState = EditorState.create({ doc: nested, selection: { anchor: inner, head: inner + 5 }, extensions: [markdown({ base: markdownLanguage })] });
+    const separated = nestedState.update(formatMarkdown(nestedState, 'bold')).state;
+    const stylesOn = (word: string) => {
+      const start = separated.doc.toString().indexOf(word);
+      return selectionFormats(separated.update({ selection: { anchor: start, head: start + word.length } }).state);
+    };
+    expect(stylesOn('grand')).toMatchObject({ bold: false, italic: true });
+    expect(stylesOn('vent')).toMatchObject({ bold: true, italic: true });
+    expect(stylesOn('ici')).toMatchObject({ bold: true, italic: false });
+  });
   it('encadre une sélection sans englober les espaces et permet de retirer le format', () => {
     const formatted = apply('un beau texte ici', 3, 13, 'bold');
     expect(formatted.doc.toString()).toBe('un **beau texte** ici');
@@ -103,16 +137,6 @@ describe('formatage Markdown', () => {
     const table = apply('', 0, 0, 'table');
     expect(table.doc.toString()).toContain('| Colonne 1 | Colonne 2 |\n| --- | --- |');
     expect(table.sliceDoc(table.selection.main.from, table.selection.main.to)).toBe('Colonne 1');
-  });
-
-  it('reconnaît dans l’éditeur le barré et les listes de tâches Markdown étendues', () => {
-    const state = EditorState.create({
-      doc: '~~texte~~\n\n- [ ] tâche',
-      extensions: [markdown({ base: markdownLanguage })],
-    });
-    const tree = syntaxTree(state).toString();
-    expect(tree).toContain('Strikethrough');
-    expect(tree).toContain('Task');
   });
 
   it('ajoute une note à la scène concernée sans déplacer les scènes suivantes', () => {

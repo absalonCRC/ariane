@@ -105,10 +105,9 @@ Au premier clic sur le micro, la capsule propose de télécharger Parakeet. Une 
 
 ## Révision locale
 
+Dans **Paramètres → Écriture → Ce projet**, activez **Révision** pour repérer les répétitions rapprochées et les phrases de plus de 40 mots. Survolez la ligne signalée pour lire la remarque. Les repères sont masqués en focus immersif.
 
-Dans « Aa », le bouton « Réviser le passage » analyse la sélection ou, sans sélection, la ligne où se trouve le curseur. Les suggestions de LanguageTool et de SalamandraTA sont proposées individuellement ; aucune modification n'est appliquée sans clic. Une suggestion devient caduque si le texte a changé, et les passages traversant plusieurs scènes ne sont pas révisés. L'analyse est limitée à 800 caractères ; le modèle est volontairement conservateur et n'affiche que des changements courts dont la structure reste compatible avec le Markdown. Les suggestions restent à relire.
-
-Installer les moteurs locaux une fois sur Mac Apple Silicon avec `python3 scripts/setup-revision.py`. Le script vérifie les empreintes et place LanguageTool 6.6, Temurin JRE 17 et SalamandraTA 2B Q8 dans les données d'ariane ; après installation, la révision n'envoie pas le texte vers Internet. Les moteurs se démarrent à la demande et s'arrêtent après une période d'inactivité. L'aperçu dans le navigateur ne dispose pas du moteur natif ; les modifications du moteur nécessitent une compilation ultérieure de l'application macOS.
+Ces repères sont calculés dans l’éditeur et sont également disponibles dans l’aperçu navigateur.
 
 Les exports PDF, Word et EPUB acceptent les images locales au projet. Les ressources distantes, liens symboliques sortant du projet et fragments HTML/TeX/Typst bruts sont refusés. L’export Markdown conserve le texte.
 

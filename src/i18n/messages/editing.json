@@ -1,4 +1,16 @@
 {
+  "{0} · sélection mixte": [
+    "{0} · mixed selection",
+    "{0} · selección mixta"
+  ],
+  "Sur une partie de la sélection": [
+    "On part of the selection",
+    "En parte de la selección"
+  ],
+  "Sur toute la sélection": [
+    "On the entire selection",
+    "En toda la selección"
+  ],
   "Réessayer": [
     "Retry",
     "Reintentar"

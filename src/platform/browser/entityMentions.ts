@@ -1,6 +1,6 @@
 import type { EntityMention } from '../../contracts/entities';
 import type { Source } from '../../contracts/sources';
-import { normalizeText, normalizedTerm } from '../../editor/normalizedSearch';
+import { normalizeText, normalizedTerm, originalOffsets } from '../../editor/normalizedSearch';
 import { searchableText } from '../../sources/occurrences';
 
 export function previewEntityMentions(text: string, sources: Source[]): EntityMention[] {
@@ -22,13 +22,14 @@ export function previewEntityMentions(text: string, sources: Source[]): EntityMe
     `(?<![\\p{L}\\p{N}_])(?:${names.join('|')})(?![\\p{L}\\p{N}_])`,
     'gu',
   );
-  const { value, starts, ends } = normalizeText(searchableText(text));
-  return Array.from(value.matchAll(pattern)).flatMap((match) => {
+  const body = normalizeText(searchableText(text));
+  const offset = originalOffsets(body);
+  return Array.from(body.value.matchAll(pattern)).flatMap((match) => {
     const source = owners.get(match[0]);
     if (!source) return [];
     return [{
-      from: starts[match.index],
-      to: ends[match.index + match[0].length - 1],
+      from: offset(match.index),
+      to: offset(match.index + match[0].length, true),
       title: source.title,
       kind: source.kind,
       sourceId: source.id,

@@ -189,6 +189,7 @@ export function DocumentaryMargin({
           {annotations.slots.get(String(g.id))?.content}
           {g.visible.map((s) => {
             const excerpt = previewText(s);
+            const via = g.id !== 'pinned' && !associated.has(s.id) && s.score !== 100 && s.via;
             return (
               <div
                 key={s.id}
@@ -231,9 +232,9 @@ export function DocumentaryMargin({
                   <span>{s.title}</span>
                   <small>
                     {t(s.kind)}
-                    <span className="suggestion-reason">
+                    <span className={via ? undefined : 'suggestion-reason'}>
                       {' · '}
-                      {g.id === 'pinned'
+                      {via ? t('via {0}', { 0: via }) : g.id === 'pinned'
                         ? t('Ajoutée à la marge')
                         : associated.has(s.id)
                           ? t('associée à cette section')

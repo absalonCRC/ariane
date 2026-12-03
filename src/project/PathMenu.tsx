@@ -121,14 +121,15 @@ export function PathMenu({
       ? selected.parent
       : selected?.id || null;
   const path = continuous || view ? [] : sectionPath(project?.sections ?? [], selected);
-  const title = [
+  const segments = [
     project?.name ?? 'ariane',
     ...(view
       ? [view.title, ...(view.trail ?? [])]
       : continuous
         ? [t('Manuscrit entier')]
         : path.map((section) => section.title || t('Sans titre'))),
-  ].join(' / ');
+  ];
+  const title = segments.join(' / ');
 
   useLayoutEffect(() => {
     const element = content.current;
@@ -218,6 +219,8 @@ export function PathMenu({
             <button
               className="path-trigger"
               ref={trigger}
+              title={primary ? undefined : title}
+              aria-description={primary ? undefined : title}
               aria-label={
                 (view
                   ? t('Contexte de la vue · {0}', { 0: view.title }) +
@@ -236,7 +239,13 @@ export function PathMenu({
               {primary ? (
                 <NoticeLabel notice={primary} />
               ) : (
-                <span className="path-title-text">{title}</span>
+                <span className="path-title-text path-breadcrumb">
+                  {segments.length > 1 && <>
+                    <span className="path-ancestors">{segments.slice(0, -1).join(' / ')}</span>
+                    <span className="path-separator">{' / '}</span>
+                  </>}
+                  <span className="path-leaf">{segments.at(-1)}</span>
+                </span>
               )}
               {showBranch && (
                 <span className="path-branch-current">

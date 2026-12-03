@@ -55,6 +55,14 @@ it('shows separate reference and name counts while keeping precise navigation', 
     expect(locate).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'reference', from: 7, to: text.length }),
     );
+    const repeated = { ...section, text: text + ' Élise'.repeat(20) };
+    await act(async () => root.render(<SourceOccurrences source={source} sections={[repeated]} onLocate={locate} />));
+    expect(host.querySelector('summary')?.getAttribute('aria-label')).toContain('21 mentions du nom');
+    expect(host.querySelectorAll('.source-occurrences > button:not(.occurrences-more)')).toHaveLength(13);
+    await act(async () => host.querySelector<HTMLButtonElement>('.occurrences-more')!.click());
+    const last = [...host.querySelectorAll<HTMLButtonElement>('.source-occurrences > button')].at(-1)!;
+    await act(async () => last.click());
+    expect(locate).toHaveBeenLastCalledWith(expect.objectContaining({ from: repeated.text.lastIndexOf('Élise'), kind: 'mention' }));
   } finally {
     await act(async () => root.unmount());
   }

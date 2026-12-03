@@ -113,6 +113,9 @@ it('previews only sourced entities under the pointer and clears with the marks',
     pointer(second, 'pointerover');
     expect(hover.mock.calls).toEqual([[known, view], [null, view]]);
     pointer(first, 'pointerover');
+    view.dispatch({ effects: setEntityMarks.of({ mentions: [known, unknown], colors: { Personne: '#aa3355' }, enabled: false }) });
+    const underlined = view.contentDOM.querySelector<HTMLElement>('.cm-entity[data-underline]');
+    expect(underlined?.style.getPropertyValue('--entity-color')).toBe('#aa3355');
     view.dispatch({ effects: setEntityMarks.of({ mentions: [known, unknown], colors: {}, hidden: true }) });
     expect(hover.mock.calls).toEqual([[known, view], [null, view], [known, view], [null, view]]);
     expect(view.state.selection.main.empty).toBe(true);

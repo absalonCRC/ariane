@@ -46,6 +46,7 @@ class NoteLink extends WidgetType {
     readonly id: string,
     readonly label: string,
     readonly color: string,
+    readonly colored: boolean,
     readonly open: (id: string) => void,
     readonly focused: boolean,
     readonly interactive: boolean,
@@ -57,6 +58,7 @@ class NoteLink extends WidgetType {
       other.id === this.id &&
       other.label === this.label &&
       other.color === this.color &&
+      other.colored === this.colored &&
       other.focused === this.focused &&
       other.interactive === this.interactive
     );
@@ -72,7 +74,11 @@ class NoteLink extends WidgetType {
     button.type = 'button';
     button.className = 'manuscript-note-link' + (this.focused ? ' focused-word' : '');
     button.textContent = this.label;
-    button.style.color = this.color;
+    button.style.color = this.colored ? this.color : 'inherit';
+    if (!this.colored) {
+      button.dataset.underline = '';
+      button.style.setProperty('--entity-color', this.color);
+    }
     button.title = t('Ouvrir la note « {0} »', { 0: this.label });
     button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('click', () => this.open(this.id));
@@ -156,7 +162,8 @@ export function noteLinks(
                     widget: new NoteLink(
                       id,
                       match[1].replace(/\\(.)/g, '$1'),
-                      data.enabled ? entityColor(note?.kind ?? 'Note', data.colors) : 'inherit',
+                      entityColor(note?.kind ?? 'Note', data.colors),
+                      data.enabled,
                       open,
                       focused?.from === from && focused?.to === to,
                       interactive,

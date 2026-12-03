@@ -185,7 +185,7 @@ export interface Requests {
   scan: {};
   cancelIndex: {};
   suggest: { text: string; depth: number; allowEnd: boolean; anchor?: string | null };
-  search: { query: string };
+  search: { query: string; projectPath?: string; titlesOnly?: boolean };
   source: { id: string };
   sourceFile: { id: string; fingerprint?: string };
   versions: { offset?: number };

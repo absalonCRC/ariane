@@ -543,6 +543,14 @@
     "Text size · {0} px",
     "Tamaño del texto · {0} px"
   ],
+  "Taille de la marge": [
+    "Margin text size",
+    "Tamaño del texto del margen"
+  ],
+  "Taille de la marge · {0} px": [
+    "Margin text size · {0} px",
+    "Texto del margen · {0} px"
+  ],
   "Paragraphe": [
     "Paragraph",
     "Párrafo"

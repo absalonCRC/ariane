@@ -1,6 +1,6 @@
 import { comparePassages, readingWords, reprisePassage, sectionChanges } from './comparison';
 import { ReadingDiff } from './ReadingDiff';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { request } from '../platform/client';
 import type {
   HistoryState,
@@ -13,22 +13,52 @@ import type { Project } from '../contracts/project';
 import { localizeMessage, t } from '../i18n';
 import { versionDate } from './VersionTimeline';
 
-function selectedText(entry: MergeEntry, passages: Record<string, boolean>): string {
-  if (!entry.current || !entry.result) return entry.result?.text ?? '';
-  const rows = comparePassages(entry.current.text, entry.result.text);
-  let text = entry.result.text;
-  for (let index = rows.length - 1; index >= 0; index--)
-    if (passages[`${entry.id}:${index}`] === false) text = reprisePassage(text, rows[index]);
+type PassageRows = ReturnType<typeof comparePassages>;
+
+function selectedText(proposed: string, rows: PassageRows, excluded: ReadonlySet<number>): string {
+  let text = proposed;
+  for (const index of [...excluded].sort((a, b) => b - a)) {
+    text = reprisePassage(text, rows[index]);
+  }
   return text;
 }
 
-function reviewText(
-  entry: MergeEntry,
-  passages: Record<string, boolean>,
-  included: boolean,
-): string {
-  if (entry.conflict) return entry.incoming?.text ?? '';
-  return included ? selectedText(entry, passages) : (entry.current?.text ?? '');
+function MergeReading({
+  entry,
+  rows,
+  included,
+  excluded,
+}: {
+  entry: MergeEntry;
+  rows: PassageRows;
+  included: boolean;
+  excluded?: ReadonlySet<number>;
+}) {
+  const words = useMemo(() => {
+    const current = entry.current?.text ?? '';
+    if (!entry.conflict && !included) return readingWords(comparePassages(current, current));
+    if (excluded?.size) {
+      const selected = selectedText(entry.result?.text ?? '', rows, excluded);
+      return readingWords(comparePassages(current, selected));
+    }
+    return readingWords(rows);
+  }, [entry, rows, included, excluded]);
+  return (
+    <div className="merge-prose-pair">
+      <div>
+        <h4>{t('Texte principal')}</h4>
+        <div className="diff-prose is-reading">
+          <ReadingDiff words={words} side="left" />
+        </div>
+      </div>
+      <div>
+        <h4>{entry.conflict ? t('Variante') : t('Résultat proposé')}</h4>
+        <div className="diff-prose is-reading">
+          <ReadingDiff words={words} side="right" />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function Variants(p: {
@@ -52,7 +82,28 @@ export function Variants(p: {
   const [notice, setNotice] = useState('');
   const [preview, setPreview] = useState<MergePreview | null>(null);
   const [choices, setChoices] = useState<Record<string, MergeResolution>>({});
-  const [passages, setPassages] = useState<Record<string, boolean>>({});
+  const [excluded, setExcluded] = useState<Record<string, ReadonlySet<number>>>({});
+  const reviews = useMemo(
+    () =>
+      (preview?.entries ?? [])
+        .filter((entry) => entry.changed)
+        .map((entry) => ({
+          entry,
+          rows: comparePassages(
+            entry.current?.text ?? '',
+            (entry.conflict ? entry.incoming : entry.result)?.text ?? '',
+          ),
+        })),
+    [preview],
+  );
+  function togglePassage(id: string, index: number) {
+    setExcluded((previous) => {
+      const next = new Set(previous[id]);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return { ...previous, [id]: next };
+    });
+  }
   const [included, setIncluded] = useState<Record<string, boolean>>({});
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -86,7 +137,7 @@ export function Variants(p: {
       setPreview(await request('mergePreview', { projectPath: p.project.path, source: id }));
       setChoices({});
       setIncluded({});
-      setPassages({});
+      setExcluded({});
     } catch (e) {
       setError(localizeMessage(e));
     } finally {
@@ -103,16 +154,15 @@ export function Variants(p: {
     try {
       await p.flush();
       const resolutions = Object.values(choices);
-      for (const entry of preview.entries.filter((e) => e.changed && !e.conflict)) {
+      for (const { entry, rows } of reviews) {
+        if (entry.conflict) continue;
         if (included[entry.id] === false) resolutions.push({ id: entry.id, choice: 'current' });
-        else if (entry.current && entry.result) {
-          const rows = comparePassages(entry.current.text, entry.result.text);
-          if (rows.some((_, index) => passages[`${entry.id}:${index}`] === false))
-            resolutions.push({
-              id: entry.id,
-              choice: 'custom',
-              text: selectedText(entry, passages),
-            });
+        else if (entry.current && entry.result && excluded[entry.id]?.size) {
+          resolutions.push({
+            id: entry.id,
+            choice: 'custom',
+            text: selectedText(entry.result.text, rows, excluded[entry.id]),
+          });
         }
       }
       const next = await request('mergeBranch', {
@@ -175,150 +225,118 @@ export function Variants(p: {
                 })}
               </p>
             )}
-            {preview.entries
-              .filter((e) => e.changed)
-              .map((entry) => (
-                <section className="merge-entry" key={entry.id}>
-                  <div className="merge-entry-heading">
-                    <h3>{entry.title}</h3>
-                    {entry.conflict ? (
-                      <span>{t('À départager')}</span>
-                    ) : (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={included[entry.id] !== false}
-                          onChange={(e) =>
-                            setIncluded((old) => ({ ...old, [entry.id]: e.target.checked }))
-                          }
-                        />
-                        {t('Intégrer ce changement')}
-                      </label>
-                    )}
-                  </div>
-                  {entry.fields.some((f) => f !== 'text' && f !== 'outline') && (
-                    <p className="history-help">
-                      {t(
-                        'Changement de structure ou de préparation : votre choix porte sur toute la scène.',
-                      )}
-                    </p>
-                  )}
-                  {entry.conflict && (
-                    <details className="merge-origin">
-                      <summary>{t('Voir le texte d’origine')}</summary>
-                      <p>{entry.base?.text ?? t('Texte absent')}</p>
-                    </details>
-                  )}
-                  <p className="history-help">
-                    {sectionChanges(
-                      entry.current ?? undefined,
-                      entry.result ?? entry.incoming ?? undefined,
-                    ).join(' · ')}
-                  </p>
-                  <div className="merge-prose-pair">
-                    <div>
-                      <h4>{t('Texte principal')}</h4>
-                      <div className="diff-prose is-reading">
-                        <ReadingDiff
-                          words={readingWords(
-                            comparePassages(
-                              entry.current?.text ?? '',
-                              reviewText(entry, passages, included[entry.id] !== false),
-                            ),
-                          )}
-                          side="left"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <h4>{entry.conflict ? t('Variante') : t('Résultat proposé')}</h4>
-                      <div className="diff-prose is-reading">
-                        <ReadingDiff
-                          words={readingWords(
-                            comparePassages(
-                              entry.current?.text ?? '',
-                              reviewText(entry, passages, included[entry.id] !== false),
-                            ),
-                          )}
-                          side="right"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  {!entry.conflict &&
-                    entry.current &&
-                    entry.result &&
-                    included[entry.id] !== false && (
-                      <fieldset className="merge-passages" disabled={disabled}>
-                        <legend>{t('Passages à intégrer')}</legend>
-                        {comparePassages(entry.current.text, entry.result.text).map(
-                          (row, index) =>
-                            row.changed && (
-                              <label key={index}>
-                                <input
-                                  type="checkbox"
-                                  checked={passages[`${entry.id}:${index}`] !== false}
-                                  onChange={(e) =>
-                                    setPassages((old) => ({
-                                      ...old,
-                                      [`${entry.id}:${index}`]: e.target.checked,
-                                    }))
-                                  }
-                                />
-                                <span>
-                                  {row.right.join(' ').slice(0, 130) || t('Retrait du passage')}
-                                </span>
-                              </label>
-                            ),
-                        )}
-                      </fieldset>
-                    )}
-                  {entry.conflict && (
-                    <fieldset className="merge-choices" disabled={disabled}>
-                      <legend>{t('Résoudre cette divergence')}</legend>
-                      <label>
-                        <input
-                          type="radio"
-                          name={'merge-' + entry.id}
-                          checked={choices[entry.id]?.choice === 'current'}
-                          onChange={() => choose(entry.id, 'current')}
-                        />
-                        {t('Garder le texte principal')}
-                      </label>
-                      <label>
-                        <input
-                          type="radio"
-                          name={'merge-' + entry.id}
-                          checked={choices[entry.id]?.choice === 'incoming'}
-                          onChange={() => choose(entry.id, 'incoming')}
-                        />
-                        {t('Reprendre la variante')}
-                      </label>
-                      {entry.result &&
-                        entry.fields.every((f) => f === 'text' || f === 'outline') && (
-                          <label>
-                            <input
-                              type="radio"
-                              name={'merge-' + entry.id}
-                              checked={choices[entry.id]?.choice === 'custom'}
-                              onChange={() => choose(entry.id, 'custom', entry.result?.text ?? '')}
-                            />
-                            {t('Réécrire ce passage')}
-                          </label>
-                        )}
-                    </fieldset>
-                  )}
-                  {choices[entry.id]?.choice === 'custom' && (
-                    <label className="merge-rewrite">
-                      {t('Passage réécrit')}
-                      <textarea
-                        value={choices[entry.id].text ?? ''}
-                        onChange={(e) => choose(entry.id, 'custom', e.target.value)}
+            {reviews.map(({ entry, rows }) => (
+              <section className="merge-entry" key={entry.id}>
+                <div className="merge-entry-heading">
+                  <h3>{entry.title}</h3>
+                  {entry.conflict ? (
+                    <span>{t('À départager')}</span>
+                  ) : (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={included[entry.id] !== false}
+                        onChange={(e) =>
+                          setIncluded((old) => ({ ...old, [entry.id]: e.target.checked }))
+                        }
                       />
+                      {t('Intégrer ce changement')}
                     </label>
                   )}
-                </section>
-              ))}
+                </div>
+                {entry.fields.some((f) => f !== 'text' && f !== 'outline') && (
+                  <p className="history-help">
+                    {t(
+                      'Changement de structure ou de préparation : votre choix porte sur toute la scène.',
+                    )}
+                  </p>
+                )}
+                {entry.conflict && (
+                  <details className="merge-origin">
+                    <summary>{t('Voir le texte d’origine')}</summary>
+                    <p>{entry.base?.text ?? t('Texte absent')}</p>
+                  </details>
+                )}
+                <p className="history-help">
+                  {sectionChanges(
+                    entry.current ?? undefined,
+                    entry.result ?? entry.incoming ?? undefined,
+                  ).join(' · ')}
+                </p>
+                <MergeReading
+                  entry={entry}
+                  rows={rows}
+                  included={included[entry.id] !== false}
+                  excluded={excluded[entry.id]}
+                />
+                {!entry.conflict &&
+                  entry.current &&
+                  entry.result &&
+                  included[entry.id] !== false && (
+                    <fieldset className="merge-passages" disabled={disabled}>
+                      <legend>{t('Passages à intégrer')}</legend>
+                      {rows.map(
+                        (row, index) =>
+                          row.changed && (
+                            <label key={index}>
+                              <input
+                                type="checkbox"
+                                checked={!excluded[entry.id]?.has(index)}
+                                onChange={() => togglePassage(entry.id, index)}
+                              />
+                              <span>
+                                {row.right.join(' ').slice(0, 130) || t('Retrait du passage')}
+                              </span>
+                            </label>
+                          ),
+                      )}
+                    </fieldset>
+                  )}
+                {entry.conflict && (
+                  <fieldset className="merge-choices" disabled={disabled}>
+                    <legend>{t('Résoudre cette divergence')}</legend>
+                    <label>
+                      <input
+                        type="radio"
+                        name={'merge-' + entry.id}
+                        checked={choices[entry.id]?.choice === 'current'}
+                        onChange={() => choose(entry.id, 'current')}
+                      />
+                      {t('Garder le texte principal')}
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name={'merge-' + entry.id}
+                        checked={choices[entry.id]?.choice === 'incoming'}
+                        onChange={() => choose(entry.id, 'incoming')}
+                      />
+                      {t('Reprendre la variante')}
+                    </label>
+                    {entry.result && entry.fields.every((f) => f === 'text' || f === 'outline') && (
+                      <label>
+                        <input
+                          type="radio"
+                          name={'merge-' + entry.id}
+                          checked={choices[entry.id]?.choice === 'custom'}
+                          onChange={() => choose(entry.id, 'custom', entry.result?.text ?? '')}
+                        />
+                        {t('Réécrire ce passage')}
+                      </label>
+                    )}
+                  </fieldset>
+                )}
+                {choices[entry.id]?.choice === 'custom' && (
+                  <label className="merge-rewrite">
+                    {t('Passage réécrit')}
+                    <textarea
+                      value={choices[entry.id].text ?? ''}
+                      onChange={(e) => choose(entry.id, 'custom', e.target.value)}
+                    />
+                  </label>
+                )}
+              </section>
+            ))}
             {preview.auxiliaryConflicts.map((conflict) => (
               <fieldset className="merge-entry merge-choices" key={conflict.id} disabled={disabled}>
                 <legend>{t(conflict.label)}</legend>

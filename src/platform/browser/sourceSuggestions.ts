@@ -17,8 +17,8 @@ export function previewSourceSuggestions(
   const next = allowEnd ? '(?![\\p{L}\\p{N}_])' : '(?![\\p{L}\\p{N}_]|$)';
   const notes = sources.map((source) => ({ source, title: normalizedTerm(source.title) }));
   const results = new Map<string, Source>();
-  function add(source: Source, matched: string | null, score: number) {
-    if (!results.has(source.id)) results.set(source.id, { ...source, matched, score });
+  function add(source: Source, matched: string | null, score: number, via?: string) {
+    if (!results.has(source.id)) results.set(source.id, { ...source, matched, score, via });
   }
 
   for (const { source, title } of notes) {
@@ -35,7 +35,7 @@ export function previewSourceSuggestions(
       ),
     );
     for (const { source, title } of notes) {
-      if (titles.has(title)) add(source, seed.matched, score);
+      if (titles.has(title)) add(source, seed.matched, score, seed.title);
     }
   }
 
@@ -47,7 +47,7 @@ export function previewSourceSuggestions(
     for (const seed of mentioned) {
       const tags = new Set(seed.tags.map(normalizedTerm).filter((tag) => !genericTags.has(tag)));
       for (const { source } of notes) {
-        if (source.tags.some((tag) => tags.has(normalizedTerm(tag)))) add(source, seed.matched, 50);
+        if (source.tags.some((tag) => tags.has(normalizedTerm(tag)))) add(source, seed.matched, 50, seed.title);
       }
     }
   }

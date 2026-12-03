@@ -251,14 +251,7 @@ it('keeps versions as an editor mode while settings open and returns to writing 
     await act(async () => workspace.close());
     expect(workspace.historyMode).toBe(true);
     await act(async () =>
-      workspace.locateMatch({
-        section: 'old',
-        title: 'Le retour',
-        from: 3,
-        to: 7,
-        key: 'old:3',
-        excerpt: original.text,
-      }),
+      workspace.locateSourceMatch({ section: 'old', from: 3 }, 'lune', 'source'),
     );
     expect(workspace.historyMode).toBe(false);
     expect(workspace.selected?.id).toBe('old');

@@ -236,6 +236,8 @@ it('updates a linked note colour when classification or preferences change', () 
   view.dispatch({ effects: setNoteLinkData.of({ enabled: false }) });
   const link = document.querySelector<HTMLButtonElement>('.manuscript-note-link')!;
   expect(link.style.color).toBe('inherit');
+  expect(link.hasAttribute('data-underline')).toBe(true);
+  expect(link.style.getPropertyValue('--entity-color')).toBe('#1133cc');
   link.click();
   expect(open).toHaveBeenCalledWith(note.id);
   expect(view.state.doc.toString()).toBe(doc);

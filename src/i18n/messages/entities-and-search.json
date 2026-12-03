@@ -1,4 +1,24 @@
 {
+  "Une fois cette option désactivée, un trait fin sous chaque nom reprend la couleur de son type.": [
+    "With this option off, each name has a thin underline in its type’s color.",
+    "Al desactivar esta opción, cada nombre se subraya con una línea fina del color de su tipo."
+  ],
+  "{0} sur {1} dans cette scène": [
+    "{0} of {1} in this scene",
+    "{0} de {1} en esta escena"
+  ],
+  "{0} sur {1} dans les textes affichés": [
+    "{0} of {1} in the displayed texts",
+    "{0} de {1} en los textos visibles"
+  ],
+  "Aucune occurrence dans cette scène": [
+    "No matches in this scene",
+    "Ninguna coincidencia en esta escena"
+  ],
+  "Aucune occurrence dans les textes affichés": [
+    "No matches in the displayed texts",
+    "Ninguna coincidencia en los textos visibles"
+  ],
   "Fermer l’historique": [
     "Close history",
     "Cerrar el historial"

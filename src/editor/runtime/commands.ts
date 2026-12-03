@@ -10,10 +10,9 @@ import { focusTableCell } from '../liveTables';
 import { type Span } from '../composite';
 import { prepareTextInsertion } from '../insertion';
 import { documentBounds, documentScroller } from '../scrolling';
-import { findTextMatch, highlightTextMatch, markSourceOccurrence } from '../textSearch';
+import { highlightTextMatch, markSourceOccurrence } from '../textSearch';
 import { formatMarkdown } from '../formatMarkdown';
 import { prepareCitationInsertion } from '../citationInsertion';
-import { reviewTarget } from '../reviewTarget';
 import { setMarginMatch } from '../entities';
 import { normalizedMatches } from '../normalizedSearch';
 import { insertCapture } from '../captureDrop';
@@ -233,14 +232,8 @@ export function createEditorHandle({ view, outlineRef, spans, latest, writingAid
     findText: (query, direction) => {
       const v = view.current;
       if (!v) return;
-      const match = findTextMatch(v.state, query, direction);
       const outline = outlineRef.current;
-      const node =
-        match && outline
-          ? [...v.state.field(outline.field).nodes].reverse().find((n) => n.from <= match.from)
-          : null;
-      if (node && outline) outline.reveal(v, node.id, false);
-      highlightTextMatch(v, query, direction, false, match);
+      highlightTextMatch(v, query, direction, false, (match) => outline?.unfoldAt(v, match.from));
     },
     revealMatch(section, from, query, marker) {
       const v = view.current,
@@ -280,8 +273,6 @@ export function createEditorHandle({ view, outlineRef, spans, latest, writingAid
       return v.state.sliceDoc(s.from, s.to);
     },
     cursor: () => view.current?.state.selection.main.head || 0,
-    reviewTarget: () =>
-      view.current ? reviewTarget(view.current, spans.current, () => view.current) : null,
     passage() {
       const v = view.current;
       if (!v) return null;

@@ -151,6 +151,8 @@ pub struct Source {
     pub text: String,
     pub page: Option<i64>,
     pub matched: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
     pub score: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enrichment: Option<crate::enrichment::Enrichment>,

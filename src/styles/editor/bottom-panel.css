@@ -472,6 +472,13 @@
 .header-search-content:has(.structured-search:not(:empty)) > input {
   flex: none;
 }
+.palette-match-position {
+  flex: 0 1 auto;
+  padding: 0 6px;
+  color: var(--theme-secondary);
+  font: 11px/1.25 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
 .header-search-results {
   display: flex;
   align-items: center;

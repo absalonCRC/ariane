@@ -1,4 +1,5 @@
 import { detachWritingAids } from '../../project/writingAids';
+import { normalizedTerm } from '../../editor/normalizedSearch';
 import { emptyCatalog, changeCatalog, catalogContent } from '../../entities/model';
 import type { EntityCatalog, EntityOperation } from '../../contracts/entityIdentity';
 import type { SavedView } from '../../contracts/savedViews';
@@ -559,10 +560,18 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
   if (type === 'suggest')
     return previewSourceSuggestions(String(a.text), previewSources(p.path), Number(a.depth), !!a.allowEnd);
   if (type === 'search') {
-    const input = String(a.query).toLocaleLowerCase();
-    return previewSources(p.path).filter((source) =>
-      source.title.toLocaleLowerCase().includes(input) || source.text.toLocaleLowerCase().includes(input),
-    );
+    if (a.projectPath !== undefined && a.projectPath !== p.path) throw new Error('Le projet actif a changé.');
+    const query = String(a.query).trim();
+    const name = normalizedTerm(query);
+    if (!name) return [];
+    const input = query.toLocaleLowerCase();
+    const titles: Source[] = [], body: Source[] = [];
+    for (const source of previewSources(p.path)) {
+      if (normalizedTerm(source.title).includes(name) ||
+        source.aliases?.some(alias => normalizedTerm(alias) === name)) titles.push(source);
+      else if (!a.titlesOnly && source.text.toLocaleLowerCase().includes(input)) body.push(source);
+    }
+    return a.titlesOnly ? titles.slice(0, 20) : titles.concat(body);
   }
   if (['marginPins', 'pinSource', 'unpinSource'].includes(type)) {
     if (a.projectPath !== p.path) throw new Error('Le projet actif a changé.');

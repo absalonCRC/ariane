@@ -88,6 +88,8 @@ describe('aperçu du vault Ariane', () => {
     expect(await find(4)).toEqual([
       ['Léonie Morel', 100], ['Phare', 80], ['Lettres', 50], ['Gardien', 40],
     ]);
+    const suggestions = await request('suggest', { text: 'Leonie revient.', depth: 4, allowEnd: true });
+    expect(suggestions.map((source) => source.via)).toEqual([undefined, 'Léonie Morel', 'Léonie Morel', 'Phare']);
     expect(await find(0)).toEqual([['Léonie Morel', 100]]);
   });
 });

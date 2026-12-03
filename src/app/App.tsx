@@ -1,3 +1,5 @@
+import { marginFontSize } from '../contracts/settings';
+import type { SearchPosition } from '../editor/textSearch';
 import { useGoalProgress } from '../project/useGoalProgress';
 import { WritingLandmarks } from './writing/WritingLandmarks';
 import { WorkspaceMargin } from './writing/WorkspaceMargin';
@@ -191,10 +193,7 @@ function WorkspaceApp() {
   const controls = useWritingControls(workspace.surface, workspace.palette, workspace.setSurface);
   const [appRoot, setAppRoot] = useState<HTMLDivElement | null>(null);
   useChromeObstructions(appRoot, workspace.binder, workspace.historyMode);
-  useEffect(() => {
-    if (!workspace.searching) workspace.editor.current?.clearTextSearch();
-    else workspace.editor.current?.findText(workspace.searchQuery, 'first');
-  }, [workspace.palette, workspace.searchQuery, workspace.active, workspace.doc.generation]);
+  const [searchPosition, setSearchPosition] = useState<SearchPosition | null>(null);
   const {
     fail,
     doc,
@@ -334,7 +333,8 @@ function WorkspaceApp() {
       <div
         ref={setAppRoot}
         style={
-          { '--column-width': (doc.settings.columnWidth ?? 750) + 'px' } as React.CSSProperties
+          { '--column-width': (doc.settings.columnWidth ?? 750) + 'px',
+            '--margin-font-size': marginFontSize(doc.settings.marginFontSize) + 'px' } as React.CSSProperties
         }
         data-page={pageActive || undefined}
         data-macos-window={(native && navigator.platform.startsWith('Mac')) || undefined}
@@ -463,7 +463,8 @@ function WorkspaceApp() {
               noteCreate: createNote,
               entities: inlineEntities.batches,
               sourceVersion: workspace.sourceVersion,
-              searchQuery: searching ? workspace.searchQuery : undefined,
+              searchQuery: searching && !/^[#@/]/.test(workspace.searchQuery.trim()) ? workspace.searchQuery : undefined,
+              onSearchPosition: setSearchPosition,
               focusPreview: previewSettings ? controls.focusPreview : null,
               scrollPreview: previewSettings ? controls.scrollPreview : null,
               writingBranch: p.activeBranch ?? branches.state?.activeBranch ?? 'main',
@@ -710,6 +711,7 @@ function WorkspaceApp() {
             }}
           >
             <WorkspacePalette
+              position={searchPosition}
               mode={workspace.palette}
               project={p}
               manager={manager}

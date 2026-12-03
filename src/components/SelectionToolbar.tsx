@@ -14,6 +14,7 @@ import {
   PenLine,
 } from 'lucide-react';
 import type { MarkdownFormat } from '../editor/formatMarkdown';
+import type { SelectionFormats } from '../editor/selectionFormats';
 import { useContextMenuOpen } from './ContextMenu';
 import { placeSelectionPopover, type SelectionAnchor } from './selectionPopover';
 
@@ -54,6 +55,7 @@ export function SelectionToolbar({
 }
 
 export interface SelectionActionsProps {
+  formats?: SelectionFormats;
   onListen?: () => void;
   reading?: boolean;
   needsVoice?: boolean;
@@ -63,6 +65,7 @@ export interface SelectionActionsProps {
 }
 
 export function SelectionActions({
+  formats,
   onFormat,
   onListen,
   reading,
@@ -123,7 +126,13 @@ export function SelectionActions({
         </button>
       )}
       {actions.map(([format, label, Icon]) => (
-        <button key={format} type="button" aria-label={t(label)} onClick={() => onFormat(format)}>
+        <button key={format} type="button" aria-label={t(label)}
+          data-format-state={formats?.[format]}
+          aria-pressed={format === 'link' ? undefined : formats?.[format]}
+          aria-description={format === 'link' && formats?.link
+            ? t(formats.link === 'mixed' ? 'Sur une partie de la sélection' : 'Sur toute la sélection') : undefined}
+          title={formats?.[format] === 'mixed' ? t('{0} · sélection mixte', { 0: t(label) }) : t(label)}
+          onClick={() => onFormat(format)}>
           <Icon size={15} strokeWidth={1.6} />
         </button>
       ))}

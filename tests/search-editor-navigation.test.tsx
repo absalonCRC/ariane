@@ -20,11 +20,16 @@ it('navigates text matches by keyboard and circles only the chosen source occurr
   document.body.append(host);
   const root = createRoot(host),
     handle = createRef<EditorHandle>();
-  const text = 'La lune et encore la lune.';
+  const text = 'La lune et\nencore la lune.';
+  const position = vi.fn();
   const section = {
     id: 's',
     title: 'Texte',
     text,
+    outline: { version: 1, nodes: [
+      { id: 'parent', parent: null, start: 0 },
+      { id: 'child', parent: 'parent', start: text.indexOf('encore') },
+    ] },
     parent: null,
     kind: 'scene',
     position: 0,
@@ -44,6 +49,7 @@ it('navigates text matches by keyboard and circles only the chosen source occurr
             generation={1}
             settings={defaultSettings}
             searchQuery="lune"
+            onSearchPosition={position}
             onChange={vi.fn()}
             onVisible={vi.fn()}
             onWords={vi.fn()}
@@ -55,18 +61,25 @@ it('navigates text matches by keyboard and circles only the chosen source occurr
       ),
     );
     const input = host.querySelector('input')!;
+    const view = EditorView.findFromDOM(host.querySelector('.cm-editor')!)!;
+    await act(async () => view.dispatch({ selection: { anchor: 21, head: 25 } }));
     input.focus();
     await act(async () => handle.current!.findText('lune', 'first'));
     expect(document.activeElement).toBe(input);
-    const view = EditorView.findFromDOM(host.querySelector('.cm-editor')!)!;
     expect(view.state.selection.main.from).toBe(3);
+    expect(position).toHaveBeenLastCalledWith({ query: 'lune', index: 1, total: 2, singleScene: true });
     view.focus();
+    await act(async () => handle.current!.structure('fold'));
+    expect(host.querySelector('[aria-label="Déplier le passage"]')).toBeTruthy();
     await act(async () =>
       view.contentDOM.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
       ),
     );
     expect(view.state.selection.main.from).toBe(21);
+    expect(host.querySelector('[aria-label="Déplier le passage"]')).toBeNull();
+    expect(host.querySelectorAll('.cm-text-search-match.current')).toHaveLength(1);
+    expect(position).toHaveBeenLastCalledWith({ query: 'lune', index: 2, total: 2, singleScene: true });
     await act(async () =>
       view.contentDOM.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }),
@@ -84,6 +97,20 @@ it('navigates text matches by keyboard and circles only the chosen source occurr
     expect(host.querySelector('.cm-source-occurrence')).toBeNull();
     await act(async () => handle.current!.findText('lune', 'first'));
     expect(host.querySelectorAll('.cm-text-search-match')).toHaveLength(2);
+    await act(async () => view.dispatch({ changes: { from: text.length, insert: ' Lune.' } }));
+    expect(position).toHaveBeenLastCalledWith({ query: 'lune', index: 1, total: 3, singleScene: true });
+    await act(async () => view.dispatch({ changes: [
+      { from: 3, to: 7, insert: 'étoile\nLune' }, { from: 21, to: 25, insert: 'mer' },
+    ] }));
+    expect(position).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'lune', total: 2 }));
+    expect(host.querySelectorAll('.cm-text-search-match')).toHaveLength(2);
+    await act(async () => handle.current!.findText('et\nencore', 'first'));
+    expect(position).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'et\nencore', total: 1 }));
+    const newline = view.state.doc.toString().indexOf('et\nencore') + 2;
+    await act(async () => view.dispatch({ changes: { from: newline, to: newline + 1, insert: ' ' } }));
+    expect(position).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'et\nencore', total: 0 }));
+    await act(async () => handle.current!.findText('absent', 'first'));
+    expect(position).toHaveBeenLastCalledWith({ query: 'absent', index: 0, total: 0, singleScene: true });
   } finally {
     await act(async () => root.unmount());
     host.remove();

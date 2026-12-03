@@ -1,6 +1,6 @@
 import type { Section } from '../contracts/project';
 import { manuscriptSections } from '../project/tree';
-import { measureText } from '../editor/countMetrics';
+import { countWords } from '../editor/countMetrics';
 
 export interface WriterIdentity {
   name: string;
@@ -30,7 +30,7 @@ export function manuscriptSummary(sections: Section[]) {
     goalWords = 0,
     goals = 0;
   for (const scene of scenes) {
-    const count = measureText({ id: scene.id, version: scene.revision, text: scene.text }).words;
+    const count = countWords(scene.text);
     words += count;
     if ((!scene.goalUnit || scene.goalUnit === 'words') && Number.isFinite(scene.goal) && scene.goal > 0) {
       goal += scene.goal;

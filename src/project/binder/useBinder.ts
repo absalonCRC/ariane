@@ -327,6 +327,7 @@ export function useBinder(p: BinderProps) {
     drag,
     setDrag,
     drop,
+    dropPrefix: drop ? t({ inside: 'Dans', before: 'Avant', after: 'Après' }[drop.placement]) : '',
     setDrop,
     picked,
     setPicked,

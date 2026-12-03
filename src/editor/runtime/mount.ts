@@ -36,7 +36,7 @@ import { sceneHeadings } from '../sceneHeadings';
 import { smoothCaret } from '../smoothCaret';
 import { sectionDraft, type SectionDraft } from '../../project/draft';
 import { DocumentCounts } from '../counts';
-import { findTextMatch, highlightTextMatch, textSearchHighlight } from '../textSearch';
+import { highlightTextMatch, textSearchHighlight } from '../textSearch';
 import { matchContours } from '../matchContours';
 import { prepareCitationInsertion } from '../citationInsertion';
 import { captureDrop } from '../captureDrop';
@@ -326,12 +326,7 @@ export function mountEditor({
             const query = latest.current.searchQuery;
             if (!query?.trim() || v.composing) return false;
             const direction = key === 'ArrowUp' ? 'previous' : 'next';
-            const match = findTextMatch(v.state, query, direction);
-            const node = match
-              ? [...v.state.field(outline.field).nodes].reverse().find((n) => n.from <= match.from)
-              : null;
-            if (node) outline.reveal(v, node.id, false);
-            highlightTextMatch(v, query, direction, false, match);
+            highlightTextMatch(v, query, direction, false, (match) => outline.unfoldAt(v, match.from));
             return true;
           },
         })),
@@ -368,6 +363,15 @@ export function mountEditor({
       }), () => latest.current.onCaptureDrop?.()),
       options.current.of(immersiveWriting.of(!!latest.current.immersiveFocus)),
       EditorView.updateListener.of((u) => {
+        const search = u.state.field(textSearchHighlight);
+        if (search !== u.startState.field(textSearchHighlight)) {
+          latest.current.onSearchPosition?.(search?.text === undefined ? null : {
+            query: search.text,
+            index: search.index,
+            total: search.matches.length,
+            singleScene: u.state.field(mapping.field).length === 1,
+          });
+        }
         if (u.docChanged && latest.current.onWritingEdit) {
           latest.current.onWritingEdit(
             writingWordDelta(u.startState.doc, u.state.doc, u.changes),

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { titleContexts } from '../src/project/titleContexts';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -95,4 +96,16 @@ it('moves between editor occurrences immediately without displaying a result lis
     host.remove();
     panel.remove();
   }
+});
+
+it('disambiguates repeated section titles with the shortest ancestry after a rename', () => {
+  const sections = [
+    { id: 'n', title: 'Nord', parent: null }, { id: 's', title: 'Sud', parent: null },
+    { id: 'v1', title: 'Veille', parent: 'n' }, { id: 'v2', title: 'Veille', parent: 's' },
+    { id: 'a', title: 'Matin', parent: 'v1' }, { id: 'b', title: 'Matin', parent: 'v2' },
+    { id: 'c', title: 'Unique', parent: null },
+  ];
+  const contexts = titleContexts(sections, 'Livre', 'Sans titre');
+  expect([contexts.get('a'), contexts.get('b'), contexts.get('c')]).toEqual(['Nord › Veille', 'Sud › Veille', undefined]);
+  expect(titleContexts(sections.map(s => s.id === 'n' ? { ...s, title: 'Ouest' } : s), 'Livre', 'Sans titre').get('a')).toBe('Ouest › Veille');
 });

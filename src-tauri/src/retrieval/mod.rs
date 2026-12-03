@@ -106,21 +106,10 @@ fn search_inner(
         }
     }
     let normalized = parse::normalize(query.trim());
-    for (i, title) in data.titles.iter().enumerate() {
-        if title.contains(&normalized) {
-            let mut s = data.all[i].clone();
-            s.score = 8.;
-            hits.entry(s.id.clone()).and_modify(|hit| hit.score = hit.score.max(s.score))
-                .or_insert(s);
-        }
-    }
-    for (name, i) in data.aliases.iter().filter(|(name, _)| name == &normalized) {
-        let mut source = data.all[*i].clone();
-        source.score = 8.;
-        source.matched = Some(name.clone());
-        hits.entry(source.id.clone())
+    for (i, alias) in title_matches(data, &normalized) {
+        hits.entry(data.all[i].id.clone())
             .and_modify(|hit| hit.score = hit.score.max(8.))
-            .or_insert(source);
+            .or_insert_with(|| title_source(data, i, alias, &normalized));
     }
     if semantic {
         let vector = engine.try_lock().ok().and_then(|mut engine| {
@@ -170,11 +159,74 @@ fn search_inner(
         }
     }
 
-    let mut out: Vec<_> = hits.into_values().collect();
-    out.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.title.cmp(&b.title)));
-    out.truncate(20);
-    Ok(out)
+    Ok(best_text_matches(hits))
 }
+
+fn best_text_matches(hits: HashMap<String, Source>) -> Vec<Source> {
+    let mut out: Vec<_> = hits.into_values().collect();
+    out.sort_by(|a, b| {
+        b.score
+            .total_cmp(&a.score)
+            .then(a.title.cmp(&b.title))
+            .then(a.id.cmp(&b.id))
+    });
+    out.truncate(20);
+    out
+}
+
+pub fn search_titles(root: &Path, index: &Path, query: &str) -> Result<Vec<Source>> {
+    let normalized = parse::normalize(query.trim());
+    if normalized.is_empty() {
+        return Ok(Vec::new());
+    }
+    let snapshot = cache::snapshot(root, index, false)?;
+    let data = &snapshot.sources;
+    let mut matches: Vec<_> = title_matches(data, &normalized).collect();
+    let order = |a: &(usize, bool), b: &(usize, bool)| {
+        let (a, b) = (&data.all[a.0], &data.all[b.0]);
+        a.title.cmp(&b.title).then(a.id.cmp(&b.id))
+    };
+    if matches.len() > 20 {
+        matches.select_nth_unstable_by(20, order);
+        matches.truncate(20);
+    }
+    matches.sort_unstable_by(order);
+    Ok(matches
+        .into_iter()
+        .map(|(i, alias)| title_source(data, i, alias, &normalized))
+        .collect())
+}
+
+fn title_matches<'a>(
+    data: &'a cache::Sources,
+    normalized: &'a str,
+) -> impl Iterator<Item = (usize, bool)> + 'a {
+    // The catalog retains only unambiguous aliases, sorted by normalized name.
+    let alias = data
+        .aliases
+        .binary_search_by(|(name, _)| name.as_str().cmp(normalized))
+        .ok()
+        .map(|at| data.aliases[at].1);
+    data.titles.iter().enumerate().filter_map(move |(i, title)| {
+        if title.contains(normalized) {
+            Some((i, false))
+        } else if alias == Some(i) {
+            Some((i, true))
+        } else {
+            None
+        }
+    })
+}
+
+fn title_source(data: &cache::Sources, i: usize, alias: bool, normalized: &str) -> Source {
+    let mut source = data.all[i].clone();
+    source.score = 8.;
+    if alias {
+        source.matched = Some(normalized.to_owned());
+    }
+    source
+}
+
 pub fn suggest(
     root: &Path,
     index: &Path,
@@ -248,6 +300,7 @@ pub(crate) fn suggest_with_policy(
                 if (linked || tagged) && ids.insert(s.id.clone()) {
                     let mut s = s.clone();
                     s.matched = seed.matched.clone();
+                    s.via = Some(seed.title.clone());
                     s.score = if linked { 80. } else { 50. };
                     out.push(s);
                 }
@@ -264,6 +317,7 @@ pub(crate) fn suggest_with_policy(
                     if title == target && ids.insert(source.id.clone()) {
                         let mut s = source.clone();
                         s.matched = seed.matched.clone();
+                        s.via = Some(seed.title.clone());
                         s.score = 40.;
                         out.push(s);
                     }
@@ -323,7 +377,7 @@ mod tests {
         vaults::connect(&root, d.path(), vaults::VaultFolder::selected(&vault).unwrap(), None).unwrap();
         std::fs::write(
             vault.join("Tour.md"),
-            "---\ntitle: Tour\n---\nLa tour domine le quai.",
+            "---\ntitle: Tour\naliases: [Belvédère]\n---\nLa tour domine le quai.",
         )
         .unwrap();
         let index = d.path().join("index");
@@ -341,5 +395,9 @@ mod tests {
         let hits = search(&root, &index, &resources, &engine, "Tour", false).unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].score, 8.);
+        let aliases = search_titles(&root, &index, "belvedere").unwrap();
+        assert_eq!(aliases[0].id, hits[0].id);
+        assert!(search_titles(&root, &index, "quai").unwrap().is_empty());
+        assert_eq!(search(&root, &index, &resources, &engine, "quai", false).unwrap().len(), 1);
     }
 }

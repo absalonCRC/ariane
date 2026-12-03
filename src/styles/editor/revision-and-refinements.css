@@ -1,56 +1,3 @@
-.revision-panel {
-  padding: 3px 0 10px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--theme-line, #dedede);
-  color: var(--theme-muted, #777);
-  font: 10px var(--ui);
-}
-.revision-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-.revision-heading button,
-.revision-suggestion button {
-  padding: 6px 9px;
-  border-radius: 10px;
-  background: var(--theme-paper, #fff);
-  font: 10px var(--ui);
-}
-.revision-heading button:disabled {
-  opacity: 0.45;
-}
-.revision-message {
-  margin: 6px 0 0;
-  color: var(--theme-muted, #888);
-  line-height: 1.5;
-}
-.revision-suggestions {
-  display: grid;
-  gap: 7px;
-  max-height: 180px;
-  overflow: auto;
-  margin-top: 9px;
-}
-.revision-suggestion {
-  display: grid;
-  gap: 4px;
-}
-.revision-explanation {
-  line-height: 1.4;
-}
-.revision-suggestion button {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.revision-suggestion strong {
-  color: var(--theme-ink, #444);
-  font-weight: 600;
-}
-
 /* Réglages et repères discrets autour du manuscrit. */
 .manuscript-column {
   width: min(750px, calc(100% - 80px));
@@ -205,7 +152,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
   color: var(--theme-secondary, #555);
-  font: 12px/1.4 var(--ui);
+  font: calc(var(--margin-font-size, 11px) + 1px)/1.4 var(--ui);
 }
 .margin-source-item .margin-unpin {
   opacity: 0;
@@ -279,6 +226,13 @@
 .manuscript-note-link:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
+}
+.cm-entity[data-underline], .manuscript-note-link[data-underline] {
+  color: inherit;
+  text-decoration: underline solid color-mix(in srgb, var(--entity-color) 65%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-skip-ink: auto;
 }
 .cm-tooltip-autocomplete {
   font-family: var(--font-ui, sans-serif);

@@ -4,7 +4,7 @@ import type { Section } from '../contracts/project';
 import type { Source } from '../contracts/sources';
 import type { SaveState } from '../app/workspace/types';
 import type { VisibleText } from '../editor/Editor';
-import { passageKey, visibleSuggestionLines, type Passage, type SuggestionLine } from './passages';
+import { passageKey, visibleSuggestionLines, type SuggestionLine } from './passages';
 
 const cacheKey = (line: SuggestionLine) => JSON.stringify([line.section, line.signature]);
 
@@ -15,7 +15,7 @@ interface Entry {
   sources: Source[];
 }
 
-function sourcesAtDepth(block: Passage, entry: Entry | undefined, depth: number): Source[] {
+function sourcesAtDepth(block: SuggestionLine, entry: Entry | undefined, depth: number): Source[] {
   if (entry?.signature !== block.signature) return [];
   // Literal mentions are part of every level and can stay while the wider set refreshes.
   return entry.depth === depth
@@ -40,10 +40,14 @@ export function usePassageSuggestions(
     scope.current = path;
     cache.current.clear();
   }
-  const blocks = viewport ? visibleSuggestionLines(sections, viewport) : [];
-  const signature = JSON.stringify(blocks.map(cacheKey));
-  const positions = JSON.stringify(blocks.map((block) =>
-    [passageKey(block), block.from, block.to, block.lineOffset, block.lineEnd]));
+  const from = viewport?.from, text = viewport?.text;
+  const blocks = useMemo(
+    () => from === undefined || text === undefined ? [] : visibleSuggestionLines(sections, { from, text }),
+    [sections, from, text],
+  );
+  const signature = useMemo(() => JSON.stringify(blocks.map(cacheKey)), [blocks]);
+  const positions = useMemo(() => JSON.stringify(blocks.map((block) =>
+    [passageKey(block), block.from, block.to, block.lineOffset, block.lineIndex])), [blocks]);
   const [revision, setRevision] = useState(0);
   const latest = useRef(blocks);
   latest.current = blocks;

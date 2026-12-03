@@ -54,6 +54,20 @@ function setup(text = '', saved?: Outline, other?: string) {
 }
 
 describe('passages structurés dans le vrai état CodeMirror', () => {
+  it('keeps the next empty scene anchored after undo and a soft break', () => {
+    const s = setup('', undefined, '');
+    s.target.dispatch(s.target.state.update({ changes: { from: 0, to: 2, insert: '\na' } }));
+    s.select(0);
+    s.target.dispatch(s.target.state.update({ changes: { from: 1, to: 2, insert: '' } }));
+    expect(undo(s.target)).toBe(true);
+    s.outline.softBreak(s.target);
+
+    const [, next] = s.target.state.field(s.mapping.field);
+    expect(s.target.state.doc.toString()).toBe('\n\na');
+    expect(s.nodes().filter((node) => node.section === next.id).map((node) => node.from))
+      .toEqual([next.from]);
+  });
+
   it('undoes property edits and keeps both values when lines are joined', () => {
     const s = setup('A\nB', {
       version: 1,

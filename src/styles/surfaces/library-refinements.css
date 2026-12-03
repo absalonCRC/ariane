@@ -386,6 +386,7 @@
   outline-offset: -1px;
   background: var(--theme-hover, #e9e9e2);
 }
+.tree-drop-prefix { font-weight: 650; color: var(--ink); }
 .library-root-drop {
   min-height: 12px;
   font-size: 11px;

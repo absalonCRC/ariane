@@ -5,7 +5,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Source } from '../contracts/sources';
 import type { PanelOrigin } from '../components/useSharedPanel';
 import type { ProjectController } from '../project/useProject';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { native, request } from '../platform/client';
 import type { EntityBatch } from '../contracts/entities';
 import type { SelectedEntity } from './entityTypes';
@@ -39,16 +39,21 @@ export function useInlineEntities(
   const fetched = useRef(new Map<string, string>());
   // Continuous manuscripts may contain hundreds of scenes. Only request the
   // sections intersecting the editor's bounded visible sample.
-  let offset = 0;
-  const visible = workspace.viewport;
-  const scenes = workspace.scenes.filter((scene, index) => {
-    const from = offset;
-    offset += scene.text.length;
-    if (index < workspace.scenes.length - 1 && !scene.text.endsWith('\n\n')) offset += 2;
-    return visible
-      ? from <= visible.from + visible.text.length && offset >= visible.from
-      : index === 0;
-  });
+  const { scenes: manuscript } = workspace;
+  const visibleFrom = workspace.viewport?.from;
+  const visibleLength = workspace.viewport?.text.length ?? 0;
+  const scenes = useMemo(() => {
+    if (visibleFrom === undefined) return manuscript.slice(0, 1);
+    const visible: Section[] = [];
+    let offset = 0;
+    for (const [index, scene] of manuscript.entries()) {
+      if (offset > visibleFrom + visibleLength) break;
+      offset += scene.text.length;
+      if (index < manuscript.length - 1 && !scene.text.endsWith('\n\n')) offset += 2;
+      if (offset >= visibleFrom) visible.push(scene);
+    }
+    return visible;
+  }, [manuscript, visibleFrom, visibleLength]);
   const signature = scenes.map((s) => `${s.id}:${s.revision}`).join('|');
   useEffect(() => {
     fetched.current.clear();
@@ -227,11 +232,16 @@ export function useInlineEntities(
       setBusy(false);
     }
   }
-  return {
-    batches: batches.flatMap((batch) => {
-      const section = workspace.scenes.find((s) => s.id === batch.section);
+  const visibleBatches = useMemo(() => {
+    if (!batches.length) return [];
+    const scenes = new Map(manuscript.map((section) => [section.id, section]));
+    return batches.flatMap((batch) => {
+      const section = scenes.get(batch.section);
       return section ? [rebaseEntities(batch, section)] : [];
-    }),
+    });
+  }, [batches, manuscript]);
+  return {
+    batches: visibleBatches,
     selected,
     busy,
     error: error || analysisError,

@@ -109,6 +109,7 @@ pub fn parse(vault: &str, path: &str, raw: &str) -> Source {
         text,
         page: None,
         matched: None,
+        via: None,
         score: 0.,
         enrichment: None,
     }

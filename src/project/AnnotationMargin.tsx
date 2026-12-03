@@ -8,7 +8,7 @@ import { SourceBrowser } from '../sources/Browser';
 import type { Source } from '../contracts/sources';
 import type { AnnotationTarget } from './annotations';
 import type { Dispatch, SetStateAction } from 'react';
-import type { ManuscriptMatch } from '../app/projectSearch';
+import type { ManuscriptLocation } from '../sources/occurrences';
 import type { ProjectController } from './useProject';
 import { localizeMessage, t, useLocale } from '../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -26,7 +26,7 @@ export interface AnnotationInput {
   doc: ProjectController;
   setAnnotationTarget: Dispatch<SetStateAction<AnnotationTarget | null>>;
   setAnnotationsOpen: Dispatch<SetStateAction<boolean>>;
-  locateSourceMatch: (hit: ManuscriptMatch, matched: string) => Promise<void>;
+  locateSourceMatch: (hit: ManuscriptLocation, matched: string) => Promise<void>;
 }
 export function Annotations({
   workspace: w,
@@ -284,12 +284,8 @@ export function Annotations({
                                 anchor &&
                                 w.locateSourceMatch(
                                   {
-                                    key: a.id,
                                     section: anchor.section,
-                                    title: '',
                                     from: anchor.from,
-                                    to: anchor.from + end.quote.length,
-                                    excerpt: end.quote,
                                   },
                                   end.quote,
                                 )

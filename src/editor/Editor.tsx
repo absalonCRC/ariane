@@ -13,12 +13,13 @@ import { createEditorHandle } from './runtime/commands';
 import { paintRevision } from './runtime/revision';
 import type { EditorHandle, EditorProps as Props } from './types';
 import { setNoteLinkData } from './noteLinks';
+import { selectionFormats } from './selectionFormats';
 import { refreshSmartTags } from './smartTags';
 import { entityMarks, setEntityMarks } from './entities';
 import type { SelectedEntity } from '../enrichment/entityTypes';
 import { t, useLocale } from '../i18n';
 import { editorPhrases } from '../i18n/editor';
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { EditorState, Compartment } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { type Span } from './composite';
@@ -169,6 +170,10 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     [props.projectPath, props.generation, props.sections.map((s) => s.id).join(':')],
   );
   const annotationEntries = props.selectionTools?.annotations?.entries;
+  useEffect(() => {
+    if (props.searchQuery) handle.findText(props.searchQuery, 'first');
+    else handle.clearTextSearch();
+  }, [props.searchQuery, props.generation, props.projectPath, sceneKey]);
   useEffect(() => {
     const passages = annotationEntries?.filter(({ annotation }) => !annotation.margin);
     view.current?.dispatch({ effects: updateAnnotationMarkers.of(passages ?? []) });
@@ -343,8 +348,12 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     props.generation,
     props.sections.map((section) => section.id).join(':'),
   ]);
+  const selectionState = (anchor || panelOpen.current) && view.current?.state;
+  const formats = useMemo(() => selectionState ? selectionFormats(selectionState) : undefined,
+    [selectionState && selectionState.doc, selectionState && selectionState.selection]);
   const actions: SelectionActionsProps | undefined = props.selectionTools && {
     ...props.selectionTools,
+    formats,
     onFormat: (format) => { closeAid(); handle.format(format); },
     onTry: () => writingAid('trial-start'),
     onAnnotate: props.selectionTools.annotations ? () => {

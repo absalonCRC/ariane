@@ -1,3 +1,4 @@
+import { MarginTextSize } from '../components/MarginTextSize';
 import { WritingGoals } from '../components/WritingGoals';
 import { useRuntimeModels } from './runtimeModels';
 import { RuntimeModuleSettings } from './RuntimeModuleSettings';
@@ -275,6 +276,7 @@ export function Preferences({
                       onChange={(e) => onChange({ fontSize: +e.target.value })}
                     />
                   </label>
+                  <MarginTextSize value={value} onChange={onChange} />
                   <ReadingComfort value={value} onChange={onChange} />
                 </section>
               </div>

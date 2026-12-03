@@ -75,10 +75,16 @@ pub(super) fn handle(
             enrichment::decorate(&root, &index, &mut sources)?;
             json(sources)
         }
-        Request::Search { query } => {
+        Request::Search { query, project_path, titles_only } => {
+            if project_path.as_deref().is_some_and(|path| Path::new(path) != root) {
+                return Err("Le projet actif a changé.".into());
+            }
             let _priority = state.memory_activity.foreground();
-            let mut sources =
-                retrieval::search(&root, &index, &state.resources, &state.engine, &query, true)?;
+            let mut sources = if titles_only {
+                retrieval::search_titles(&root, &index, &query)?
+            } else {
+                retrieval::search(&root, &index, &state.resources, &state.engine, &query, true)?
+            };
             enrichment::decorate(&root, &index, &mut sources)?;
             json(sources)
         }

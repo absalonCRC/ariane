@@ -299,6 +299,9 @@ pub enum Request {
     },
     Search {
         query: String,
+        project_path: Option<String>,
+        #[serde(default)]
+        titles_only: bool,
     },
     Source {
         id: String,

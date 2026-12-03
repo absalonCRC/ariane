@@ -1,63 +1,7 @@
 {
-  "Sélectionne un passage de 800 caractères maximum.": [
-    "Select a passage of up to 800 characters.",
-    "Selecciona un pasaje de 800 caracteres como máximo."
-  ],
-  "Le texte a changé ; relance la révision.": [
-    "The text has changed; run the revision again.",
-    "El texto ha cambiado; vuelve a ejecutar la revisión."
-  ],
-  "Les moteurs de révision sont indisponibles.": [
-    "Revision engines are unavailable.",
-    "Los motores de revisión no están disponibles."
-  ],
-  "Un des moteurs est indisponible ; résultats partiels.": [
-    "One engine is unavailable; partial results.",
-    "Uno de los motores no está disponible; resultados parciales."
-  ],
-  "Aucune suggestion disponible pour ce passage.": [
-    "No suggestions available for this passage.",
-    "No hay sugerencias para este pasaje."
-  ],
-  "La révision locale est indisponible.": [
-    "Local revision is unavailable.",
-    "La revisión local no está disponible."
-  ],
-  "Correction appliquée.": [
-    "Correction applied.",
-    "Corrección aplicada."
-  ],
-  "Révision locale": [
-    "Local revision",
-    "Revisión local"
-  ],
-  "Analyse…": [
-    "Analysing…",
-    "Analizando…"
-  ],
-  "Réviser le passage": [
-    "Review passage",
-    "Revisar el pasaje"
-  ],
-  "Réviser la sélection ou la ligne active (800 caractères maximum)": [
-    "Review selection or active line (up to 800 characters)",
-    "Revisar la selección o la línea activa (800 caracteres como máximo)"
-  ],
-  "Moteurs locaux indisponibles.": [
-    "Local engines unavailable.",
-    "Motores locales no disponibles."
-  ],
-  "IA locale": [
-    "Local AI",
-    "IA local"
-  ],
-  "Appliquer cette suggestion": [
-    "Apply this suggestion",
-    "Aplicar esta sugerencia"
-  ],
-  "Suggestions de révision": [
-    "Revision suggestions",
-    "Sugerencias de revisión"
+  "via {0}": [
+    "via {0}",
+    "a través de {0}"
   ],
   "Répétition rapprochée de « {0} ».": [
     "“{0}” repeated nearby.",

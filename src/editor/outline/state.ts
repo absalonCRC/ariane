@@ -30,6 +30,7 @@ export interface OutlineSession {
   nodes: OutlineEntry[];
   folded: ReadonlySet<string>;
   changedSections: ReadonlySet<string>;
+  validateRestored: boolean;
 }
 function changesLines(tr: Transaction) {
   let changed = false;
@@ -81,12 +82,29 @@ export function outlineEditor(
     },
   });
   const field = StateField.define<OutlineSession>({
-    create: () => ({ nodes: initial, folded: new Set(initial.filter(n => savedFolds.includes(n.id)).map(n => n.id)), changedSections: new Set() }),
+    create: () => ({
+      nodes: initial,
+      folded: new Set(initial.filter((node) => savedFolds.includes(node.id)).map((node) => node.id)),
+      changedSections: new Set(),
+      validateRestored: false,
+    }),
     update(value, tr) {
       let nodes = value.nodes;
       const replacement = tr.effects.find((e) => e.is(replace));
+      const historyRestore = tr.isUserEvent('undo') || tr.isUserEvent('redo');
+      const touched = tr.docChanged
+        ? touchedSpans(tr.startState.field(sectionField), tr.changes)
+        : undefined;
+      const structural = tr.docChanged && (!!tr.annotation(splitIntent) || changesLines(tr));
       if (replacement) nodes = replacement.value;
-      else if (tr.docChanged) nodes = mapChanges(value.nodes, tr);
+      else if (touched) {
+        // History may restore a snapshot mapped through later cross-scene changes.
+        const affected =
+          structural && (value.validateRestored || historyRestore)
+            ? new Set(tr.startState.field(sectionField).map((span) => span.id))
+            : touched;
+        nodes = mapChanges(value.nodes, tr, affected, structural);
+      }
       let folded = value.folded;
       for (const effect of tr.effects)
         if (effect.is(fold)) {
@@ -94,8 +112,8 @@ export function outlineEditor(
           if (effect.value.folded) (folded as Set<string>).add(effect.value.id);
           else (folded as Set<string>).delete(effect.value.id);
         }
-      if (nodes === value.nodes && folded === value.folded) return value;
-      const changedSections = touchedSpans(tr.startState.field(sectionField), tr.changes);
+      if (!tr.docChanged && !historyRestore && nodes === value.nodes && folded === value.folded) return value;
+      const changedSections = touched ?? new Set<string>();
       if (replacement) {
         const oldSpans = new Map(tr.startState.field(sectionField).map((s) => [s.id, s]));
         const newSpans = new Map(tr.state.field(sectionField).map((s) => [s.id, s]));
@@ -118,7 +136,12 @@ export function outlineEditor(
         }
         for (const node of previous.values()) changedSections.add(node.section);
       }
-      return { nodes, folded, changedSections };
+      return {
+        nodes,
+        folded,
+        changedSections,
+        validateRestored: !!replacement || (!structural && (historyRestore || value.validateRestored)),
+      };
     },
   });
   // Cache only the current node array: undo history must not retain extra indexes.
@@ -185,12 +208,17 @@ export function outlineEditor(
     const nodes = state.field(field).nodes;
     return entryIn(nodes, scene.id, pos);
   };
-  function mapChanges(previous: OutlineEntry[], tr: Transaction): OutlineEntry[] {
+  function mapChanges(
+    previous: OutlineEntry[],
+    tr: Transaction,
+    touched: ReadonlySet<string>,
+    structural: boolean,
+  ): OutlineEntry[] {
     const spans = tr.state.field(sectionField);
     const oldSpans = tr.startState.field(sectionField);
     const intent = tr.annotation(splitIntent);
     // Ordinary typing cannot change parentage or passage starts relative to lines.
-    if (!changesLines(tr) && !intent) {
+    if (!structural) {
       let first = Infinity;
       tr.changes.iterChangedRanges((from) => {
         first = Math.min(first, from);
@@ -211,21 +239,26 @@ export function outlineEditor(
           mapped[i] = { ...node, from };
         }
       }
-      return mapped ?? previous.slice();
+      return mapped ?? previous;
+    }
+    const indexed = indexNodes(previous);
+    const changedNodes: OutlineEntry[] = [];
+    for (const id of touched) {
+      for (const node of indexed.bySection.get(id) ?? []) changedNodes.push(node);
     }
     const removed = new Set<string>();
     const merged = new Map<string, string>();
     tr.changes.iterChangedRanges((from, to) => {
       if (to > from) {
         const owner = entryIn(previous, sectionAt(oldSpans, from).id, from);
-        for (const n of previous)
+        for (const n of changedNodes)
           if (n.from > from && n.from <= to) {
             removed.add(n.id);
             if (owner.section === n.section) merged.set(n.id, owner.id);
           }
       }
     });
-    const nodes = previous
+    const nodes = changedNodes
       .filter((n) => !removed.has(n.id))
       .map((n) => ({
         ...n,
@@ -234,7 +267,7 @@ export function outlineEditor(
     const occupied = new Set(nodes.map((node) => `${node.section}:${node.from}`));
     const spansById = new Map(spans.map((span) => [span.id, span]));
     if (intent?.before) {
-      const original = previous.find((n) => n.id === intent.before)!;
+      const original = indexed.byId.get(intent.before)!;
       nodes.push({
         ...original,
         id: crypto.randomUUID(),
@@ -252,7 +285,7 @@ export function outlineEditor(
           const position = `${section.id}:${from}`;
           if (from > section.to || occupied.has(position)) continue;
           occupied.add(position);
-          const hasChildren = origin && indexNodes(previous).parents.has(origin.id);
+          const hasChildren = origin && indexed.parents.has(origin.id);
           nodes.push({
             id: crypto.randomUUID(),
             ...(origin?.tagIds?.length ? { tagIds: origin.tagIds } : {}),
@@ -269,7 +302,7 @@ export function outlineEditor(
           });
         }
       });
-    const byId = new Map(previous.map((n) => [n.id, n]));
+    const byId = indexed.byId;
     for (const [removedId, ownerId] of merged) {
       const owner = nodes.find((n) => n.id === ownerId);
       const tags = byId.get(removedId)?.tagIds;
@@ -282,7 +315,12 @@ export function outlineEditor(
       if (own) own.push(node);
       else bySection.set(node.section, [node]);
     }
-    return spans.flatMap((span) => {
+    return spans.flatMap((span, i) => {
+      if (!touched.has(span.id)) {
+        const own = indexed.bySection.get(span.id)!;
+        const shift = span.from - oldSpans[i].from;
+        return shift ? own.map((node) => ({ ...node, from: node.from + shift })) : own;
+      }
       const own = (bySection.get(span.id) ?? [])
         .filter((n) => n.from >= span.from && n.from <= span.to)
         .sort((a, b) => a.from - b.from);
@@ -390,13 +428,12 @@ export function outlineEditor(
   const enter: StateCommand = (target) => {
     const { state, dispatch } = target,
       selection = state.selection.main;
-    const node = entryAt(state, selection.from),
-      nodes = state.field(field).nodes;
-    const branch = subtree(nodes, node.id);
-    const own = nodes.filter((n) => n.section === node.section);
-    const index = own.findIndex((n) => n.id === node.id);
+    const node = entryAt(state, selection.from);
+    const own = index(state).bySection.get(node.section)!;
+    const branch = subtree(own, node.id);
+    const nodeIndex = own.indexOf(node);
     const span = state.field(sectionField).find((s) => s.id === node.section)!;
-    const end = own[index + 1]?.from !== undefined ? own[index + 1].from - 1 : span.to;
+    const end = own[nodeIndex + 1]?.from !== undefined ? own[nodeIndex + 1].from - 1 : span.to;
     if (
       selection.empty &&
       branch.length > 1 &&
@@ -588,6 +625,17 @@ export function outlineEditor(
     return tr;
   });
   const extensions: Extension = [field, selectionAnchor, inversion, protectHidden];
+  function unfoldAncestors(state: EditorState, node: OutlineEntry) {
+    const effects: StateEffect<unknown>[] = [];
+    const { folded } = state.field(field);
+    const { byId } = index(state);
+    let parent = node.parent;
+    while (parent) {
+      if (folded.has(parent)) effects.push(fold.of({ id: parent, folded: false }));
+      parent = byId.get(parent)?.parent ?? null;
+    }
+    return effects;
+  }
   return {
     setProperty(
       target: Parameters<StateCommand>[0],
@@ -664,15 +712,15 @@ export function outlineEditor(
       );
       return true;
     },
+    unfoldAt(target: EditorView, position: number) {
+      if (!target.state.field(field).folded.size) return;
+      const effects = unfoldAncestors(target.state, entryAt(target.state, position));
+      if (effects.length) target.dispatch({ effects, annotations: Transaction.addToHistory.of(false) });
+    },
     reveal(target: EditorView, id: string, focus = true) {
       const node = index(target.state).byId.get(id);
       if (!node) return false;
-      const effects: StateEffect<unknown>[] = [];
-      let parent = node.parent;
-      while (parent) {
-        effects.push(fold.of({ id: parent, folded: false }));
-        parent = index(target.state).byId.get(parent)?.parent ?? null;
-      }
+      const effects = unfoldAncestors(target.state, node);
       effects.push(EditorView.scrollIntoView(node.from, { y: 'center' }));
       target.dispatch({
         effects,
