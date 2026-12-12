@@ -188,7 +188,8 @@ export function WorkspaceDialogs({
         {surface === 'prepare' && selected && (
           <Preparation
             onNoteActivity={workspace.activity.record}
-            key={selected.id}
+            key={JSON.stringify([p.path, selected.id])}
+            projectPath={p.path}
             section={selected}
             onClose={close}
             onSave={update}
@@ -212,7 +213,7 @@ export function WorkspaceDialogs({
             <button
               onClick={() => {
                 close();
-                void doc.flush().then(() => setNewProject(true));
+                void doc.flush().then(() => setNewProject(true)).catch(fail);
               }}
             >
               {t('Créer un projet')}
@@ -233,7 +234,7 @@ export function WorkspaceDialogs({
                 {t('Ouvrir un dossier…')}
               </button>
             )}
-            <ProjectCatalog onOpen={workspace.openProject} onError={fail} />
+            <ProjectCatalog currentPath={p.path} onOpen={workspace.openProject} onError={fail} />
           </Dialog>
         )}
       </Presence>

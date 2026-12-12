@@ -1,4 +1,5 @@
 import { Presence } from '../../components/Presence';
+import { useRef } from 'react';
 import type { Project } from '../../contracts/project';
 import type { NoteActivityController } from '../../notes/useNoteActivity';
 import type { ProjectController } from '../../project/useProject';
@@ -61,6 +62,8 @@ export function WorkspaceSourcePanels({
   onSourceChanged,
   onRevealAnnotations,
 }: Props) {
+  const current = useRef({ active, card });
+  current.current = { active, card };
   return (
     <>
       <Presence kind="anchored">
@@ -79,24 +82,30 @@ export function WorkspaceSourcePanels({
             top={card.top}
             onClose={() => setCard(null)}
             onRead={() => void read(card.source)}
-            onAssociate={() =>
+            onAssociate={() => {
+              if (!active) return;
               void request('associate', {
-                section: active!,
+                projectPath: p.path,
+                section: active,
                 id: card.source.id,
                 payload: card.source,
+                ifAbsent: true,
               })
-                .then(() => {
-                  void record({
-                    kind: 'associated',
-                    title: card.source.title,
-                    sourceId: card.source.id,
-                    section: active,
-                  });
+                .then((inserted) => {
+                  if (inserted)
+                    void record({
+                      kind: 'associated',
+                      title: card.source.title,
+                      sourceId: card.source.id,
+                      section: active,
+                    });
+                  if (doc.ref.current?.path !== p.path || current.current.active !== active ||
+                      current.current.card !== card) return;
                   setCard(null);
                   onAssociated();
                 })
-                .catch(fail)
-            }
+                .catch(fail);
+            }}
             onCite={(s, t) => void cite(s, t)}
           />
         )}

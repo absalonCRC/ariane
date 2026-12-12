@@ -115,16 +115,6 @@
   height: calc(100vh - 220px);
   border: 0;
 }
-.attachment {
-  max-width: 100%;
-  height: auto;
-}
-.reader.source-search h2 {
-  margin-top: 20px;
-}
-.source-search .command-search {
-  margin-top: 35px;
-}
 .search-result {
   display: block;
   text-align: left;

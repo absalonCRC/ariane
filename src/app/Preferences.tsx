@@ -304,7 +304,7 @@ export function Preferences({
               </p>}
               <div className="settings-columns">
                 <section className="settings-group">
-                  <h3>{t('Ce projet')}</h3>
+                  <h3>{t('Manuscrit')}</h3>
                   <WritingModes value={value} onChange={onChange} />
                   {value.typewriter && (
                     <label className="preference-toggle">

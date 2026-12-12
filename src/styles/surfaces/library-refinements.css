@@ -446,36 +446,6 @@
   color: var(--theme-quiet, #999);
   font-size: 10px;
 }
-.library-result {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  text-align: left;
-  gap: 5px;
-  width: 100%;
-  padding: 12px 6px;
-  border-bottom: 1px solid var(--theme-hover, #e9e9e9);
-  overflow-wrap: anywhere;
-}
-.library-result strong {
-  font-family: var(--literary);
-  font-size: 18px;
-  font-weight: 500;
-}
-.library-result small {
-  font-size: 10px;
-  color: var(--theme-muted, #777);
-}
-.library-result p {
-  font-size: 12px;
-  line-height: 1.5;
-  margin: 0;
-  color: var(--theme-secondary, #666);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
 .library-pagination {
   display: flex;
   align-items: center;
@@ -523,7 +493,6 @@
 .welcome {
   gap: 28px;
 }
-.library-search .hint,
 .source-browser .hint,
 .project-catalog .hint {
   font-size: 11px;

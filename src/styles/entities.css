@@ -142,14 +142,6 @@
   align-items: end;
   gap: 10px;
 }
-.structured-filter-status {
-  position: relative;
-  max-width: 660px;
-  margin: 0 auto;
-  padding: 8px 24px;
-  color: var(--workspace-muted);
-  font: 12px var(--ui);
-}
 .shortcut-settings [data-command] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 4.5em;

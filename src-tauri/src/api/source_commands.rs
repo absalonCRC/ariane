@@ -127,11 +127,24 @@ pub(super) fn handle(
             json(visible_margin_pins(&root, &index, &section)?)
         }
         Request::Associate {
+            project_path,
             section,
             id,
             payload,
-        } => json(project::links::associate(&root, &section, &id, payload)?),
-        Request::Links { section } => json(project::links::links(&root, &section)?),
+            if_absent,
+        } => {
+            if project_path.as_deref().is_some_and(|path| Path::new(path) != root) {
+                return Err("Le projet actif a changé.".into());
+            }
+            let written = project::links::associate(&root, &section, &id, payload, if_absent)?;
+            json(if_absent.then_some(written))
+        }
+        Request::Links { project_path, section } => {
+            if project_path.as_deref().is_some_and(|path| Path::new(path) != root) {
+                return Err("Le projet actif a changé.".into());
+            }
+            json(project::links::links(&root, &section)?)
+        }
         Request::Cite { id, payload } => {
             project::links::cite(&root, &id, payload)?;
             Ok(json!(true))

@@ -397,14 +397,12 @@
   padding-left: 26px;
   border-left: 1px solid var(--line);
 }
-.merge-prose-pair h4,
-.merge-result h4 {
+.merge-prose-pair h4 {
   font: 12px var(--ui);
   color: var(--workspace-muted);
   margin: 20px 0 10px;
 }
 .merge-prose-pair p,
-.merge-result p,
 .merge-origin p {
   font: 21px/1.7 var(--literary);
   white-space: pre-wrap;

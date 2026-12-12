@@ -436,11 +436,6 @@ input[type='range'] {
   width: 100%;
   margin: 0;
 }
-.settings-control .settings .range-labels {
-  grid-column: 2;
-  margin-top: -3px;
-  font-size: 9px;
-}
 .settings-control .settings .check-label input {
   margin: 0 0 0 auto;
   accent-color: var(--workspace-accent);

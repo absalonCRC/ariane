@@ -28,7 +28,7 @@ function LibraryFrame({
   return embedded ? (
     <div className="embedded-library">{children}</div>
   ) : (
-    <Dialog title={t('Sources du projet')} onClose={onClose} wide>
+    <Dialog title={t('Sources du projet')} onClose={onClose}>
       {children}
     </Dialog>
   );

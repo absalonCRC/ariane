@@ -249,6 +249,14 @@ Le listener CodeMirror de `editor/runtime/mount` émet `onWritingEdit` uniquemen
 
 ## Pages intégrées et rythme d’interface
 
+La palette de commandes et la recherche de sections partagent une liste verticale. Les flèches déplacent la sélection et la liste défile pour garder le résultat actif en vue. Le focus reste dans le champ.
+
+Quand la lecture continue ne contient qu’une scène, le changement de mode conserve la même instance de CodeMirror. Les titres intégrés au manuscrit et leurs smart-tags sont recalculés pour le mode courant. Les titres et les passages partagent le cache des tags de section de l’éditeur. Sans tag, aucune table de correspondance des sections n’est construite pour cette recherche. En lecture d’une seule scène, le titre modifiable au-dessus du texte porte les tags.
+
+Dans Préparation, le dialogue compare les titres et les textes des fiches liées avec leur dernier état confirmé. Chaque modification réussie donne lieu à un événement « Note modifiée ». Après un échec partiel, un nouvel essai conserve les écritures déjà confirmées.
+
+Les appels `links` et `associate` indiquent le projet attendu avec `projectPath`. Depuis une fiche, `associate` avec `ifAbsent` renvoie un booléen qui indique si le lien a été créé. Réassocier la fiche ouvre la copie existante. Seule la création du lien émet « Note associée ». L’écriture explicite de Préparation conserve le comportement de mise à jour et la réponse `null`. L’épinglage sur Mac conserve aussi le contenu des fiches déjà liées.
+
 À 760 px de large et en dessous, le classeur se superpose à la zone centrale. Le manuscrit garde sa largeur et reste monté. La page centrale, le manuscrit et les outils d’écriture deviennent inertes pendant l’ouverture du volet superposé. La sélection d’une scène ou d’une capture ferme le volet. Échap dans le volet rend le focus à son chevron. L’ouverture de Versions ou d’une autre page intégrée replie le volet lorsqu’il est superposé.
 
 La recherche structurée agrandit le panneau au-dessus du champ de recherche pour montrer les suggestions, les vues enregistrées et leur formulaire. En fenêtre étroite, recherche, profondeur, réglages et compteur ont des emplacements fixes. Les options du compteur s’ouvrent au-dessus du pied de page. La navigation vers un résultat laisse le manuscrit accessible. Les réglages, les conflits et le déclenchement des raccourcis tiennent compte des commandes disponibles sur la plateforme.

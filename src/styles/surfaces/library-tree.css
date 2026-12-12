@@ -31,7 +31,7 @@
   font-weight: 400;
   white-space: nowrap;
 }
-.sidebar-projects .catalog-open[aria-current='page'] strong {
+.catalog-open[aria-current='page'] strong {
   text-decoration: underline;
   text-decoration-color: var(--theme-line-strong, #c5c5c5);
   text-underline-offset: 4px;
@@ -117,12 +117,6 @@
 .binder .tree-row[data-active='true'] :is(.tree-title, .tree-type-icon),
 .binder .tree-row[data-active-within='true'] :is(.tree-title, .tree-type-icon) {
   color: color-mix(in srgb, var(--library-active) 65%, var(--ink));
-}
-.tree-work-marker {
-  flex: 0 0 16px;
-  color: var(--theme-muted, #777);
-  display: flex;
-  align-items: center;
 }
 .binder .tree-row[data-excluded='true'] .tree-title {
   font-style: italic;

@@ -243,11 +243,6 @@
   .profile-statistics div {
     min-width: 80px;
   }
-  .profile-screen .workspace-screen-header {
-    align-items: flex-start;
-    gap: 18px;
-    flex-wrap: wrap;
-  }
 }
 
 .writing-calendar {

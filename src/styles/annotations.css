@@ -8,8 +8,7 @@
 .annotation-margin .annotation-quote { display: block; max-width: 100%; text-align: left; font: inherit; opacity: .7; }
 .annotation-filter { display: flex; align-items: center; gap: 6px; margin: 15px 0; }
 .annotation-margin input[type=checkbox] { width: auto; }
-.import-items, .replace-preview { max-height: 30vh; overflow: auto; }
-.replace-preview input[type=checkbox] { width: auto; }
+.import-items { max-height: 30vh; overflow: auto; }
 
 .spoken-word { text-decoration: underline; text-decoration-thickness: .1em; text-underline-offset: .19em; }
 .passage-actions { display: flex; flex-wrap: wrap; gap: 6px; }

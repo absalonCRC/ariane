@@ -46,6 +46,7 @@ export function TagFilterView({
     () => projected ?? taggedPassages(project, tag.id),
     [project, tag.id, projected],
   );
+  const sectionCount = new Set(passages.map((p) => p.section)).size;
   const close = useRef<HTMLButtonElement>(null);
   const table = useMemo(
     () => (mode === 'table' ? tagTableProjection(project, passages, batches) : null),
@@ -88,8 +89,8 @@ export function TagFilterView({
           {t('{0} passage{1} dans {2} texte{3}', {
             0: passages.length,
             1: passages.length === 1 ? '' : 's',
-            2: new Set(passages.map((p) => p.section)).size,
-            3: new Set(passages.map((p) => p.section)).size === 1 ? '' : 's',
+            2: sectionCount,
+            3: sectionCount === 1 ? '' : 's',
           })}
         </p>
         <p className="hint">

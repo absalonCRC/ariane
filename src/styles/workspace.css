@@ -20,23 +20,6 @@
 .workspace-screen::backdrop {
   background: var(--workspace-paper);
 }
-.workspace-screen-header {
-  display: flex;
-  align-items: center;
-  gap: 38px;
-  padding: 68px 36px 24px;
-  border-bottom: 1px solid var(--line);
-  flex-shrink: 0;
-}
-.workspace-screen-header h1 {
-  font: 30px/1.1 var(--literary);
-  margin: 0;
-}
-.workspace-screen-header p {
-  color: var(--workspace-muted);
-  font-size: 12px;
-  margin: 7px 0 0;
-}
 .workspace-return {
   padding-left: 0;
   gap: 9px;
@@ -286,20 +269,6 @@
   border-radius: 0;
   color: var(--ink);
 }
-.history-filter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  margin: 0;
-  color: var(--workspace-muted);
-}
-.history-filter input {
-  width: 12px;
-  height: 12px;
-  margin: 0;
-  accent-color: var(--library-active);
-}
 .history-comparison {
   flex: 1;
   display: flex;
@@ -502,10 +471,6 @@
   border-bottom: 1px solid var(--line);
 }
 @media (max-width: 850px) {
-  .workspace-screen-header {
-    padding: 64px 20px 18px;
-    gap: 22px;
-  }
   .settings-workspace {
     grid-template-columns: 170px minmax(0, 1fr);
   }
@@ -563,14 +528,6 @@
   gap: 8px;
   padding: 11px 0;
   border-radius: 0;
-}
-.version-change-navigation {
-  display: flex;
-  gap: 12px;
-}
-.version-change-navigation button {
-  padding: 6px 0;
-  font-size: 11px;
 }
 .version-settings .version-filter {
   display: flex;
@@ -648,10 +605,4 @@
 .app[data-focus='true'] .editor-host .cm-scroller {
   margin-left: 0;
   width: 100%;
-}
-.history-auto-hint {
-  flex-shrink: 0;
-  margin: 4px 4px 12px;
-  color: var(--workspace-muted);
-  font: 12px/1.5 var(--ui);
 }

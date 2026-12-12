@@ -4,6 +4,21 @@ import { request } from '../src/platform/client';
 
 beforeEach(() => localStorage.clear());
 
+it('preserves edits to the project copy when a source is associated again', async () => {
+  const p = await request('create', { path: 'browser:linked', name: 'Linked' });
+  const link = { projectPath: p.path, section: p.sections[0].id, id: 'note' };
+  const original = { id: link.id, text: 'Original' };
+  const attach = () => request('associate', { ...link, payload: original, ifAbsent: true });
+  expect(await attach()).toBe(true);
+  const edited = { ...original, text: 'Project draft' };
+  await request('associate', { ...link, payload: edited });
+  expect(await attach()).toBe(false);
+  expect(await request('links', link)).toEqual([edited]);
+  await request('create', { path: 'browser:other', name: 'Other' });
+  await expect(attach()).rejects.toThrow();
+  await expect(request('links', link)).rejects.toThrow();
+});
+
 it('keeps the open manuscript after a failed open or a duplicate creation', async () => {
   const p = await request('create', { path: 'browser:draft', name: 'Draft' });
   await request('save', {

@@ -3,14 +3,21 @@ use crate::{
     project::database,
 };
 use std::path::Path;
-pub fn associate(root: &Path, section: &str, id: &str, payload: serde_json::Value) -> Result<()> {
-    database(root)?
+pub fn associate(
+    root: &Path,
+    section: &str,
+    id: &str,
+    payload: serde_json::Value,
+    if_absent: bool,
+) -> Result<bool> {
+    let written = database(root)?
         .execute(
-            "INSERT OR REPLACE INTO links(section,source,payload) VALUES(?,?,?)",
-            rusqlite::params![section, id, payload.to_string()],
+            "INSERT INTO links(section,source,payload) VALUES(?,?,?)
+             ON CONFLICT(section,source) DO UPDATE SET payload=excluded.payload WHERE NOT ?",
+            rusqlite::params![section, id, payload.to_string(), if_absent],
         )
         .app()?;
-    Ok(())
+    Ok(written != 0)
 }
 pub fn links(root: &Path, section: &str) -> Result<Vec<serde_json::Value>> {
     let c = database(root)?;
@@ -54,7 +61,7 @@ pub fn pin(
     let mut c = pin_database(root)?;
     let tx = c.transaction().app()?;
     tx.execute(
-        "INSERT OR REPLACE INTO links(section,source,payload) VALUES(?,?,?)",
+        "INSERT OR IGNORE INTO links(section,source,payload) VALUES(?,?,?)",
         rusqlite::params![section, source.id, serde_json::to_string(source).app()?],
     )
     .app()?;
@@ -109,10 +116,17 @@ mod tests {
             &scene.id,
             "other",
             serde_json::json!({"id":"other"}),
+            false,
         )
         .unwrap();
         pin(temp.path(), &scene.id, &source).unwrap();
+        let original = serde_json::to_value(&source).unwrap();
+        let mut edited = original.clone();
+        edited["text"] = "Notes de préparation".into();
+        assert!(associate(temp.path(), &scene.id, &source.id, edited.clone(), false).unwrap());
+        assert!(!associate(temp.path(), &scene.id, &source.id, original, true).unwrap());
         pin(temp.path(), &scene.id, &source).unwrap();
+        assert!(links(temp.path(), &scene.id).unwrap().contains(&edited));
         assert_eq!(margin_pins(temp.path(), &scene.id).unwrap().len(), 1);
         assert_eq!(links(temp.path(), &scene.id).unwrap().len(), 2);
         assert!(unpin(temp.path(), &scene.id, &source.id)

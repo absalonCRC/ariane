@@ -23,7 +23,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import { EditorState, Compartment } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { type Span } from './composite';
-import { type OutlineEditor } from './outline/state';
+import { outlineIndexAt, type OutlineEditor } from './outline/state';
 import { sentenceFocus, paragraphFocus, wordFocus, focusPreviewPosition, immersiveWriting } from './focus';
 import { useContextMenu } from '../components/ContextMenu';
 import { documentScroller } from './scrolling';
@@ -167,7 +167,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
           if (panelOpen.current) refreshAids((version) => version + 1);
         },
       }),
-    [props.projectPath, props.generation, props.sections.map((s) => s.id).join(':')],
+    [props.projectPath, props.generation, sceneKey],
   );
   const annotationEntries = props.selectionTools?.annotations?.entries;
   useEffect(() => {
@@ -183,7 +183,14 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   }, [enabled, distinct, epoch, props.readOnly, props.immersiveFocus, props.projectPath, props.settings.language]);
   useEffect(() => {
     view.current?.dispatch({ effects: refreshSmartTags.of() });
-  }, [props.smartTags, props.tagSections, props.immersiveFocus, props.generation]);
+  }, [
+    props.smartTags,
+    props.tagSections ?? props.sections,
+    props.settings.continuous,
+    props.immersiveFocus,
+    props.generation,
+    locale,
+  ]);
   useEffect(() => {
     view.current?.dispatch({
       effects: setNoteLinkData.of({
@@ -198,7 +205,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     props.sourceVersion,
     props.projectPath,
     props.generation,
-    props.sections.map((s) => s.id).join(':'),
+    sceneKey,
   ]);
   const entityProject = useRef(props.projectPath);
   useEffect(() => {
@@ -216,11 +223,10 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
         )
           continue;
         currentBatches.add(batch.section);
+        const nodes = outlineRef.current?.index(v.state).bySection.get(batch.section) ?? [];
         for (const mention of batch.mentions) {
-          const nodes = outlineRef.current ? v.state.field(outlineRef.current.field).nodes : [];
-          const entry = [...nodes]
-            .reverse()
-            .find((n) => n.section === batch.section && n.from <= span.from + mention.from);
+          const index = outlineIndexAt(nodes, span.from + mention.from);
+          const entry = nodes[index];
           mentions.push({
             ...mention,
             section: batch.section,
@@ -228,10 +234,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
             from: span.from + mention.from,
             to: span.from + mention.to,
             blockFrom: entry?.from,
-            blockTo: entry
-              ? (nodes.find((n) => n.section === batch.section && n.from > entry.from)?.from ??
-                span.to)
-              : undefined,
+            blockTo: entry ? (nodes[index + 1]?.from ?? span.to) : undefined,
           });
         }
       }
@@ -262,7 +265,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     props.settings.enrichment,
     props.immersiveFocus,
     props.generation,
-    props.sections.map((s) => s.id).join(':'),
+    sceneKey,
     locale,
   ]);
   useEffect(() => {
@@ -312,7 +315,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     props.settings.typewriter,
     props.scrollPreview,
     props.generation,
-    props.sections.map((section) => section.id).join(':'),
+    sceneKey,
   ]);
   useEffect(() => {
     const v = view.current;
@@ -346,7 +349,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     props.focusPreview,
     props.scrollPreview,
     props.generation,
-    props.sections.map((section) => section.id).join(':'),
+    sceneKey,
   ]);
   const selectionState = (anchor || panelOpen.current) && view.current?.state;
   const formats = useMemo(() => selectionState ? selectionFormats(selectionState) : undefined,

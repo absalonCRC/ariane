@@ -98,9 +98,6 @@
   transform: translateX(-50%) translateY(0) scale(1);
   transition-delay: 0s;
 }
-.bottom-panel:has(.header-search-results) {
-  width: min(calc(100vw - 48px), max(520px, calc(100% + 36px)));
-}
 .bottom-panel:has(.voice-pending) {
   height: auto;
   min-height: 38px;
@@ -459,17 +456,17 @@
   background: transparent;
   font: 12px var(--ui);
 }
-.bottom-panel:has(.structured-search:not(:empty)) {
+.bottom-panel:has(.structured-search:not(:empty), .header-search-results) {
   height: auto;
   width: min(calc(100vw - 48px), 560px);
 }
-.header-search-content:has(.structured-search:not(:empty)) {
+.header-search-content:has(.structured-search:not(:empty), .header-search-results) {
   height: auto;
   flex-direction: column;
   align-items: stretch;
   padding: 8px 14px;
 }
-.header-search-content:has(.structured-search:not(:empty)) > input {
+.header-search-content:has(.structured-search:not(:empty), .header-search-results) > input {
   flex: none;
 }
 .palette-match-position {
@@ -480,32 +477,23 @@
   font-variant-numeric: tabular-nums;
 }
 .header-search-results {
-  display: flex;
-  align-items: center;
-  flex: 0 1 auto;
-  gap: 3px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.header-search-results::-webkit-scrollbar {
-  display: none;
+  max-height: min(224px, 32dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .header-search-results button,
 .header-search-results span {
-  flex: 0 0 auto;
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 14px;
-  font: 11px var(--ui);
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 12px/1.45 var(--ui);
   color: var(--theme-secondary, #555);
-}
-.header-search-results button {
-  background: var(--theme-paper, white);
 }
 .header-search-results button:hover {
   background: var(--theme-line, #e5e5e5);

@@ -492,11 +492,15 @@ pub enum Request {
         id: String,
     },
     Associate {
+        project_path: Option<String>,
         section: String,
         id: String,
         payload: serde_json::Value,
+        #[serde(default)]
+        if_absent: bool,
     },
     Links {
+        project_path: Option<String>,
         section: String,
     },
 }
@@ -504,6 +508,23 @@ pub enum Request {
 #[cfg(test)]
 mod tests {
     use super::Request;
+
+    #[test]
+    fn association_distinguishes_a_new_link_from_an_explicit_edit() {
+        let mut input = serde_json::json!({
+            "type": "associate", "section": "scene", "id": "note", "payload": {}
+        });
+        assert!(matches!(
+            serde_json::from_value::<Request>(input.clone()).unwrap(),
+            Request::Associate { if_absent: false, .. }
+        ));
+        input["ifAbsent"] = true.into();
+        input["projectPath"] = "/test".into();
+        assert!(matches!(
+            serde_json::from_value::<Request>(input).unwrap(),
+            Request::Associate { if_absent: true, project_path: Some(path), .. } if path == "/test"
+        ));
+    }
 
     #[test]
     fn frontend_capture_fixture_preserves_retry_identity_revision_and_selection() {

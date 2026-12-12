@@ -26,6 +26,16 @@ export interface OutlineEntry {
   section: string;
   from: number;
 }
+export function outlineIndexAt(nodes: readonly OutlineEntry[], pos: number) {
+  let low = 0,
+    high = nodes.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (nodes[mid].from <= pos) low = mid + 1;
+    else high = mid;
+  }
+  return low - 1;
+}
 export interface OutlineSession {
   nodes: OutlineEntry[];
   folded: ReadonlySet<string>;
@@ -194,14 +204,7 @@ export function outlineEditor(
   };
   const entryIn = (nodes: OutlineEntry[], section: string, pos: number) => {
     const own = indexNodes(nodes).bySection.get(section)!;
-    let low = 0,
-      high = own.length;
-    while (low < high) {
-      const mid = (low + high) >>> 1;
-      if (own[mid].from <= pos) low = mid + 1;
-      else high = mid;
-    }
-    return own[Math.max(0, low - 1)];
+    return own[Math.max(0, outlineIndexAt(own, pos))];
   };
   const entryAt = (state: EditorState, pos = state.selection.main.head) => {
     const scene = sectionAt(state.field(sectionField), pos);

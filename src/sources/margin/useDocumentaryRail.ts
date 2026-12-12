@@ -92,7 +92,7 @@ export function useDocumentaryRail({
     let alive = true;
     setAssociated(new Set());
     if (project && active && !continuous) {
-      void request('links', { section: active })
+      void request('links', { projectPath: project.path, section: active })
         .then((links) => {
           if (alive) setAssociated(new Set(links.map((source) => source.id)));
         })

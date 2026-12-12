@@ -35,10 +35,13 @@ describe('navigation des résultats de la palette', () => {
     );
     const input = panel.querySelector('input')!;
     expect(document.activeElement).toBe(input);
+    const reveal = vi.fn();
+    panel.querySelector<HTMLElement>('#palette-result-1')!.scrollIntoView = reveal;
     await act(async () =>
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })),
     );
     expect(input.getAttribute('aria-activedescendant')).toBe('palette-result-1');
+    expect(reveal).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(input);
     await act(async () =>
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })),

@@ -1,16 +1,18 @@
 import type { NoteEventInput } from '../contracts/noteActivity';
 import { localizeMessage, t, useLocale } from '../i18n';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { Section } from '../contracts/project';
 import type { Source } from '../contracts/sources';
 import { Dialog } from '../components/Dialog';
 import { request } from '../platform/client';
 export function Preparation({
+  projectPath,
   onNoteActivity,
   section,
   onSave,
   onClose,
 }: {
+  projectPath: string;
   onNoteActivity?: (event: NoteEventInput) => unknown;
   section: Section;
   onSave: (s: Section) => Promise<void>;
@@ -20,24 +22,37 @@ export function Preparation({
   const [value, setValue] = useState({ ...section });
   const [busy, setBusy] = useState(false);
   const [links, setLinks] = useState<Source[]>([]);
+  const savedSection = useRef<Section | null>(null);
+  const savedLinks = useRef(new Map<string, Source>());
   const [error, setError] = useState('');
   useEffect(() => {
-    void request('links', { section: section.id })
-      .then(setLinks)
+    void request('links', { projectPath, section: section.id })
+      .then((sources) => {
+        savedLinks.current = new Map(sources.map((source) => [source.id, source]));
+        setLinks(sources);
+      })
       .catch((e) => setError(String(e)));
-  }, [section.id]);
+  }, [projectPath, section.id]);
   return (
     <Dialog title={t('Préparation')} onClose={onClose}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
+          if (busy) return;
           setBusy(true);
+          setError('');
           try {
-            await onSave(value);
+            if (savedSection.current !== value) {
+              await onSave(value);
+              savedSection.current = value;
+            }
             for (const source of links) {
-              await request('associate', { section: section.id, id: source.id, payload: source });
+              const saved = savedLinks.current.get(source.id);
+              if (saved?.title === source.title && saved.text === source.text) continue;
+              await request('associate', { projectPath, section: section.id, id: source.id, payload: source });
+              savedLinks.current.set(source.id, source);
               onNoteActivity?.({
-                kind: 'associated',
+                kind: 'updated',
                 title: source.title,
                 sourceId: source.id,
                 section: section.id,
@@ -82,12 +97,15 @@ export function Preparation({
             </select>
           </label>
           <label>
-            {t('Objectif')} · {t({
-              words: 'mots',
-              characters: 'caractères',
-              sentences: 'phrases',
-              chapters: 'chapitres',
-            }[value.goalUnit ?? 'words'])}
+            {t('Objectif')} ·{' '}
+            {t(
+              {
+                words: 'mots',
+                characters: 'caractères',
+                sentences: 'phrases',
+                chapters: 'chapitres',
+              }[value.goalUnit ?? 'words'],
+            )}
             <input
               type="number"
               min="0"
