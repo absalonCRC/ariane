@@ -6,27 +6,33 @@ Sur Mac, un projet est un dossier contenant le manuscrit, ses versions et ses so
 
 ## Créer ou rouvrir un projet
 
-Sur l’accueil, choisissez **Créer un projet** et saisissez son nom. **Détails du projet** permet de nommer la première scène et de choisir la langue du manuscrit. Sur Mac, choisissez aussi le dossier parent. Si vous laissez le titre de la première scène vide, elle s’appellera **Sans titre**. Vous pourrez la renommer dans le classeur.
+Depuis l’accueil, choisissez **Créer un projet** et saisissez son nom. La couverture prend l’initiale du projet. Si vous revenez à l’accueil, le formulaire conserve votre saisie. **Détails du projet** permet de nommer la première scène et de choisir la langue du manuscrit. Sur Mac, choisissez aussi le dossier parent. Si vous laissez le titre de la première scène vide, elle s’appellera **Sans titre**. Vous pourrez la renommer dans le classeur.
 
 Vous pouvez commencer à écrire dès que le projet est créé. Dépliez **Modèles locaux** pour consulter les sept outils et leurs exemples. Ils restent accessibles dans **Paramètres**.
 
 ![Création du projet Le cahier des marées dans Chrome, avec les détails et la liste compacte des modèles](media/guide-creation.jpg)
 
-**Ouvrir un projet** affiche un catalogue avec un champ de recherche. Les projets épinglés apparaissent avant les récents. **Archives** retrouve les projets que vous avez rangés. Sur Mac, **Choisir un dossier…** ouvre aussi un projet absent du catalogue. Depuis le manuscrit, **⌘ O** rouvre le catalogue.
+**Ouvrir un projet** affiche un catalogue avec un champ de recherche. Dans ce champ, **Échap** efface le filtre. Quand le champ est vide, **Échap** retourne à l’accueil. Les projets épinglés apparaissent avant les récents. **Archives** retrouve les projets que vous avez rangés. Sur Mac, **Choisir un dossier…** ouvre aussi un projet absent du catalogue. Depuis le manuscrit, **⌘ O** rouvre le catalogue.
 
 ![Catalogue français dans Chrome, avec un projet épinglé et deux projets récents](media/guide-catalogue.jpg)
 
 ## Régler la page et reprendre une séance
 
-Ouvrez **Aa** pour essayer les polices au survol ou au clavier. Sur le curseur d’interligne, les flèches donnent un aperçu. **Entrée** adopte la valeur et **Échap** annule l’essai. Les paramètres retrouvent le dernier groupe et le dernier contrôle consultés dans la fenêtre.
+Ouvrez **Aa** pour essayer les polices au survol ou au clavier. Dans la barre de mise en forme, utilisez les flèches pour passer d’une commande à l’autre, puis **Entrée** pour l’appliquer à votre sélection. Sur le curseur d’interligne, les flèches donnent un aperçu. **Entrée** adopte la valeur et **Échap** annule l’essai. **Paramètres → Apparence** permet aussi de comparer les polices sur un extrait. Les paramètres retrouvent le dernier groupe et le dernier contrôle consultés dans la fenêtre.
 
-Dans le compteur, choisissez les mots, les caractères ou les lignes. Ouvrez-le pour suivre un objectif de scène en mots, caractères ou phrases, ou le nombre de chapitres modifiés pendant la séance. Le minuteur Pomodoro y est également accessible.
+Cliquez sur la valeur d’un réglage pour saisir un nombre précis. Pour l’interligne, la virgule et le point sont acceptés. **Entrée** valide et **Échap** annule la saisie en cours. Double-cliquez sur un curseur pour rétablir sa valeur par défaut.
 
-Dans **Paramètres → Écriture**, renseignez un objectif de mots pour le projet, la séance ou les deux. Le total du projet porte sur les scènes incluses dans le manuscrit. Le total de séance suit les mots ajoutés et retirés dans l’éditeur, y compris par dictée, prédiction ou annulation. La séance reprend à la réouverture du projet. **Terminer la séance** arrête le comptage et **Nouvelle séance** le remet à zéro. Vous pouvez masquer les objectifs dans le compteur.
+Survolez le compteur en bas de la page, cliquez dessus ou rejoignez-le avec **Tab**. La capsule s’agrandit pour afficher les modes de comptage et le minuteur Pomodoro. Les flèches gauche et droite parcourent les commandes. Vous pouvez compter les mots, les caractères ou les lignes. La loupe et le micro ouvrent la recherche et la dictée dans la même capsule.
+
+Sélectionnez la cible pour définir un objectif de scène en mots, caractères ou phrases. Choisissez **chapitres** pour suivre le nombre de chapitres modifiés pendant la séance. Vérifiez la progression avant d’enregistrer. Le contour de la capsule indique ensuite la part atteinte. Pour supprimer l’objectif, rouvrez la cible et choisissez **Retirer**.
+
+Dans **Paramètres → Écriture**, renseignez un objectif de mots pour le projet, la séance ou les deux. Le total du projet porte sur les scènes incluses dans le manuscrit. Le total de séance suit les mots ajoutés et retirés dans l’éditeur, y compris par dictée, prédiction ou annulation. La séance reprend à la réouverture du projet. **Terminer la séance** arrête le comptage et **Nouvelle séance** le remet à zéro. Vous pouvez masquer ces objectifs dans le calendrier du profil.
 
 Dans **⌘ K**, **Mot pour demain** attache une intention privée au passage courant. Rouvrez-la depuis la marge ou la palette pour la modifier ou l’effacer. **Revenir à la dernière frappe** retrouve le dernier passage modifié, même après avoir consulté une autre scène. La session mémorise aussi les positions de lecture du manuscrit et du document consulté.
 
 Le focus immersif libère la page pour écrire. Le focus de phrase et le focus de paragraphe atténuent le texte environnant. [Écriture sur Mac](media/current-writing.jpg) · [Focus de phrase](media/current-focus.jpg) · [Apparence sombre](media/current-dark.jpg)
+
+Pour ajouter un lien, sélectionnez un passage et cliquez sur **Lien**. Saisissez l’adresse et validez avec **Entrée**. **Échap** referme le champ sans modifier le texte. Pour corriger une adresse, sélectionnez quelques mots du lien et rouvrez le champ.
 
 ### Blancs, essais de formulation et répétitions
 
@@ -34,7 +40,9 @@ Dans le manuscrit, ouvrez les **Commandes** avec **⌘ K**. **Laisser un blanc**
 
 Sélectionnez une formulation dans un paragraphe et choisissez **Essayer une formulation** dans les commandes ou dans la barre de sélection. Saisissez l’autre formulation. **Original** et **Essai** changent la version affichée dans le paragraphe. Fermez le panneau pour conserver le travail en cours. **Repères d’écriture** rouvre les blancs et essais du texte affiché. Un passage modifié peut être affiché comme **Passage à rattacher**. Sélectionnez le nouveau passage avant d’ouvrir la liste pour y rattacher le repère.
 
-**Adopter l’essai** remplace la formulation en une édition annulable. **Garder l’original** ferme l’essai en conservant le manuscrit. Jusqu’à l’adoption, l’apprentissage, les compteurs et les exports utilisent l’original.
+**Adopter l’essai** remplace la formulation en une édition annulable. **Garder l’original** écarte l’essai. Pour le conserver sans modifier le texte, utilisez la croix ou **Échap**.
+
+Survolez le chevron après la phrase pour voir son rang parmi les formulations. Un clic passe à la suivante, **Maj + clic** à la précédente. Au clavier, placez le focus sur le chevron et utilisez **←** ou **→**. Chaque changement remplace le passage dans le manuscrit. **⌘ Z** rétablit la formulation précédente.
 
 Sélectionnez un mot entier pour souligner ses autres occurrences dans le paragraphe et ses deux voisins. Le soulignement disparaît avec **Échap** ou à la reprise de la frappe.
 
@@ -88,7 +96,7 @@ Sur Mac, **Édition → Réorganiser le texte** permet aussi de réunir une scè
 
 La loupe au bas de la fenêtre ou **⌘ F** ouvre la recherche. La première occurrence du texte ouvert est sélectionnée. Depuis le champ ou l’éditeur, **↑** et **↓** parcourent les occurrences en boucle. Les accents, les ligatures françaises et les deux formes d’apostrophe sont pris en compte. Pour rejoindre une autre scène par son titre, utilisez **⌘ P**.
 
-Les fiches trouvées dans les vaults apparaissent dans de petites cartes flottantes au-dessus du champ, deux à la fois. Elles ne remplacent pas les suggestions et notes déjà présentes dans la marge. **Ajouter à la marge** y conserve volontairement une fiche pour le texte concerné, y compris après fermeture de la recherche et réouverture du projet. Le bouton de retrait enlève ce repère sans supprimer la fiche ni ses autres associations. Dans une fenêtre trop étroite pour afficher la marge habituelle, le repère reste enregistré.
+Les fiches trouvées dans les vaults apparaissent dans la capsule de recherche, deux à la fois. Si la recherche échoue, **Réessayer** relance la requête en cours. Elles ne remplacent pas les suggestions et notes déjà présentes dans la marge. **Ajouter à la marge** y conserve volontairement une fiche pour le texte concerné, y compris après fermeture de la recherche et réouverture du projet. Le bouton de retrait enlève ce repère sans supprimer la fiche ni ses autres associations. Dans une fenêtre trop étroite pour afficher la marge habituelle, le repère reste enregistré.
 
 ![Recherche de « marée » dans Chrome, avec une occurrence sélectionnée dans le manuscrit](media/guide-recherche.jpg)
 
@@ -151,6 +159,8 @@ Donner un nom à une requête puis « Enregistrer la vue » la rend accessible d
 
 ## Comparer des versions
 
+Dans le comparateur, **⌥ ↓** et **⌥ ↑** passent d’une modification à l’autre. Si seuls les essais de formulation ont changé, vous pouvez les lire côte à côte. **Revenir au texte** redonne le clavier au manuscrit et retrouve la disposition du classeur utilisée avant la comparaison.
+
 Avant de reprendre une scène, ouvrez **Versions → Nommer une version**. Donnez-lui un nom reconnaissable, revenez au texte et modifiez le passage. Dans **Modifications**, choisissez le brouillon nommé comme référence et le texte courant en regard. Les retraits et les ajouts indiquent ce qui a changé. La comparaison indique aussi quand les deux textes sont identiques.
 
 Sélectionnez une phrase dans l’une des deux versions, puis activez **Aligner ici**. Si elle apparaît une fois dans chaque version, ses deux occurrences se placent à la même hauteur. Le réglage appartient à la comparaison affichée.
@@ -190,6 +200,8 @@ Au premier clic sur le micro, la capsule propose de télécharger Parakeet. Une 
 Un clic bref sur le micro active la dictée continue ; le clic suivant l'arrête. Le texte est inséré par fragments pendant l'enregistrement. Maintenir le bouton active le push-to-talk : le relâchement arrête immédiatement l'enregistrement puis lance la transcription. Le raccourci ⌘ ⇧ M suit les mêmes règles d'appui bref ou maintenu. Aucun double appui ni glissement de verrouillage n'est nécessaire.
 
 Le moteur Parakeet reste chargé pendant les fragments de dictée continue ; ceux-ci sont transcrits directement, sans attendre une mise au propre par le second modèle. Le push-to-talk garde la mise au propre après l'arrêt. Les modèles restent locaux. Si le manuscrit est modifié entre deux fragments, la suite est conservée dans une transcription à copier plutôt que d'écraser le texte. La dictée native n'est pas disponible dans l'aperçu navigateur.
+
+Si le texte a changé pendant la dictée, choisissez **Copier la transcription**. En cas de refus du presse-papiers, sélectionnez le texte et utilisez **⌘ C**. **Échap** et la croix masquent la transcription. Le micro permet de la retrouver pendant la session. Une fois le texte récupéré, choisissez **Supprimer la transcription**, puis **Supprimer définitivement** pour pouvoir lancer une autre dictée.
 
 La dictée utilise Parakeet TDT v3 de NVIDIA (CC BY 4.0, conversion MLX 4 bits par Animas Labs) et Spokenly Cleanup 1 (Apache 2.0). Spokenly indique prendre en charge le français, l’anglais, l’allemand et l’espagnol, avec une qualité moindre hors anglais ; l’italien reste en transcription brute. Les enregistrements et le traitement restent locaux.
 

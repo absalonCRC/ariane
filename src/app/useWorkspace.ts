@@ -80,6 +80,9 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   const libraryLock = useRef(false);
   const projectSwitch = useRef<ProjectSwitch | null>(null);
   const [binder, setBinder] = useState(false);
+  // Versions opens its own navigation without changing the manuscript layout on return.
+  const binderBeforeVersions = useRef(binder);
+  if (!historyMode) binderBeforeVersions.current = binder;
   const binderBeforeFocus = useRef<boolean | null>(null);
   const [palette, storePalette] = useState<'text' | 'commands' | 'sections' | null>(null);
   const writingOnly = doc.settings.immersiveFocus && surface === 'none' && !historyMode;
@@ -176,6 +179,20 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   const [viewport, setViewport] = useState<VisibleText | null>(null);
   const serial = useRef(0);
   const editor = useRef<EditorHandle>(null);
+  const resumeVersions = useRef(false);
+  function leaveVersions() {
+    resumeVersions.current = true;
+    setBinder(binderBeforeVersions.current && !isWorkspaceNarrow());
+    setHistoryMode(false);
+    setSurface('none');
+  }
+  useEffect(() => {
+    if (historyMode || !resumeVersions.current) return;
+    resumeVersions.current = false;
+    if (surface !== 'none' || palette || reader || libraryBusy) return;
+    editor.current?.focus();
+    editor.current?.signalPassage?.();
+  }, [historyMode, surface, palette, reader, libraryBusy]);
   const cursor = useRef(0);
   const selectionRequest = useRef(0);
   const memorySessionSaver = useRef<() => Promise<unknown>>(() => Promise.resolve());
@@ -270,13 +287,25 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     fail,
   );
   const p = doc.project;
+  // Only an explicit creation starts the writer in the new, empty scene.
+  const createdPath = useRef<string | null>(null);
+  function openCreatedProject(project: Project) {
+    createdPath.current = project.path;
+    activate(project);
+  }
+  useEffect(() => {
+    const created = createdPath.current;
+    createdPath.current = null;
+    if (created === p?.path && document.activeElement === document.body) editor.current?.focus();
+  }, [p?.path]);
   useEffect(() => {
     if (!p || doc.ref.current?.path !== p.path) return;
     const text = palette === 'text' ? searchQuery : '';
     const saved = doc.settingsRef.current;
-    if (text !== (saved.searchText ?? '') || binder !== (saved.binderOpen ?? false))
-      doc.stageSettings({ searchText: text, binderOpen: binder });
-  }, [p?.path, palette, searchQuery, binder, doc.stageSettings]);
+    const binderOpen = historyMode ? binderBeforeVersions.current : binder;
+    if (text !== (saved.searchText ?? '') || binderOpen !== (saved.binderOpen ?? false))
+      doc.stageSettings({ searchText: text, binderOpen });
+  }, [p?.path, palette, searchQuery, binder, historyMode, doc.stageSettings]);
   const vaultSearch = useVaultSearch(
     p,
     searching && !/^[#@/]/.test(searchQuery.trim()) ? searchQuery : '',
@@ -693,6 +722,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     setSurface: openSurface,
     historyMode,
     setHistoryMode,
+    leaveVersions,
     binder,
     setBinder,
     palette,
@@ -738,6 +768,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     cursor,
     close,
     activate,
+    openCreatedProject,
     p,
     active,
     selected,

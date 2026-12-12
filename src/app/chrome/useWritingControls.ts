@@ -24,7 +24,7 @@ export function useWritingControls(
   const settingsTrigger = useRef<HTMLButtonElement>(null);
   const [versionToolsHost, setVersionToolsHost] = useState<HTMLDivElement | null>(null);
   const panelMode: 'search' | 'voice' | 'none' = palette ? 'search' : voiceOpen ? 'voice' : 'none';
-  const { lastPanel, morphPanel } = useBottomPanel(panelNode, panelMode);
+  useBottomPanel(panelNode);
   useEffect(() => {
     if (palette) {
       setVoiceOpen(false);
@@ -48,8 +48,6 @@ export function useWritingControls(
     versionToolsHost,
     setVersionToolsHost,
     panelMode,
-    lastPanel,
-    morphPanel,
   };
 }
 export type WritingControls = ReturnType<typeof useWritingControls>;

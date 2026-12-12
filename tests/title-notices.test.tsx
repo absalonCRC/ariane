@@ -361,3 +361,19 @@ it('routes link updates, indexing and opening status into the upper capsule', as
   expect(host.querySelector('.path-heading')?.textContent).not.toContain('Ouverture…');
   expect(host.querySelector('.notice, .save-state, .index-strip')).toBeNull();
 });
+
+it('confirme seulement une sauvegarde lente et laisse la priorité aux erreurs suivantes', async () => {
+  const title = host.querySelector('.path-heading')!;
+  await act(async () => controls.setSave('saving'));
+  await act(async () => vi.advanceTimersByTime(900));
+  await act(async () => controls.setSave('saved'));
+  expect(title.textContent).toContain('Enregistré');
+  await act(async () => vi.advanceTimersByTime(1300));
+  expect(title.querySelector('.path-title-text')).not.toBeNull();
+  await act(async () => controls.setSave('saving'));
+  await act(async () => vi.advanceTimersByTime(900));
+  await act(async () => controls.setSave('saved'));
+  await act(async () => controls.setSave('error'));
+  await act(async () => vi.advanceTimersByTime(1800));
+  expect(title.textContent).toContain('Modifications non enregistrées');
+});

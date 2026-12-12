@@ -191,6 +191,7 @@ export function DocumentaryMargin({
           {annotations.slots.get(String(g.id))?.content}
           {g.visible.map((s) => {
             const excerpt = previewText(s);
+            const terms = [s.title, ...(s.aliases ?? []), ...(s.score === 100 && s.matched ? [s.matched] : [])];
             const pinned = pinIds.has(s.id);
             const via = !pinned && !associated.has(s.id) && s.score !== 100 && s.via;
             return (
@@ -210,8 +211,14 @@ export function DocumentaryMargin({
                       : {}),
                   }}
                   key={s.id}
-                  onPointerEnter={() => onHighlight(String(g.id), [s.title, ...(s.aliases ?? []), ...(s.score === 100 && s.matched ? [s.matched] : [])])}
-                  onPointerLeave={() => onHighlight(String(g.id), [])}
+                  onPointerEnter={() => onHighlight(String(g.id), terms)}
+                  onPointerLeave={(event) => {
+                    if (!event.currentTarget.matches(':focus-visible')) onHighlight(String(g.id), []);
+                  }}
+                  onFocus={(event) => {
+                    if (event.currentTarget.matches(':focus-visible')) onHighlight(String(g.id), terms);
+                  }}
+                  onBlur={() => onHighlight(String(g.id), [])}
                   onContextMenu={(event) =>
                     openMenu(
                       event,

@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { shortcutLabel } from '../i18n/shortcut';
+import { positionHighlight } from '../components/controlHighlight';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { usePhraseAlignment } from './usePhraseAlignment';
 import { ComparisonRows } from './ComparisonRows';
 import { ComparisonFormulations } from './ComparisonFormulations';
@@ -27,7 +29,7 @@ function versionLabel(version: Version, titles: ReadonlyMap<string, string>) {
   const date = versionDate(version.created, version.automatic);
   const title = version.automatic && version.scope && titles.get(version.scope);
   const name = version.automatic ? t('Sauvegarde automatique') : version.name;
-  return title ? `${title} · ${date} · ${name}` : `${name} · ${date}`;
+  return title ? `${date} · ${title} · ${name}` : `${name} · ${date}`;
 }
 export function History(p: HistoryProps) {
   const {
@@ -101,6 +103,20 @@ export function History(p: HistoryProps) {
     showComparison &&
     !!selected?.left && !!selected.right && !loading && !error && !incompatible && !busy;
   const alignment = usePhraseAlignment(diffRef, alignmentContext, canAlign);
+  const tabList = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const list = tabList.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !active) return;
+    const place = () => positionHighlight(list, active);
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    for (const child of list.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [tab]);
+  const changedTrials = metadata.includes(t('Reformulations modifiées'));
   const tabs = [
     { value: 'changes', icon: Columns2, label: t('Modifications') },
     { value: 'history', icon: HistoryIcon, label: t('Historique') },
@@ -140,7 +156,7 @@ export function History(p: HistoryProps) {
           </button>
         }
       />
-      <nav className="history-tabs" aria-label={t('Parcourir les versions')}>
+      <nav ref={tabList} className="history-tabs" aria-label={t('Parcourir les versions')}>
         {tabs.map(({ value, icon: Icon, label }) => (
           <button
             key={value}
@@ -285,7 +301,22 @@ export function History(p: HistoryProps) {
             ))}
           </nav>
         )}
-        <section className="history-comparison" aria-label={t('Comparaison des versions')}>
+        <section
+          className="history-comparison"
+          aria-label={t('Comparaison des versions')}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          onKeyDown={(event) => {
+            if (
+              loading || error || incompatible || !changes.length || event.defaultPrevented ||
+              !event.altKey || event.shiftKey || event.metaKey || event.ctrlKey ||
+              event.nativeEvent.isComposing || !['ArrowUp', 'ArrowDown'].includes(event.key) ||
+              (event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')
+            ) return;
+            event.preventDefault();
+            event.stopPropagation();
+            nextChange(event.key === 'ArrowUp' ? -1 : 1);
+          }}
+        >
           {!loading && !versions.length && !loaded.left && !error ? (
             <div className="history-first-version">
               <h2>{t('Aucune version enregistrée')}</h2>
@@ -442,6 +473,7 @@ export function History(p: HistoryProps) {
                             type="button"
                             disabled={loading || !!error || !!incompatible || !changes.length}
                             aria-label={t('Modification précédente')}
+                            data-tooltip={t('Modification précédente') + ' · ' + shortcutLabel('Alt+ArrowUp')}
                             onClick={() => nextChange(-1)}
                           >
                             <ArrowUp size={14} />
@@ -450,6 +482,7 @@ export function History(p: HistoryProps) {
                             type="button"
                             disabled={loading || !!error || !!incompatible || !changes.length}
                             aria-label={t('Modification suivante')}
+                            data-tooltip={t('Modification suivante') + ' · ' + shortcutLabel('Alt+ArrowDown')}
                             onClick={() => nextChange(1)}
                           >
                             <ArrowDown size={14} />
@@ -500,7 +533,9 @@ export function History(p: HistoryProps) {
                     <div className="history-identical">
                       <p role="status">
                         <CheckCircle2 size={19} aria-hidden="true" />
-                        {metadata.length
+                        {changedTrials
+                          ? t('Texte inchangé · Les essais de formulation diffèrent')
+                          : metadata.length
                           ? t('Aucune différence dans le texte')
                           : t('Aucune différence')}
                       </p>

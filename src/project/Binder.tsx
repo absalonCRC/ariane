@@ -1,5 +1,6 @@
 import { BinderPreview, useBinderPreview } from './binder/BinderPreview';
 import { BinderRow } from './binder/BinderRow';
+import { useTreeTransitions } from './binder/useTreeTransitions';
 import { useBinder } from './binder/useBinder';
 import type { BinderProps } from './binder/types';
 import { t } from '../i18n';
@@ -31,6 +32,7 @@ import {
 const draftId = '__ariane_new_section__';
 export function Binder(p: BinderProps) {
   const controller = useBinder(p);
+  const tree = useTreeTransitions(p.project, controller);
   const projectTitle = useRef<HTMLButtonElement>(null);
   const {
     openMenu,
@@ -72,6 +74,9 @@ export function Binder(p: BinderProps) {
   const navigateProjects = useDisclosureKeys(projectTitle, projects, setProjects);
   const inboxActive = !!p.inbox?.active;
   const preview = useBinderPreview(p.project.path, view, inboxActive || p.busy || !!p.historyMode);
+  const activeRow = !trash && !p.continuous && picked.length < 2 && !drag.length
+    ? [...indices].find((index) => rows[index]?.section.id === p.active)
+    : undefined;
   const selectView = (next: 'texts' | 'sources') => {
     if (inboxActive) p.inbox?.close();
     changeView(next);
@@ -126,7 +131,7 @@ export function Binder(p: BinderProps) {
     >
       <button
         className="binder-edge-trigger"
-        aria-label={t('Replier la sidebar')}
+        aria-label={t('Replier le classeur')}
         aria-controls="project-sidebar"
         aria-expanded={true}
         data-hint-while-expanded
@@ -463,7 +468,11 @@ export function Binder(p: BinderProps) {
                 {trash ? t('La corbeille est vide.') : t('Vos textes apparaîtront ici.')}
               </p>
             )}
-            <div style={{ height: rows.length * rowHeight, position: 'relative' }}>
+            <div ref={tree} className="tree-rows" style={{ height: rows.length * rowHeight, position: 'relative' }}>
+              {activeRow !== undefined && (
+                <div aria-hidden="true" className="tree-bookmark"
+                  style={{ top: activeRow * rowHeight, height: rowHeight }} />
+              )}
               {[...indices]
                 .sort((a, b) => a - b)
                 .map((index) => (

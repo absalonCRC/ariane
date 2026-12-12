@@ -62,6 +62,7 @@ export function SourceCard({
     <section
       ref={panel}
       className="source-card shared-panel floating entity-tinted"
+      data-source-id={s.id}
       style={entityTint(s.kind, colors)}
       onContextMenu={(event) => {
         if ((event.target as HTMLElement).closest('input, textarea, select')) return;

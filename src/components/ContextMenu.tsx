@@ -1,3 +1,4 @@
+import { menuHighlight } from './controlHighlight';
 import { t, useLocale } from '../i18n';
 import { usePresenceValue } from './Presence';
 import {
@@ -152,6 +153,7 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
             createPortal(
               <div
                 ref={panel}
+                {...menuHighlight}
                 className="context-menu"
                 role="menu"
                 aria-label={displayed.title}

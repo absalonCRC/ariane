@@ -355,3 +355,36 @@
 .binder-page-preview[data-compact='true'] p:has(+ p) { -webkit-line-clamp: 2; }
 .binder-page-preview[data-compact='true'] p + p { padding-top: 6px; }
 .binder-page-preview[data-compact='true'] p + p span { max-height: 2lh; }
+
+.tree-bookmark {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--library-active) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--library-active) 9%, transparent);
+  transition: top var(--motion-standard) var(--motion-ease);
+}
+.tree-rows:has(.tree-bookmark) .tree-row[data-active='true']:not(.selected, .drop-inside) {
+  background: transparent;
+  box-shadow: none;
+}
+.tree-rows:has(.tree-row[data-active='true']:hover) .tree-bookmark {
+  background: color-mix(in srgb, var(--library-active) 20%, transparent);
+}
+/* Give the insertion point space without moving the drag targets under the pointer. */
+.tree-rows .tree-row:is(.drop-before, .drop-after)::after {
+  border-radius: 2px;
+  height: 2px;
+  background: var(--library-active);
+}
+.tree-row.drop-before { padding-top: 10px; }
+.tree-row.drop-after { padding-bottom: 10px; }
+.tree-rows .tree-row:is(.drop-before,.drop-after) { overflow: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .binder-page-preview { transition: top 180ms var(--motion-ease); }
+  .binder-page-preview strong, .tree-row input { animation: ariane-fade-in var(--motion-fast) ease-out; }
+  @starting-style {
+    .tree-rows .tree-row:not([draggable='false']) { opacity: .25; }
+  }
+}

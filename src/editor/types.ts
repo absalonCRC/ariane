@@ -50,6 +50,7 @@ export interface EditorHandle {
   ) => boolean;
   context: () => { section: string; node: string | null; offset: number; cursor: number } | null;
   writingPoint?: () => WritingPoint | null;
+  signalPassage?: () => void;
   holdCaretHeight?: () => () => boolean;
   passageTop: (section:string,offset:number)=>number|null;
   contextTop: (section: string, node: string | null) => number | null;

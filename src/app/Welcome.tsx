@@ -29,6 +29,7 @@ export function Welcome({
   const lastWord = heading.lastIndexOf(' ') + 1;
   const [draft, setDraft] = useState<NewProjectFields | null>(null);
   const [screen, setScreen] = useState<'none' | 'create' | 'open'>('none');
+  const [returned, setReturned] = useState(false);
   const createTrigger = useRef<HTMLButtonElement>(null);
   const openTrigger = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
@@ -111,10 +112,12 @@ export function Welcome({
       onError(e);
     }
   }
-  function backFromCatalog() {
+  function backToHome() {
     if (busy) return;
+    const trigger = screen === 'create' ? createTrigger : openTrigger;
+    setReturned(true);
     setScreen('none');
-    requestAnimationFrame(() => openTrigger.current?.focus());
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
   return (
     <div className="welcome" hidden={hidden}>
@@ -137,10 +140,7 @@ export function Welcome({
           onChooseFolder={chooseDestination}
           busy={busy}
           onCreate={create}
-          onBack={() => {
-            setScreen('none');
-            requestAnimationFrame(() => createTrigger.current?.focus());
-          }}
+          onBack={backToHome}
         />
       ) : screen === 'open' ? (
         <main
@@ -153,14 +153,14 @@ export function Welcome({
               !event.defaultPrevented
             ) {
               event.preventDefault();
-              backFromCatalog();
+              backToHome();
             }
           }}
         >
           <WorkspacePageHeading
             title={t('Ouvrir un projet')}
             returnLabel={t('Accueil')}
-            onClose={backFromCatalog}
+            onClose={backToHome}
             busy={busy}
             actions={
               native && (
@@ -178,7 +178,7 @@ export function Welcome({
           />
         </main>
       ) : (
-        <main className="welcome-intro" aria-labelledby="welcome-title">
+        <main className="welcome-intro" data-returned={returned || undefined} aria-labelledby="welcome-title">
           <ArianeSymbol draw />
           <h1 id="welcome-title">
             {heading.slice(0, lastWord)}<em>{heading.slice(lastWord)}</em>

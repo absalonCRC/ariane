@@ -1,52 +1,83 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect } from 'react';
 
-/** Owns the shared search/voice capsule geometry and transition cleanup. */
-export function useBottomPanel(
-  panelNode: HTMLDivElement | null,
-  panelMode: 'search' | 'voice' | 'none',
-) {
-  const previousPanel = useRef<typeof panelMode>('none');
-  const lastPanel = useRef<'search' | 'voice'>('search');
-  const [morphPanel, setMorphPanel] = useState(false);
+// The bottom edge always wraps the actual button row. Additional lines can extend
+// further on either side, with a continuous curve back to the microphone and search.
+function capsuleOutline(width: number, height: number, left: number, right: number) {
+  const edge = Math.max(height / 2, height - 40);
+  const radius = Math.min(20, width / 2);
+  const shoulder = (space: number) =>
+    Math.min(16, Math.max(0, space / 2), Math.max(0, edge - radius));
+  const l = shoulder(left);
+  const r = shoulder(width - right);
+  return [
+    `M${radius} 0 H${width - radius} A${radius} ${radius} 0 0 1 ${width} ${radius}`,
+    `V${edge - r} q0 ${r} ${-r} ${r} H${right + r} q${-r} 0 ${-r} ${r}`,
+    `V${height - radius} a${radius} ${radius} 0 0 1 ${-radius} ${radius}`,
+    `H${left + radius} a${radius} ${radius} 0 0 1 ${-radius} ${-radius}`,
+    `V${edge + l} q0 ${-l} ${-l} ${-l} H${l} q${-l} 0 ${-l} ${-l}`,
+    `V${radius} A${radius} ${radius} 0 0 1 ${radius} 0 Z`,
+  ].join(' ');
+}
+
+/** Follow intrinsic content sizes and the CSS transition, without resizing the editor. */
+export function useBottomPanel(panel: HTMLDivElement | null) {
   useLayoutEffect(() => {
-    const controls = panelNode?.parentElement;
-    if (!panelNode || !controls) return;
-    const searchButton = controls.querySelector<HTMLElement>('.header-search');
-    const voiceButton = controls.querySelector<HTMLElement>('.voice-control');
-    if (!searchButton || !voiceButton) return;
+    const row = panel?.parentElement;
+    const goal = row?.querySelector<HTMLElement>('.counter-goal-slot');
+    const choices = row?.querySelector<HTMLElement>('.counter-choices');
+    const capsule = row?.querySelector<SVGSVGElement>('.writing-capsule');
+    const path = capsule?.querySelector('path');
+    if (!panel || !row || !goal || !choices || !capsule || !path) return;
+    const layers = [panel, goal, choices];
+    let frame = 0;
     const measure = () => {
-      const width = panelNode.offsetWidth;
-      if (!width) return;
-      controls.style.setProperty('--writing-panel-height', `${panelNode.offsetHeight}px`);
-      const left = panelNode.offsetLeft - width / 2;
-      const scale = Math.min(1, 32 / width);
-      controls.dataset.voiceEdge = String(voiceButton.offsetLeft - left < 14);
-      controls.dataset.searchEdge = String(
-        left + width - (searchButton.offsetLeft + searchButton.offsetWidth) < 14,
-      );
-      const origin = (button: HTMLElement) => {
-        const center = button.offsetLeft + button.offsetWidth / 2 - left;
-        return scale < 1 ? (center - (width * scale) / 2) / (1 - scale) : width / 2;
-      };
-      panelNode.style.setProperty('--search-origin', `${origin(searchButton)}px`);
-      panelNode.style.setProperty('--voice-origin', `${origin(voiceButton)}px`);
-      panelNode.style.setProperty('--collapsed-scale', String(scale));
+      frame = 0;
+      const panelHeight = panel.offsetHeight;
+      const goalHeight = goal.offsetHeight;
+      row.style.setProperty('--panel-height', `${panelHeight}px`);
+      row.style.setProperty('--goal-height', `${goalHeight}px`);
+    };
+    const draw = () => {
+      const box = capsule.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const base = row.getBoundingClientRect();
+      const left = Math.max(0, base.left - 5 - box.left);
+      const right = Math.min(box.width, base.right + 5 - box.left);
+      // Reveal the actual controls only as the silhouette reaches them, including
+      // when a long results list replaces a single line or an animation reverses.
+      const clips = layers.map((element) => {
+        const rect = element.getBoundingClientRect();
+        if (!rect.height || rect.bottom > base.top) return '';
+        const top = Math.max(0, box.top - rect.top);
+        const start = Math.max(0, box.left - rect.left);
+        const end = Math.max(0, rect.right - box.right);
+        return `inset(${top}px ${end}px 0 ${start}px round 18px 18px 0 0)`;
+      });
+      path.setAttribute('d', capsuleOutline(box.width, box.height, left, right));
+      layers.forEach((element, index) => {
+        element.style.clipPath = clips[index];
+      });
     };
     measure();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    observer?.observe(controls);
-    observer?.observe(panelNode);
-    return () => observer?.disconnect();
-  }, [panelNode]);
-  useLayoutEffect(() => {
-    if (previousPanel.current === panelMode) return;
-    const switching = previousPanel.current !== 'none' && panelMode !== 'none';
-    setMorphPanel(switching);
-    if (panelMode !== 'none') lastPanel.current = panelMode;
-    previousPanel.current = panelMode;
-    if (!switching) return;
-    const timer = window.setTimeout(() => setMorphPanel(false), 340);
-    return () => window.clearTimeout(timer);
-  }, [panelMode]);
-  return { lastPanel, morphPanel };
+    draw();
+    if (typeof ResizeObserver === 'undefined') return;
+    const content = new ResizeObserver(() => {
+      // Changing height here would immediately resize the observed SVG when
+      // transitions are disabled. Keep new rows clipped until the next frame.
+      draw();
+      if (!frame) frame = requestAnimationFrame(measure);
+    });
+    content.observe(panel);
+    content.observe(goal);
+    const outline = new ResizeObserver(draw);
+    outline.observe(row);
+    outline.observe(capsule);
+    window.addEventListener('resize', draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      content.disconnect();
+      outline.disconnect();
+      window.removeEventListener('resize', draw);
+    };
+  }, [panel]);
 }

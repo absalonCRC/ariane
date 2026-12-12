@@ -385,7 +385,7 @@ export function MemoryReader({
             </>
           ) : (
             <p className="hint">
-              {t('Le contexte de cette session sera conservé pendant votre travail.')}
+              {t('Ce journal suit les notes et les recherches de la séance. Retrouvez les sauvegardes du manuscrit dans Versions.')}
             </p>
           )}
         </div>

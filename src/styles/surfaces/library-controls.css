@@ -44,13 +44,10 @@
 }
 
 .floating-vault-results {
-  position: absolute;
-  bottom: calc(50px + var(--writing-panel-height, 40px));
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(var(--panel-width, 490px), calc(100vw - 48px));
-  z-index: 3;
-  pointer-events: none;
+  max-height: min(320px, 45dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .floating-vault-cards {
   display: flex;
@@ -64,15 +61,10 @@
   min-width: 0;
   max-width: 244px;
   padding: 12px 14px;
-  border: 1px solid var(--theme-line);
-  border-radius: 14px;
-  background: var(--theme-raised);
-  box-shadow: var(--panel-shadow);
-  pointer-events: auto;
+  border-radius: 12px;
 }
 .floating-vault-card:is(:hover, :focus-within) {
-  /* These cards overlap the manuscript, so the type tint needs an opaque base. */
-  background: color-mix(in srgb, var(--entity-tint) 14%, var(--theme-paper, #fff));
+  background: color-mix(in srgb, var(--entity-tint) 14%, var(--theme-raised));
 }
 .vault-result-open {
   display: flex;
@@ -168,10 +160,7 @@
 .vault-search-status {
   font: 500 12px/1.4 var(--ui);
   color: var(--theme-muted, #777);
-  background: var(--theme-raised);
-  box-shadow: var(--control-shadow);
   padding: 6px 12px;
-  border-radius: var(--control-radius);
 }
 .vault-search-status {
   width: max-content;

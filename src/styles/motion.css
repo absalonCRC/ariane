@@ -64,14 +64,14 @@ button, summary, a {
   :where(button:active:not(:disabled, [aria-disabled='true']) > svg,
     button:active:not(:disabled, [aria-disabled='true']) > .context-menu-icon > svg) {
     scale: 0.91;
-    transition-duration: 80ms;
+    transition-duration: var(--motion-press);
   }
 }
 input:not([type='range']), textarea, select {
   transition: border-color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out,
     background-color var(--motion-fast) ease-out;
 }
-.tree-row { transition: top var(--motion-standard) var(--motion-ease), background-color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out; }
+.tree-row { transition: opacity var(--motion-fast), padding-block var(--motion-fast) var(--motion-ease), top var(--motion-standard) var(--motion-ease), background-color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out; }
 .tree-row .row-add { transition: opacity var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out; }
 .tree-row .disclose svg { transition: rotate var(--motion-standard) var(--motion-ease); }
 .outline-handle,
@@ -118,7 +118,12 @@ input:not([type='range']), textarea, select {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
-.welcome-intro { animation: ariane-fade-in 150ms var(--motion-ease) both; }
+/* Do not flash a second, static initial before the welcome drawing on a fast launch. */
+@media (prefers-reduced-motion: no-preference) {
+  .boot .app-symbol, .boot .window-title {
+    animation: ariane-fade-in var(--motion-standard) var(--motion-ease) 240ms backwards;
+  }
+}
 .boot .app-symbol {
   top: 50%;
   left: 50%;
@@ -136,6 +141,30 @@ input:not([type='range']), textarea, select {
   border-radius: 2px;
   background: linear-gradient(90deg, var(--theme-hover), var(--theme-accent), var(--theme-hover));
   background-size: 200% 100%;
-  animation: progress 1800ms linear infinite;
+  animation: progress 1800ms linear infinite, ariane-fade-in 190ms ease-out 240ms backwards;
 }
 @media (prefers-reduced-motion: reduce) { .boot::after { animation: none; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .footnote-reading { animation: note-unfold var(--motion-standard) var(--motion-ease); }
+  .margin-source-item, .floating-vault-card { animation: ariane-fade-in var(--motion-exit) ease-out; }
+  .motion-presence[data-phase='open'] > .reader.source-reader {
+    transform-origin: center right;
+    animation: open-reader 260ms var(--motion-ease);
+  }
+  .motion-presence[data-motion='sidebar'][data-phase='open'] > * { animation-duration: var(--motion-panel); }
+  .context-menu { animation-duration: 170ms; }
+  .dialog[open] { transform-origin: 50% 20%; }
+  .selection-toolbar { animation-duration: 170ms; }
+  @media (min-width: 761px) and (max-width: 1100px) {
+    .app:not(.versions-mode) .writing-layout { transition: margin-left 280ms var(--motion-ease); }
+  }
+}
+@keyframes open-reader {
+  from { opacity: 0; clip-path: inset(var(--reader-origin, 0 0 0 15%) round 18px); }
+  to { opacity: 1; clip-path: inset(0 round 18px); }
+}
+@keyframes note-unfold {
+  from { opacity: .2; clip-path: inset(0 0 90% 0); }
+  to { opacity: 1; clip-path: inset(0); }
+}

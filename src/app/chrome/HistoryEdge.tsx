@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { t, useLocale } from '../../i18n';
 import { trackSidebarPointer } from '../../project/sidebarPointer';
 
@@ -12,7 +12,6 @@ export function HistoryEdge({
   onToggle: () => void;
 }) {
   useLocale();
-  const Chevron = open ? ChevronRight : ChevronLeft;
   return (
     <button
       className="edge-trigger history-edge-trigger"
@@ -26,7 +25,7 @@ export function HistoryEdge({
       onClick={onToggle}
       onPointerMove={trackSidebarPointer}
     >
-      <Chevron size={17} strokeWidth={1.5} aria-hidden="true" />
+      <ChevronLeft size={17} strokeWidth={1.5} aria-hidden="true" />
     </button>
   );
 }

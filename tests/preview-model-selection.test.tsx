@@ -33,6 +33,27 @@ afterEach(async () => {
 const render = (page: ReactNode) =>
   act(async () => root.render(<RuntimeModelsProvider>{page}</RuntimeModelsProvider>));
 
+it('draws the welcome mark once and keeps the entry points immediately usable', async () => {
+  await render(<Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />);
+  const signature = () => host.querySelector('.welcome-signature')!;
+  expect(signature().closest('[data-returned]')).toBeNull();
+  const strokes = signature().querySelectorAll('path[pathLength="1"]');
+  expect(strokes).toHaveLength(4);
+  expect(strokes[0].closest('.thread-in')).not.toBeNull();
+  expect(strokes[1].classList.contains('ink-stem')).toBe(true);
+  expect(strokes[2].classList.contains('ink-bowl')).toBe(true);
+  expect(strokes[3].closest('.thread-out')).not.toBeNull();
+  expect(signature().querySelectorAll('[role="img"][aria-label="ariane"]')).toHaveLength(1);
+  const primary = host.querySelector<HTMLButtonElement>('.welcome-actions .primary')!;
+  expect(primary.disabled).toBe(false);
+  await act(async () => primary.click());
+  expect(host.querySelector('.welcome-signature')).toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>('.workspace-return')!.click());
+  await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  expect(signature().closest('[data-returned]')).not.toBeNull();
+  expect(document.activeElement).toBe(host.querySelector('.welcome-actions .primary'));
+});
+
 it('keeps the name when returning through the home screen and restores focus on re-entry', async () => {
   await render(<Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />);
   expect(host.querySelector('.project-setup')).toBeNull();
@@ -44,11 +65,58 @@ it('keeps the name when returning through the home screen and restores focus on 
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name(), 'Le port');
     name().dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await act(async () => host.querySelector<HTMLButtonElement>('.workspace-return')!.click());
+  expect(host.querySelector('.setup-masthead .project-cover')?.getAttribute('data-initial')).toBe('L');
+  const summary = host.querySelector<HTMLElement>('.setup-options summary')!;
+  await act(async () => summary.click());
+  expect(summary.getAttribute('aria-expanded')).toBe('true');
+  const title = host.querySelector<HTMLInputElement>('.setup-options input')!;
+  await act(async () => {
+    title.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, 'Le fanal');
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const escape = (el: HTMLElement) => act(async () => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  await escape(title);
+  expect(summary.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(summary);
+  await escape(summary);
   await act(async () => host.querySelector<HTMLButtonElement>('.welcome-actions .primary')!.click());
+  expect(host.querySelector<HTMLInputElement>('.setup-options input')!.value).toBe('Le fanal');
   expect(name().value).toBe('Le port');
   expect(document.activeElement).toBe(name());
   expect(host.querySelector<HTMLDetailsElement>('.setup-models')!.open).toBe(false);
+});
+
+it('clears the project filter before leaving the catalogue and restores its trigger', async () => {
+  await render(<Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />);
+  const open = () => host.querySelector<HTMLButtonElement>('.welcome-actions button:last-child')!;
+  await act(async () => open().click());
+  const filter = host.querySelector<HTMLInputElement>('.catalog-filter input')!;
+  const search = () => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(filter, 'Phare');
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const escape = (isComposing = false) => act(async () => {
+    filter.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Escape', bubbles: true, cancelable: true, isComposing,
+    }));
+  });
+  await search();
+  await escape(true);
+  expect(filter.value).toBe('Phare');
+  await escape();
+  expect(filter.value).toBe('');
+  expect(document.activeElement).toBe(filter);
+  await search();
+  await act(async () => host.querySelector<HTMLButtonElement>('.catalog-clear')!.click());
+  expect(filter.value).toBe('');
+  expect(document.activeElement).toBe(filter);
+  await escape();
+  await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  expect(host.querySelector('.welcome-projects')).toBeNull();
+  expect(open()).toBe(document.activeElement);
 });
 
 it('shows which optional models are available on Mac when starting a first project in the browser', async () => {

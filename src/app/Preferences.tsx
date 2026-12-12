@@ -2,7 +2,6 @@ import {
   ArchiveRestore, BookOpen, DatabaseBackup, Feather, Folder, GitBranch, Keyboard,
   Monitor, PackageOpen, Share, Tags,
 } from 'lucide-react';
-import { MarginTextSize } from '../components/MarginTextSize';
 import { WritingGoals } from '../components/WritingGoals';
 import { useRuntimeModels } from './runtimeModels';
 import { RuntimeModuleSettings } from './RuntimeModuleSettings';
@@ -14,7 +13,8 @@ import { consumeShortcutSettings } from './commands/shortcuts';
 import { EntityPreferences } from '../enrichment/EntityPreferences';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { t, useLocale } from '../i18n';
-import { ReadingComfort } from '../components/ReadingComfort';
+import { ReadingComfort, TextSizes } from '../components/ReadingComfort';
+import { TypographyModes } from '../components/TypographyModes';
 import { WritingModes } from '../components/WritingModes';
 import { depthLevel } from '../components/depthLevels';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -72,6 +72,7 @@ export function Preferences({
 }) {
   useLocale();
   const models = useRuntimeModels();
+  const [sampleFont, setSampleFont] = useState<Values['font'] | null>(null);
   const [expandedTool, setExpandedTool] = useState<string>();
   const [page, setPage] = useState<PreferencePage>(() => {
     const saved = locations.get(project.path)?.page;
@@ -213,7 +214,7 @@ export function Preferences({
               key={id}
               aria-current={page === id ? 'page' : undefined}
               disabled={backupBusy}
-              onClick={() => setPage(id)}
+              onClick={() => { setSampleFont(null); setPage(id); }}
             >
               <Icon size={15} strokeWidth={1.6} aria-hidden="true" />
               {t(label)}
@@ -228,7 +229,7 @@ export function Preferences({
           {page === 'appearance' && (
             <>
               <h2>{t('Apparence')}</h2>
-              <div className="settings-columns">
+              <div className="settings-columns appearance-columns">
                 <section className="settings-group">
                   <h3>{t('Interface')}</h3>
                   <p className="settings-description">
@@ -248,7 +249,8 @@ export function Preferences({
                             className={'theme-sample theme-sample-' + choice}
                             aria-hidden="true"
                           >
-                            Aa
+                            <span>Aa</span>
+                            <i />
                           </span>
                           {{ light: t('Clair'), dark: t('Sombre'), system: t('Système') }[choice]}
                         </button>
@@ -258,47 +260,30 @@ export function Preferences({
                 </section>
                 <section className="settings-group">
                   <h3>{t('Texte de ce projet')}</h3>
-                  <label>
-                    {t('Typographie')}
-                    <select
-                      value={value.font}
-                      onChange={(e) => onChange({ font: e.target.value as Values['font'] })}
-                    >
-                      <option value="literary">{t('Littéraire · EB Garamond')}</option>
-                      <option value="sans">{t('Sans empattement · Figtree')}</option>
-                      <option value="mono">{t('Chasse fixe · Source Code Pro')}</option>
-                    </select>
-                  </label>
-                  <label>
-                    {t('Taille du texte · {0} px', { 0: value.fontSize })}
-                    <input
-                      aria-label={t('Taille du texte')}
-                      type="range"
-                      min="17"
-                      max="30"
-                      value={value.fontSize}
-                      onChange={(e) => onChange({ fontSize: +e.target.value })}
-                    />
-                  </label>
-                  <MarginTextSize value={value} onChange={onChange} />
+                  <TypographyModes
+                    value={value.font}
+                    onChange={(font) => onChange({ font })}
+                    onPreview={setSampleFont}
+                    showNames
+                  />
+                  <TextSizes value={value} onChange={onChange} />
                   <ReadingComfort value={value} onChange={onChange} />
                 </section>
+                <figure className="settings-type-preview">
+                  <figcaption>{t('Aperçu de la page')}</figcaption>
+                  <p
+                    className={'font-mode-' + (sampleFont ?? value.font)}
+                    style={{
+                      fontSize: value.fontSize,
+                      lineHeight: value.lineHeight ?? 1.5,
+                      width: ((value.columnWidth ?? 750) / 900) * 100 + '%',
+                      maxWidth: value.columnWidth ?? 750,
+                    }}
+                  >
+                    {t('Au bord du chemin, la lumière du matin glissait entre les branches.')}
+                  </p>
+                </figure>
               </div>
-              <p
-                className="settings-type-preview"
-                style={{
-                  fontFamily: {
-                    literary: 'var(--writing-serif)',
-                    sans: 'var(--writing-sans)',
-                    mono: 'var(--writing-mono)',
-                  }[value.font],
-                  fontSize: value.fontSize,
-                  lineHeight: value.lineHeight ?? 1.5,
-                  maxWidth: value.columnWidth ?? 750,
-                }}
-              >
-                {t('La page s’ouvre. Une phrase trouve son rythme.')}
-              </p>
             </>
           )}
           {page === 'writing' && (
@@ -309,8 +294,8 @@ export function Preferences({
               </p>}
               <div className="settings-columns">
                 <section className="settings-group">
-                  <h3>{t('Ce projet')}</h3>
-                  <WritingModes value={value} onChange={onChange} />
+                  <h3>{t('Dans le manuscrit')}</h3>
+                  <WritingModes value={value} onChange={onChange} showNames />
                   {value.typewriter && (
                     <label className="preference-toggle">
                       <span>
@@ -335,40 +320,41 @@ export function Preferences({
                       onChange={(e) => onChange({ revision: e.target.checked })}
                     />
                   </label>
+                  <div className="writing-selects">
+                    <label>
+                      {t('Compteur')}
+                      <select
+                        value={value.countMode}
+                        onChange={(e) =>
+                          onChange({ countMode: e.target.value as Values['countMode'] })
+                        }
+                      >
+                        <option value="words">{t('Mots')}</option>
+                        <option value="characters">{t('Caractères')}</option>
+                        <option value="lines">{t('Lignes')}</option>
+                      </select>
+                    </label>
+                    <label>
+                      {t('Langue du document')}
+                      <select
+                        value={value.language}
+                        onChange={(e) => onChange({ language: e.target.value })}
+                      >
+                        <option value="fr">Français</option>
+                        <option value="en">English</option>
+                        <option value="es">Español</option>
+                        <option value="de">Deutsch</option>
+                        <option value="it">Italiano</option>
+                        {!['fr', 'en', 'es', 'de', 'it'].includes(value.language) && (
+                          <option value={value.language}>{value.language}</option>
+                        )}
+                      </select>
+                    </label>
+                  </div>
                 </section>
                 <section className="settings-group">
-                  <h3>{t('Document')}</h3>
+                  <h3>{t('Objectifs d’écriture')}</h3>
                   <WritingGoals value={value} onChange={onChange} />
-                  <label>
-                    {t('Compteur')}
-                    <select
-                      value={value.countMode}
-                      onChange={(e) =>
-                        onChange({ countMode: e.target.value as Values['countMode'] })
-                      }
-                    >
-                      <option value="words">{t('Mots')}</option>
-                      <option value="characters">{t('Caractères')}</option>
-                      <option value="lines">{t('Lignes')}</option>
-                    </select>
-                  </label>
-                  <label>
-                    {t('Langue du document')}
-                    <select
-                      value={value.language}
-                      onChange={(e) => onChange({ language: e.target.value })}
-                    >
-                      <option value="fr">Français</option>
-                      <option value="en">English</option>
-                      <option value="es">Español</option>
-                      <option value="de">Deutsch</option>
-                      <option value="it">Italiano</option>
-                      {!['fr', 'en', 'es', 'de', 'it'].includes(value.language) && (
-                        <option value={value.language}>{value.language}</option>
-                      )}
-                    </select>
-                  </label>
-
                 </section>
               </div>
             </>

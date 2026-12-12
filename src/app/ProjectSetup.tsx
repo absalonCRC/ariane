@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, FolderOpen } from 'lucide-react';
 import { t, useLocale } from '../i18n';
 import { native } from '../platform/client';
+import { AnimatedDetails } from '../components/AnimatedDetails';
+import { ProjectCover } from '../project/ProjectCatalog';
 import { RuntimeModuleSettings } from './RuntimeModuleSettings';
 
 export interface NewProjectFields {
@@ -67,8 +69,9 @@ export function ProjectSetup({
             ? event.target.closest<HTMLDetailsElement>('details[open]')
             : null;
         if (disclosure) {
-          disclosure.open = false;
-          disclosure.querySelector('summary')?.focus();
+          const summary = disclosure.querySelector('summary');
+          if (summary?.getAttribute('aria-expanded') === 'true') summary.click();
+          summary?.focus({ preventScroll: true });
         } else {
           onBack();
         }
@@ -91,6 +94,7 @@ export function ProjectSetup({
           if (name.trim() && !busy) void onCreate(draft);
         }}
       >
+        <ProjectCover name={name.trim()} />
         <label className="setup-name">
           {t('Nom du projet')}
           <input
@@ -107,12 +111,16 @@ export function ProjectSetup({
           {t('Créer le projet')} <ArrowRight size={15} aria-hidden="true" />
         </button>
       </form>
-      <details className="setup-options">
-        <summary>
-          <ChevronDown size={14} aria-hidden="true" />
-          <span>{t('Détails du projet')}</span>
-          <small>{details}</small>
-        </summary>
+      <AnimatedDetails
+        className="setup-options"
+        summary={
+          <>
+            <ChevronDown size={14} aria-hidden="true" />
+            <span>{t('Détails du projet')}</span>
+            <small>{details}</small>
+          </>
+        }
+      >
         <fieldset disabled={busy}>
           <label>
             {t('Titre de la première scène')}
@@ -152,15 +160,19 @@ export function ProjectSetup({
             </div>
           )}
         </fieldset>
-      </details>
-      <details className="setup-options setup-models">
-        <summary>
-          <ChevronDown size={14} aria-hidden="true" />
-          <span>{t('Modèles locaux')}</span>
-          <small>{t('Dictée, lecture et révision · Facultatif')}</small>
-        </summary>
+      </AnimatedDetails>
+      <AnimatedDetails
+        className="setup-options setup-models"
+        summary={
+          <>
+            <ChevronDown size={14} aria-hidden="true" />
+            <span>{t('Modèles locaux')}</span>
+            <small>{t('Dictée, lecture et révision · Facultatif')}</small>
+          </>
+        }
+      >
         <RuntimeModuleSettings documentLanguage={language} setup />
-      </details>
+      </AnimatedDetails>
     </main>
   );
 }

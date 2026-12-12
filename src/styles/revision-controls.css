@@ -1,0 +1,223 @@
+/* The floating row stays under the same point of the selection as its form unfolds. */
+.selection-toolbar[data-side='above'] {
+  --form-inset: calc(100% - var(--action-height)) var(--fold-right) 0 var(--fold-left);
+  transform-origin: var(--selection-origin) bottom;
+}
+.selection-toolbar[data-side='below'] {
+  --motion-y: -4px;
+  --form-inset: 0 var(--fold-right) calc(100% - var(--action-height)) var(--fold-left);
+  transform-origin: var(--selection-origin) top;
+}
+.selection-extension {
+  --fold-left: max(0px, var(--actions-offset));
+  --fold-right: max(0px, 100% - var(--action-width) - var(--actions-offset));
+}
+.selection-extension .writing-trial-input textarea {
+  min-height: 38px;
+  max-height: min(154px, 24vh);
+  border-radius: 12px;
+  resize: none;
+  overflow-y: auto;
+}
+.selection-link {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) repeat(2, 32px);
+  gap: 5px;
+}
+.selection-link input {
+  width: 100%;
+  min-width: 0;
+  background: var(--theme-paper);
+  font: 14px/1.5 var(--ui);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.selection-link button[type='submit']:enabled {
+  background: var(--ink);
+  color: var(--theme-paper);
+}
+.selection-link [role='alert'] {
+  grid-column: 1 / -1;
+  color: var(--theme-error);
+  font: 13px/1.4 var(--ui);
+}
+.cm-content .cm-passage-chevron {
+  position: relative;
+  isolation: isolate;
+}
+/* Grow only the hit area, leaving the measured text width and line height intact. */
+.cm-content .cm-passage-chevron::after {
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
+}
+.cm-content .cm-passage-chevron[data-position]:is(:hover, :focus-visible) {
+  z-index: 3;
+  box-shadow: 0 0 0 3px var(--theme-raised);
+  background: var(--theme-raised);
+}
+.cm-passage-chevron .trial-number { display: none; }
+.cm-passage-chevron:is(:hover, :focus-visible) .trial-number {
+  display: block;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  font: 600 12px/1.5 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--theme-raised);
+  border-radius: 12px;
+  padding: 2px 8px;
+  box-shadow: var(--control-shadow);
+  pointer-events: none;
+}
+.cm-passage-chevron .trial-number::before { content: attr(data-position); }
+.tree-leaving-title {
+  pointer-events: none;
+  user-select: none;
+  position: absolute;
+  inset-inline: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 14px var(--ui);
+  color: var(--theme-secondary);
+}
+.selection-extension-content :is(input,textarea):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
+}
+.palette-match-position { overflow-wrap: anywhere; }
+.history-diff-scroll:focus-visible { outline-offset: -2px; }
+.history-diff-row.is-current-change .diff-gutter {
+  font-weight: 700;
+  color: var(--library-active);
+}
+.history-diff-row.is-current-change .diff-prose {
+  background: color-mix(in srgb, var(--library-active) 5%, transparent);
+}
+.history-editor .history-controls label > span {
+  color: var(--theme-secondary);
+  font-weight: 500;
+}
+.history-editor .history-controls select { font-weight: 550; }
+.history-editor .history-formulations :is(q,p) {
+  font: 17px/1.4 var(--literary);
+}
+.history-editor .history-formulations li { padding-block: 6px; }
+.history-editor .history-formulations > div { gap: var(--space-md); }
+.history-editor .history-inline-navigation button {
+  min-width: 28px;
+  min-height: 28px;
+}
+[data-project-pin][aria-pressed='true'] svg {
+  rotate: 28deg;
+  fill: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .selection-toolbar:not(.selection-extension)[data-phase='open'] {
+    animation: unfold-actions var(--motion-standard) var(--motion-ease) backwards;
+  }
+  .selection-extension:not([data-split])[data-phase='open'] {
+    animation: unfold-selection var(--motion-expand) var(--motion-ease) backwards;
+  }
+  .selection-extension-content > * {
+    animation: ariane-fade-in var(--motion-standard) var(--motion-ease) backwards;
+  }
+  .selection-extension[data-phase='exit'] {
+    animation: ariane-fade-out var(--motion-fast) ease-out both;
+  }
+  .selection-extension .writing-trial-switch button,
+  .history-tabs button,
+  .history-view-switch button {
+    transition: color var(--motion-fast), background-color var(--motion-standard) var(--motion-ease);
+  }
+  .history-editor .history-diff-scroll,
+  .history-editor .history-confirm,
+  .history-editor .history-capture form,
+  .history-editor .version-timeline {
+    animation: reveal-comparison var(--motion-panel) var(--motion-ease) backwards;
+  }
+  .history-diff-row.is-current-change .diff-gutter,
+  .palette-match-position > span,
+  .palette-clear,
+  .tree-row .tree-rename,
+  .tree-row .tree-rename + button,
+  .cm-passage-chevron:hover .trial-number {
+    animation: ariane-fade-in var(--motion-fast) ease-out;
+  }
+  .history-diff-row .diff-prose,
+  .cm-text-search-match {
+    transition: background-color var(--motion-standard) ease-out;
+  }
+  [data-project-pin] svg {
+    transition: rotate var(--motion-standard) var(--motion-ease), scale var(--motion-press);
+  }
+  .cm-text-search-match.current { animation: locate-word var(--motion-expand) ease-out; }
+  .header-search-content, .voice-content {
+    animation: none;
+    opacity: 1;
+    transition: opacity var(--motion-standard) var(--motion-ease) 35ms;
+  }
+  @starting-style {
+    .header-search-content, .voice-content { opacity: 0; }
+  }
+}
+@keyframes locate-word {
+  from { background-color: color-mix(in srgb, var(--theme-accent) 32%, transparent); }
+}
+@keyframes unfold-actions {
+  from { opacity: 0; scale: .94; translate: 0 var(--motion-y); }
+}
+@keyframes unfold-selection {
+  from { clip-path: inset(var(--form-inset) round 22px); }
+  to { clip-path: inset(0 round 20px); }
+}
+@keyframes reveal-comparison {
+  from { opacity: 0; translate: 0 4px; }
+}
+
+/* The badge remains next to the pointer while the text flows beneath it. */
+.cm-content .cm-passage-chevron[data-position][data-held] {
+  background: transparent;
+  box-shadow: none;
+}
+.cm-content .cm-passage-chevron[data-held]::before { opacity: 0; }
+
+.context-menu, .project-menu, .history-tabs { isolation: isolate; }
+.history-tabs { position: relative; }
+:is(.context-menu, .project-menu, .history-tabs)[data-highlight]::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  top: var(--item-top);
+  left: var(--item-left);
+  width: var(--item-width);
+  height: var(--item-height);
+  border-radius: var(--control-radius);
+  background: var(--navigation-selection);
+  transition: left var(--motion-standard) var(--motion-ease), top var(--motion-fast) var(--motion-ease),
+    width var(--motion-standard) var(--motion-ease), height var(--motion-fast),
+    background-color var(--motion-fast);
+}
+.context-menu[data-highlight='danger']::before {
+  background: color-mix(in srgb, var(--theme-error, #a63530) 11%, transparent);
+}
+.app .history-editor .history-tabs[data-highlight] [aria-current='page'],
+.context-menu[data-highlight] button:is(:hover, :focus-visible),
+.header-right .project-menu[data-highlight] button:is(:hover, :focus-visible) {
+  background: transparent;
+  box-shadow: none;
+}
+.history-tabs[data-highlight]::before {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--library-active) 24%, transparent);
+}
+.project-menu:not(:has(button:hover,button:focus-visible))::before,
+.context-menu:not(:has(button:hover,button:focus-visible))::before { opacity: 0; }
+@media (forced-colors: active) {
+  .history-tabs [aria-current='page'] { text-decoration: underline; }
+}

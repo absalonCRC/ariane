@@ -135,6 +135,41 @@ describe('voice gestures and live transcription', () => {
     expect(insertion).not.toHaveBeenCalled();
   });
 
+  it('conserve la transcription après fermeture et échec de copie, puis exige une suppression explicite', async () => {
+    const key = 'ariane.voice.pending';
+    const transcript = 'Les roses de novembre.';
+    const writeText = vi.fn().mockRejectedValueOnce(new Error('Refus')).mockResolvedValue(undefined);
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const action = (label: string) => [...panel.querySelectorAll('button')].find((b) => b.textContent === label)!;
+    try {
+      sessionStorage.setItem(key, transcript);
+      await act(async () => window.dispatchEvent(new Event('ariane:voice-pending')));
+      await act(async () => panel.querySelector<HTMLButtonElement>('[aria-label="Fermer"]')!.click());
+      expect(sessionStorage.getItem(key)).toBe(transcript);
+      await act(async () => action('Copier la transcription').click());
+      expect(panel.querySelector('[role=alert]')?.textContent).toContain('Copie impossible');
+      expect(sessionStorage.getItem(key)).toBe(transcript);
+      await act(async () => action('Copier la transcription').click());
+      expect(writeText).toHaveBeenLastCalledWith(transcript);
+      expect(action('Transcription copiée')).toBeDefined();
+      await act(async () => action('Supprimer la transcription').click());
+      await act(async () => action('Annuler').click());
+      expect(sessionStorage.getItem(key)).toBe(transcript);
+      await act(async () => action('Supprimer la transcription').click());
+      sessionStorage.setItem(key, transcript + ' La suite.');
+      await act(async () => action('Supprimer définitivement').click());
+      expect(panel.querySelector('textarea')?.value).toBe(transcript + ' La suite.');
+      await act(async () => action('Supprimer la transcription').click());
+      await act(async () => action('Supprimer définitivement').click());
+      expect(sessionStorage.getItem(key)).toBeNull();
+      expect(getUserMedia).not.toHaveBeenCalled();
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   afterEach(async () => {
     await act(async () => root.unmount());
     host.remove();

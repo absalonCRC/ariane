@@ -88,9 +88,17 @@ it('rolls once through each alternative, keeps the chevron and restores the cycl
     const draft = { id: 'first', section: 'one', kind: 'trial' as const, from: 0, quote: 'Le vieux phare', value: 'Le fanal' };
     changeAid(view, draft);
     changeAid(view, { ...draft, id: 'second', value: 'La vieille tour' });
+    const position = () => view.dom.querySelector('.cm-passage-chevron')?.getAttribute('data-position');
+    expect(position()).toBe('1/3');
+    expect(cycleWritingTrial(view, 'one', 0, 'Le vieux phare', undefined, true)).toBe(true);
+    expect(view.state.doc.toString()).toBe('La vieille tour.');
+    expect(position()).toBe('3/3');
+    expect(undo(view)).toBe(true);
+    expect(position()).toBe('1/3');
     expect(cycleWritingTrial(view, 'one', 0, 'Le vieux phare')).toBe(true);
     expect(view.state.doc.toString()).toBe('Le fanal.');
     expect(view.dom.querySelectorAll('[aria-label="Formulation suivante"]')).toHaveLength(1);
+    expect(position()).toBe('2/3');
     expect(cycleWritingTrial(view, 'one', 0, 'Le fanal')).toBe(true);
     expect(view.state.doc.toString()).toBe('La vieille tour.');
     expect(undo(view)).toBe(true);

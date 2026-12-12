@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, FileText, Folder } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import type { Project } from '../../contracts/project';
@@ -127,6 +127,30 @@ export function BinderPreview({
 }) {
   const item = preview.current;
   const data = useMemo(() => item && excerpt(project, item.id), [project.sections, item?.id]);
+  const panel = useRef<HTMLElement>(null);
+  const height = useRef(0);
+  useLayoutEffect(() => {
+    const node = panel.current;
+    const previous = height.current;
+    height.current = node?.offsetHeight ?? 0;
+    if (node) node.scrollTop = 0;
+    if (
+      !node ||
+      !previous ||
+      previous === height.current ||
+      !node.animate ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
+    const animation = node.animate(
+      [
+        { height: previous + 'px', overflow: 'hidden' },
+        { height: height.current + 'px', overflow: 'hidden' },
+      ],
+      { duration: 180, easing: 'cubic-bezier(.18,.76,.22,1)' },
+    );
+    return () => animation.cancel();
+  }, [item?.id, item?.maxHeight, !!data]);
   if (!item || !data) return null;
   const { section, lead, tail, count } = data;
   const Icon = { folder: Folder, chapter: BookOpen, scene: FileText }[section.kind];
@@ -137,6 +161,7 @@ export function BinderPreview({
       : t(count === 1 ? '{0} scène' : '{0} scènes', { 0: size });
   return createPortal(
     <aside
+      ref={panel}
       id="binder-page-preview"
       className="binder-page-preview"
       data-compact={item.bottom !== undefined}
@@ -158,7 +183,7 @@ export function BinderPreview({
         {section.included === false && ' · ' + t('Hors manuscrit')}
         <span>{length}</span>
       </div>
-      <strong>{section.title || t('Sans titre')}</strong>
+      <strong key={item.id}>{section.title || t('Sans titre')}</strong>
       <p>{lead || t('Page vide')}</p>
       {tail && (
         <p>

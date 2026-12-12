@@ -109,6 +109,7 @@ export function ControlHints() {
     let pointerInput = false;
     let pointerY: number | undefined;
     let showing = false;
+    let lastHint = -Infinity;
     let suppressed: { element: HTMLElement; title: string | null } | null = null;
     const restoreTitle = () => {
       if (suppressed && suppressed.element.getAttribute('title') === '') {
@@ -155,6 +156,7 @@ export function ControlHints() {
           return hide();
         const modal = modalParent(target.element);
         showing = true;
+        lastHint = performance.now();
         setHint({
           anchor: target.element,
           text: target.text,
@@ -170,7 +172,7 @@ export function ControlHints() {
       if (target)
         show(
           target,
-          350,
+          performance.now() - lastHint < 1200 ? 90 : 350,
           target.element.dataset.hintPlacement === 'sidebar-edge' ? event.clientY : undefined,
         );
     };

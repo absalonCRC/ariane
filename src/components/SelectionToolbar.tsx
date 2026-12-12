@@ -1,3 +1,4 @@
+import { shortcutLabel, ariaShortcut } from '../i18n/shortcut';
 import { t, useLocale } from '../i18n';
 import { usePresenceValue } from './Presence';
 import { useLayoutEffect, useRef } from 'react';
@@ -18,6 +19,7 @@ import type { SelectionFormats } from '../editor/selectionFormats';
 import { useContextMenuOpen } from './ContextMenu';
 import { placeSelectionPopover, type SelectionAnchor } from './selectionPopover';
 
+const shortcuts: Partial<Record<MarkdownFormat, string>> = { bold: 'Mod+B', italic: 'Mod+I' };
 const actions = [
   ['bold', 'Gras', Bold],
   ['italic', 'Italique', Italic],
@@ -75,7 +77,7 @@ export function SelectionActions({
   onTry,
   onReturn,
   expanded,
-}: SelectionActionsProps & { expanded?: 'annotation' | 'trial' }) {
+}: SelectionActionsProps & { expanded?: 'annotation' | 'trial' | 'link' }) {
   useLocale();
   return (
     <div
@@ -157,6 +159,9 @@ export function SelectionActions({
           key={format}
           type="button"
           aria-label={t(label)}
+          aria-haspopup={format === 'link' ? 'dialog' : undefined}
+          aria-expanded={format === 'link' ? expanded === 'link' : undefined}
+          aria-keyshortcuts={ariaShortcut(shortcuts[format])}
           data-format={format}
           data-format-state={formats?.[format]}
           aria-pressed={format === 'link' ? undefined : formats?.[format]}
@@ -169,8 +174,9 @@ export function SelectionActions({
                 )
               : undefined
           }
-          title={
-            formats?.[format] === 'mixed' ? t('{0} · sélection mixte', { 0: t(label) }) : t(label)
+          data-tooltip={
+            formats?.[format] === 'mixed' ? t('{0} · sélection mixte', { 0: t(label) })
+              : t(label) + (shortcuts[format] ? ' · ' + shortcutLabel(shortcuts[format]) : '')
           }
           onClick={() => onFormat(format)}
         >

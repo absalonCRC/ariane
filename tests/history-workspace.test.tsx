@@ -189,6 +189,9 @@ it('shows the saved reformulations on each side even when the manuscript text is
   );
   await render({ ...project, sections: [{ ...scene, writingAids: [{ ...aid, value: 'Élise reste sur le quai.' }] }] });
   expect(host.querySelector('.history-metadata')?.textContent).toBe('Reformulations modifiées');
+  expect(host.querySelector('.history-identical')?.textContent).toContain(
+    'Texte inchangé · Les essais de formulation diffèrent',
+  );
   const columns = host.querySelectorAll('.history-formulations section');
   expect(columns[0].textContent).toContain('Élise attend.');
   expect(columns[1].textContent).toContain('Élise reste sur le quai.');
@@ -269,6 +272,22 @@ it('follows the active text selected in the library without remounting the compa
     'Une autre scène.',
   );
   expect(host.querySelector('dialog')).toBeNull();
+});
+
+it('moves to a change with Alt and the arrows without intercepting text fields', async () => {
+  await render();
+  const region = host.querySelector<HTMLElement>('.history-comparison')!;
+  const move = (target: HTMLElement) => target.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }),
+  );
+  const field = region.appendChild(document.createElement('input'));
+  await act(async () => { expect(move(field)).toBe(true); });
+  expect(host.querySelector('.is-current-change')).toBeNull();
+  const scroller = region.querySelector<HTMLElement>('.history-diff-scroll')!;
+  scroller.focus();
+  await act(async () => { expect(move(scroller)).toBe(false); });
+  expect(host.querySelector('.is-current-change')).not.toBeNull();
+  expect(document.activeElement).toBe(scroller);
 });
 
 it('puts version commands in the contextual tools menu and connects them to the comparison', async () => {

@@ -87,6 +87,9 @@ export function localizeMessage(value: unknown): string {
           const match = /^\{(\w+)\}$/.exec(part);
           if (match) {
             names.push(match[1]);
+            // Search and project counters contain two integers. In Spanish
+            // their separator is also a common word in titles and file names.
+            if (source.startsWith('{0} sur {1}')) return '(\\d+)';
             return '([\\s\\S]*?)';
           }
           return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

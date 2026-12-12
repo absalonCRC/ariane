@@ -4,6 +4,15 @@ import { Bookmark, ChevronRight, GitBranch, PenLine } from 'lucide-react';
 
 export function versionDate(value: string, withSeconds = false) {
   const date = new Date(value);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString() || date.toDateString() === yesterday.toDateString()) {
+    const day = date.toDateString() === today.toDateString() ? 0 : -1;
+    const label = new Intl.RelativeTimeFormat(localeTag(), { numeric: 'auto' }).format(day, 'day');
+    const time = new Intl.DateTimeFormat(localeTag(), { timeStyle: withSeconds ? 'medium' : 'short' });
+    return label[0].toLocaleUpperCase(localeTag()) + label.slice(1) + ' · ' + time.format(date);
+  }
   return Number.isNaN(date.getTime())
     ? value
     : new Intl.DateTimeFormat(localeTag(), {

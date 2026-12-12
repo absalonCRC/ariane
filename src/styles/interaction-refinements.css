@@ -189,33 +189,15 @@
 
 .app[data-scrolling='true'] .path-heading:not([data-notifying='true']),
 .app[data-scrolling='true'] .menu-control::before,
-.app[data-scrolling='true'] .voice-control::before,
 .app[data-scrolling='true'] .focus-mode-trigger,
-.app[data-scrolling='true'] .header-search::before,
 .app[data-scrolling='true'] .settings-control::before,
-.app[data-scrolling='true'] .writing-counter,
 .app[data-scrolling='true'] .depth-control,
 .app .path-heading[data-content-behind]:not([data-notifying='true']),
 .app .menu-control[data-content-behind]::before,
-.app .voice-control[data-content-behind]::before,
 .app .focus-mode-trigger[data-content-behind],
-.app .header-search[data-content-behind]::before,
 .app .settings-control[data-content-behind]::before,
-.app .writing-counter[data-content-behind],
 .app .depth-control[data-content-behind] {
   background: var(--theme-surface, #f2f2f2);
-}
-.app .writing-counter[data-timer-active='true'] {
-  background: hsl(var(--timer-hue) 30% 92%);
-}
-:root[data-theme='dark'] .app .writing-counter[data-timer-active='true'] {
-  background: hsl(var(--timer-hue) 26% 23%);
-}
-.app .writing-counter[data-timer-active='true'] button:not([aria-pressed='true']) {
-  color: var(--theme-secondary, #555);
-}
-:root .app .writing-counter[data-scene-goal='true'][data-open='false'] {
-  background: transparent;
 }
 .control-hint {
   z-index: 1010;
@@ -269,24 +251,6 @@
   display: block;
   float: none;
   margin-bottom: 8px;
-}
-.reading-comfort {
-  margin-top: 16px;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-.reading-comfort summary {
-  cursor: pointer;
-  font: 12px var(--ui);
-  color: var(--theme-secondary);
-}
-.reading-comfort .comfort-reset {
-  font-size: 11px;
-  padding: 4px 0;
-}
-.reading-comfort input {
-  width: 100%;
-  accent-color: var(--ink);
 }
 .mode-options .preview-mode-button,
 .font-mode-options .preview-mode-button {

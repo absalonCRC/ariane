@@ -3,7 +3,7 @@ import { usePanelFocus } from '../components/usePanelFocus';
 import { SourceOccurrences } from './SourceOccurrences';
 import type { SourceOccurrence } from './occurrences';
 import type { Section } from '../contracts/project';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { BookOpen, X } from 'lucide-react';
 import { ProgressiveMarkdown } from './ProgressiveMarkdown';
 import { sourceFields } from './sourceFields';
@@ -65,6 +65,23 @@ export function Reader({
     excerpt.current?.scrollIntoView({ block: 'nearest' });
   }, [s.id, s.selectedExcerpt]);
   const binary = s.kind === 'PDF' || s.kind === 'Image';
+  useLayoutEffect(() => {
+    const reader = panel.current;
+    if (!reader || binary || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    // Presence retains the originating card during its exit. Reveal the reader
+    // from their intersection, without transforming the text or its scrollport.
+    const card = reader.closest('.app')?.querySelector<HTMLElement>('.source-card[data-source-id]');
+    if (!card || card.dataset.sourceId !== s.id) return;
+    const start = card.getBoundingClientRect();
+    const end = reader.getBoundingClientRect();
+    const inset = [
+      Math.max(0, start.top - end.top), Math.max(0, end.right - start.right),
+      Math.max(0, end.bottom - start.bottom), Math.max(0, start.left - end.left),
+    ];
+    if (inset[0] + inset[2] >= end.height || inset[1] + inset[3] >= end.width) return;
+    reader.style.setProperty('--reader-origin', inset.map((n) => n + 'px').join(' '));
+    return () => { reader.style.removeProperty('--reader-origin'); };
+  }, [binary, s.id]);
   return (
     <aside
       ref={panel}

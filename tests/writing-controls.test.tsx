@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WritingModes } from '../src/components/WritingModes';
 import { DepthControl } from '../src/components/DepthControl';
 import { Settings } from '../src/app/Settings';
-import { defaultSettings } from '../src/contracts/settings';
+import { WritingGoals } from '../src/components/WritingGoals';
+import { defaultSettings, type Settings as Values } from '../src/contracts/settings';
+import { Dialog } from '../src/components/Dialog';
 import { ControlHints } from '../src/components/ControlHints';
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -117,4 +119,152 @@ it('returns focus to the settings trigger after Escape', async () => {
   );
   expect(document.activeElement).toBe(trigger);
   expect(host.querySelector('section')?.getAttribute('aria-hidden')).toBe('true');
+});
+
+it('uses one tab stop in the format grid and navigates its two rows without editing', async () => {
+  const format = vi.fn();
+  const change = vi.fn();
+  const preview = vi.fn();
+  await act(async () => root.render(
+    <Settings open value={defaultSettings} onChange={change} onClose={vi.fn()} canFormat
+      onFontPreview={preview} onFormat={format} />,
+  ));
+  const step = (key: string) => act(async () => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  });
+  const commands = Array.from(host.querySelectorAll<HTMLButtonElement>('.formatting-actions button'));
+  const entry = () => commands.filter((command) => command.tabIndex === 0);
+  expect(entry()).toEqual([commands[0]]);
+  await act(async () => commands[0].focus());
+  await step('ArrowRight');
+  await step('ArrowDown');
+  expect(document.activeElement).toBe(commands[8]);
+  expect(entry()).toEqual([commands[8]]);
+  await step('End');
+  expect(document.activeElement).toBe(commands.at(-1));
+  await step('Home');
+  expect(document.activeElement).toBe(commands[0]);
+  expect(format).not.toHaveBeenCalled();
+  await act(async () => commands[0].click());
+  expect(format).toHaveBeenCalledWith('bold');
+  const fonts = host.querySelectorAll<HTMLButtonElement>('.font-mode-options button');
+  await act(async () => fonts[0].focus());
+  await step('ArrowLeft');
+  expect(preview).toHaveBeenLastCalledWith('mono');
+  expect(document.activeElement).toBe(fonts[2]);
+  expect(fonts[0].getAttribute('aria-pressed')).toBe('true');
+  await step('Escape');
+  expect(preview).toHaveBeenLastCalledWith(null);
+  expect(change).not.toHaveBeenCalled();
+});
+
+it('announces the line height preview, cancels it with Escape and commits only with Enter', async () => {
+  const change = vi.fn();
+  const close = vi.fn();
+  function Harness() {
+    const [preview, setPreview] = useState<number | null>(null);
+    return <Settings open value={defaultSettings} onChange={change} onClose={close}
+      canFormat onFormat={vi.fn()} lineHeightPreview={preview} onLineHeightPreview={setPreview} />;
+  }
+  await act(async () => root.render(<Harness />));
+  const line = host.querySelector<HTMLInputElement>('[aria-label="Interligne"]')!;
+  const setHeight = () => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(line, '1.7');
+    line.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => line.focus());
+  await setHeight();
+  expect(line.getAttribute('aria-valuetext')).toBe('1,7');
+  expect(host.querySelector('.comfort-hint')?.textContent).toContain('Entrée');
+  await act(async () => line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  expect(line.value).toBe('1.5');
+  expect(close).not.toHaveBeenCalled();
+  expect(change).not.toHaveBeenCalled();
+  await setHeight();
+  await act(async () => line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+  expect(change).toHaveBeenCalledExactlyOnceWith({ lineHeight: 1.7 });
+  expect(host.querySelector('.comfort-hint')).toBeNull();
+});
+
+it('shows negative net words without negative progress and keeps the total until a new session', async () => {
+  function Harness() {
+    const [settings, configure] = useState<Values>({
+      ...defaultSettings, sessionWords: -3, sessionWrittenChapters: ['a'], sessionGoal: 100,
+    });
+    return <WritingGoals value={settings} onChange={(patch) => configure({ ...settings, ...patch })} />;
+  }
+  await act(async () => root.render(<Harness />));
+  const label = () => host.querySelector('.session-summary')?.textContent;
+  expect(label()).toContain('-3 / 100 mots nets');
+  expect(host.querySelector('progress')?.value).toBe(0);
+  const buttons = host.querySelectorAll<HTMLButtonElement>('.settings-actions button');
+  await act(async () => buttons[1].click());
+  expect(label()).toContain('Séance terminée');
+  expect(document.activeElement).toBe(host.querySelector('.session-summary h3'));
+  expect(label()).toContain('-3 / 100 mots nets');
+  await act(async () => buttons[0].click());
+  expect(label()).toContain('Séance en cours');
+  expect(label()).toContain('0 / 100 mots nets');
+});
+
+it('accepte la virgule, refuse les valeurs hors échelle et annule la saisie avec Échap', async () => {
+  const change = vi.fn();
+  await act(async () => root.render(
+    <Settings open value={defaultSettings} onChange={change} canFormat onFormat={vi.fn()} onClose={vi.fn()} />,
+  ));
+  const line = host.querySelectorAll<HTMLInputElement>('.reading-value')[3];
+  const edit = async (value: string, key: string) => {
+    await act(async () => line.focus());
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(line, value);
+      line.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => line.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
+  };
+  await edit('2,4', 'Enter');
+  expect(line.getAttribute('aria-invalid')).toBe('true');
+  await edit('1,65', 'Enter');
+  expect(line.getAttribute('aria-invalid')).toBe('true');
+  await edit('1,8', 'Escape');
+  await act(async () => line.blur());
+  expect(change).not.toHaveBeenCalled();
+  await edit('1,7', 'Enter');
+  expect(change).toHaveBeenCalledExactlyOnceWith({ lineHeight: 1.7 });
+  const slider = host.querySelector<HTMLInputElement>('input[type=range]')!;
+  await act(async () => slider.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  expect(change).toHaveBeenLastCalledWith({ fontSize: defaultSettings.fontSize });
+});
+
+it('ouvre le premier champ disponible et ne ferme pas la boîte pendant une composition', async () => {
+  const close = vi.fn();
+  const original = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'show');
+  const dismiss = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close');
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    show: { configurable: true, value() { this.open = true; } },
+    close: { configurable: true, value() { this.open = false; } },
+  });
+  const trigger = document.createElement('button');
+  document.body.append(trigger);
+  trigger.focus();
+  try {
+    await act(async () => root.render(
+      <Dialog title="Essai" onClose={close}>
+        <input disabled /><input type="hidden" /><details><summary>Détails</summary><input /></details>
+        <textarea />
+      </Dialog>,
+    ));
+    expect(document.activeElement).toBe(host.querySelector('textarea'));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true }));
+    expect(close).not.toHaveBeenCalled();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(close).toHaveBeenCalledOnce();
+    await act(async () => root.render(null));
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    trigger.remove();
+    for (const [name, descriptor] of [['show', original], ['close', dismiss]] as const) {
+      if (descriptor) Object.defineProperty(HTMLDialogElement.prototype, name, descriptor);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, name);
+    }
+  }
 });

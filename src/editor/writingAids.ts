@@ -391,7 +391,7 @@ export function showWritingTrial(view: EditorView, aid: EditorAid | null, altern
   });
 }
 
-export function adoptWritingTrial(view: EditorView, chosen: EditorAid, cycle = false) {
+export function adoptWritingTrial(view: EditorView, chosen: EditorAid, cycle = false, backwards = false) {
   const from = chosen.from;
   if (
     from === null ||
@@ -418,7 +418,7 @@ export function adoptWritingTrial(view: EditorView, chosen: EditorAid, cycle = f
       section: aid.section,
       id: aid.id,
       aid: { ...aid, quote: chosen.value, value: aid.id === chosen.id ? chosen.quote : aid.value },
-      position: cycle && aid.id === chosen.id ? entries.length - 1 : undefined,
+      position: cycle && aid.id === chosen.id ? (backwards ? entries.indexOf(attached[0]) : entries.length - 1) : undefined,
     }),
   );
   view.dispatch({
@@ -437,6 +437,7 @@ export function cycleWritingTrial(
   from: number,
   quote: string,
   onAdopted?: () => void,
+  backwards = false,
 ) {
   if (
     view.state.readOnly ||
@@ -453,7 +454,7 @@ export function cycleWritingTrial(
       aid.value !== quote &&
       aid.value.trim(),
   );
-  const next = options[0];
+  const next = backwards ? options.at(-1) : options[0];
   if (!next) return false;
   const colors = formulationColors([quote, ...options.map((option) => option.value)]);
   return animateFormulation(
@@ -463,7 +464,7 @@ export function cycleWritingTrial(
     colors.get(quote)!,
     colors.get(next.value)!,
     () => {
-      const adopted = adoptWritingTrial(view, next, true);
+      const adopted = adoptWritingTrial(view, next, true, backwards);
       if (adopted) onAdopted?.();
       return adopted;
     },

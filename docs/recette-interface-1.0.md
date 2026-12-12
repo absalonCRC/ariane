@@ -78,3 +78,122 @@ Le dernier passage de `npm run verify` a validé 27 tests Python, 510 tests Type
 Sur macOS, le profil isolé `fr.ariane.writer.synthetique-finitions-20261212` a servi à créer « Le carnet des marées » dans un répertoire d’essai, à saisir le titre long puis à écrire 23 mots. Avec « la », le cercle a suivi le passage du premier au deuxième résultat sur quatre et l’effacement a rendu le focus au champ. Après fermeture et réouverture avec la dernière correction, le titre complet, les deux paragraphes et les 23 mots sont revenus. À 990 × 700 points en thème sombre, classeur ouvert, la capsule affiche le nom entier du livre et le début du titre. Le titre du manuscrit tient sur deux lignes.
 
 Le paquet de test se trouve dans `output/playwright/interface-v1/lecture-et-classeur/ariane.app`. La signature locale ad hoc est valide. Les fichiers d’entrée JavaScript et les feuilles de style correspondent au build vérifié. La version reste 0.9.0. Cette passe ne couvre ni les modèles réels, ni le microphone, ni la notarisation et la distribution.
+
+## 12 décembre 2026 · Capsule et réglages d’écriture
+
+Le déplacement du micro et de la loupe sur grand écran est intentionnel. La mesure antérieure du déclencheur à 1 360 px décrivait la version précédente. La nouvelle capsule doit garder un seul contour pendant le mouvement et laisser le clic atteindre sa cible. Le titre et le manuscrit restent montés. Les essais utilisent deux projets fictifs, « Les jardins de verre » et « Les granges blanches ».
+
+### Dans Chrome
+
+Après stabilisation, avec 84 mots, aucune note suggérée, un objectif de 250 mots et le minuteur à l’arrêt, les abscisses des bords gauches des boutons ont été arrondies au pixel. Le classeur est ouvert pour la mesure du compteur au-dessus de 760 px.
+
+| Fenêtre | Micro au repos → déplié | Loupe au repos → dépliée | Largeur du formulaire |
+| ---: | ---: | ---: | ---: |
+| 1 360 | 578 → 422 | 750 → 906 | 527 |
+| 1 101 | 449 → 292 | 620 → 777 | 527 |
+| 1 100 | 420 → 420 | 648 → 648 | 352 |
+| 990 | 365 → 365 | 593 → 593 | 352 |
+| 768 | 301 → 301 | 508 → 508 | 352 |
+| 761 | 301 → 301 | 501 → 501 | 352 |
+| 760 | 250 → 250 | 478 → 478 | 352 |
+| 390 | 70 → 70 | 270 → 270 | 352 |
+| 320 | 70 → 70 | 200 → 200 | 296 |
+
+- Aux neuf largeurs, le centre de chaque commande du compteur et du formulaire atteint la bonne cible. Le formulaire s’aligne sur le bord supérieur de la capsule à moins d’un pixel et ne dessine aucun fond ni ombre propre. La cible et **Aa** gardent leur position à l’ouverture de leurs réglages. La recherche et le message du micro se déploient également aux neuf largeurs. À 320 px, la hauteur du message s’adapte à son retour à la ligne.
+- La lecture image par image a révélé du texte hors du contour pendant le déroulement et le repli. Après correction, la partie visible des commandes suit la forme. Un autre essai a montré un avertissement de boucle de redimensionnement en mouvement réduit. Le report de la mesure a supprimé l’avertissement lors du nouvel essai. À 390 px en mode focus, le compteur reste lisible et ses trois modes sont disponibles.
+- La recherche parcourt les occurrences, la croix rend le focus au champ et Échap revient au manuscrit. La palette accepte les flèches. Une transcription synthétique en attente se rouvre après Échap et une recherche. Le bouton de fermeture explicite la retire. Ce parcours n’emploie aucun signal audio.
+- Le compteur accepte un objectif de six phrases et signale qu’il est atteint. Rechargement, retrait et retour au bouton de la cible ont été vérifiés. **Aa** permet de parcourir les commandes de formatage avec les flèches et d’essayer l’interligne avant de le valider ou de l’annuler. Une mise en gras sur une sélection a été annulée, rétablie et annulée à nouveau. Dans Versions, les outils de comparaison ont remplacé les réglages d’écriture.
+- Apparence a été contrôlée en français, anglais et espagnol à 320, 390, 761 et 1 360 px. La séance affiche son solde net et peut être terminée puis remise à zéro. Cinq bascules entre les projets puis un rechargement ont restitué le bon texte et le bon objectif. Une erreur de rechargement à chaud a été observée sur le serveur de développement pendant les modifications. Elle ne s’est pas reproduite après rechargement complet ni avec le build de production pendant ces parcours.
+
+### Application macOS et limites
+
+Le paquet local `output/playwright/interface-v1/atelier-ecriture/capsule/ariane.app` utilise le profil isolé `fr.ariane.writer.synthetique-capsule-20261212`. La signature locale ad hoc et la présence des fichiers d’entrée du build ont été contrôlées. Des gestes de glissement ont été envoyés à l’accueil et dans le projet. Un clic à la souris sur le titre a bien déplié la hiérarchie dans les deux cas. Le déplacement absolu de la fenêtre n’a pas été mesuré.
+
+Dans un projet vide, Entrée passe du titre au manuscrit. Après insertion des 84 mots, l’objectif de 250 mots a été enregistré au clavier. Le minuteur a démarré, été mis en pause puis réinitialisé. La recherche de « le » est passée à la deuxième occurrence sur neuf. L’inspection en thème sombre montre le champ et le compteur dans un même contour. Après fermeture complète et réouverture, le titre, le texte intégral et l’objectif étaient présents. Une lecture de contrôle a retrouvé le même texte en SQLite et dans le miroir Markdown. Le contrôle SQLite `quick_check` a renvoyé `ok`.
+
+La commande `RUST_TEST_THREADS=1 npm run verify` a réussi avec 521 tests TypeScript, 232 tests Rust et 27 tests Python. Trois tests TypeScript et douze tests Rust ont été ignorés. Les contrôles d’architecture, des ressources, du build et de Clippy ont réussi. Les avertissements de Vite sur la taille des fichiers et l’import de la fenêtre Tauri subsistent. La dictée sur microphone réel, les modèles vocaux et la notarisation restent hors de cette recette. La version est toujours 0.9.0.
+
+La galerie autonome `output/playwright/interface-v1/atelier-ecriture/comparatif.html` comprend 24 vues, dont 15 comparaisons et la vidéo `capsule.mp4` de 15 secondes. Les 38 captures du navigateur sont intégrées. Les références de recherche et de dictée ont été prises juste avant l’unification du contour. Les autres précèdent la passe sur l’atelier d’écriture.
+
+## 12 décembre 2026 · Gestes, lecture et confirmations
+
+### Navigateur
+
+Essais à la souris et au clavier sur des données synthétiques. Sur la version compilée dans Chrome, avec 84 mots, aucune note et sans objectif actif, les centres du micro et de la loupe ont été mesurés après stabilisation au repos puis à l’ouverture du compteur. Les abscisses sont en pixels CSS.
+
+| Largeur | Micro | Loupe |
+| ---: | ---: | ---: |
+| 1 360 | 605 → 477 | 723 → 851 |
+| 1 101 | 476 → 348 | 593 → 721 |
+| 1 100 | 420 → 420 | 648 → 648 |
+| 990 | 365 → 365 | 593 → 593 |
+| 761 | 301 → 301 | 501 → 501 |
+| 760 | 250 → 250 | 478 → 478 |
+| 390 | 70 → 70 | 270 → 270 |
+| 320 | 70 → 70 | 200 → 200 |
+
+Le décalage sur grand écran libère la place pour les commandes dans un seul contour. Aux huit largeurs, les centres des commandes testées restent cliquables. **Aa** garde la même abscisse et le panneau s’ouvre sans débordement horizontal.
+
+- La saisie directe a donné 22 px pour le texte, 13 px pour la marge, 790 px pour la colonne et 1,7 pour l’interligne. Le double-clic sur les curseurs a rétabli 26 px, 11 px, 750 px et 1,5. Le mode focus a conservé la sélection et le texte.
+- Le minuteur a démarré, puis a été mis en pause et réinitialisé. Le compteur a signalé l’objectif atteint à 84 mots. Quatre changements rapides de scène et un rechargement ont restitué le texte et l’objectif.
+- Après déplacement d’une scène et annulation depuis la capsule supérieure, les deux titres sont intacts. Le premier essai avait révélé une traduction de « La serre de novembre » en « La serre sur novembre ». La correction est couverte en français, en anglais et en espagnol.
+- En thème sombre, la recherche a atteint la deuxième occurrence de « le » sur neuf. Depuis la mention de Jeanne, la fiche a mené au lecteur puis au passage signalé brièvement dans le manuscrit. Depuis la recherche, Échap a rendu la main au résultat puis au texte. En mouvement réduit, aucune animation active lors du contrôle et aucun mouvement du repère de reprise.
+- La croix masque désormais la transcription en attente. Après un refus simulé du presse-papiers, le texte est resté disponible à la réouverture. La copie a ensuite abouti. Échap a annulé la demande de suppression et seule la confirmation a retiré le texte.
+
+### macOS et limites
+
+Le paquet local de débogage utilise l’identifiant isolé `fr.ariane.writer.synthetique-gestes-20261212`. À l’accueil puis dans le projet, un clic sur le titre a ouvert la hiérarchie après un geste de glissement. La position absolue de la fenêtre n’a pas été mesurée. Dans le projet vide « Le jardin SYNTHÉTIQUE », Entrée a transféré le focus du titre au manuscrit. Deux interruptions de la saisie automatisée ont conduit à reprendre l’essai par collage et par les menus natifs.
+
+Le compteur a affiché dix mots. La saisie de 24 dans **Aa** a mis le curseur à 24 px. La fermeture du panneau a rendu le focus à son bouton. Après fermeture complète par le menu puis relance, le titre « Les lilas du matin », le texte intégral et le réglage de 24 px étaient présents. Le texte en SQLite et le miroir Markdown sont identiques. Le contrôle `quick_check` a renvoyé `ok`.
+
+La commande `RUST_TEST_THREADS=1 npm run verify` a réussi. Le bilan est de 527 tests TypeScript, 232 tests Rust et 27 tests Python réussis, avec 3 tests TypeScript et 12 tests Rust ignorés. Les contrôles d’architecture, des ressources, du build et de Clippy ont réussi. Les avertissements de Vite sur la taille des fichiers et l’import de la fenêtre Tauri subsistent.
+
+Le dossier local `output/playwright/interface-v1/finition-gestes/` contient la vidéo Chrome `gestes.mp4` de 19 secondes et `ariane.app` avec signature ad hoc vérifiée. Le microphone physique, les modèles vocaux et la notarisation restent hors de cette recette. La version reste 0.9.0.
+
+## Reprise de l’écriture et comparaison · 12 décembre 2026
+
+### Chrome
+
+Le projet synthétique **La ligne des eaux** contient une scène de 101 mots. Le parcours filmé dans la version compilée montre l’ouverture du compteur, deux formulations de longueurs différentes, l’annulation d’un lien, la recherche de « lettre » et le retour depuis Versions.
+
+- À 1 360 × 840, quatre clics successifs à la même position ont alterné entre les deux phrases. Le coin supérieur gauche du chevron est resté à 658,61 × 720,09 px. Les flèches ont également permis d’avancer et de revenir en mouvement réduit. Aucune animation n’était active aux points de contrôle de ce mode.
+- Dans la fenêtre sombre de 820 × 680, la commande **Lien** est restée à 270,80 × 351,39 px quand le champ s’est déplié sous la dernière ligne. **Échap** a rendu le focus sans modifier le texte. La validation d’une adresse avec espace puis **⌘ Z** a rétabli le texte initial.
+- Le retour depuis Versions laissait le classeur ouvert. Après correction, avec le classeur initialement replié à 820 × 680, le défilement mesuré est de 320 px avant et après. La dernière ligne est restée à 398,39 px du haut. Le manuscrit a retrouvé le focus.
+- Une recherche infructueuse affiche une seule réponse pour le texte et les sources. La recherche de « lettre » puis **Occurrence suivante** a affiché la seconde des deux occurrences.
+- La mise à la corbeille d’une scène temporaire puis **Annuler** a rétabli une seule ligne dans le classeur. La scène de départ est restée intacte.
+
+Les abscisses suivantes sont celles des centres des commandes avant et après le survol du compteur, après stabilisation, sur la version compilée à 760 px de haut. Les trois centres répondaient au test de pointage dans les deux états.
+
+| Largeur en px | Micro | Loupe | Compteur |
+|---:|---:|---:|---:|
+| 1 360 | 617 → 489 | 743 → 871 | 680 → 552 |
+| 1 101 | 488 → 360 | 613 → 741 | 551 → 422 |
+| 820 | 317 → 317 | 545 → 545 | 431 → 431 |
+| 650 | 211 → 211 | 439 → 439 | 325 → 325 |
+| 360 | 86 → 86 | 256 → 256 | 171 → 171 |
+
+### macOS et contrôles du projet
+
+La copie de développement `fr.ariane.writer.synthetique-reprise-20261212` a été ouverte avec un catalogue vide. Des gestes de glissement dans la barre de titre ont été suivis d’un clic sur le titre central à l’accueil puis dans le projet. Les deux menus se sont ouverts. Le déplacement absolu de la fenêtre n’a pas été mesuré.
+
+Dans **Le phare SYNTHÉTIQUE**, une scène vide a reçu un titre et 18 mots. Depuis Versions, **Revenir au texte** a permis de poursuivre la même phrase sans clic dans l’éditeur. L’annulation d’un lien et la recherche de « bateau » ont conservé les 23 mots obtenus. Après fermeture complète et réouverture, le titre et le contenu étaient identiques. Une entrée et une sortie du mode focus ont également restitué le texte et les outils d’écriture.
+
+La commande `RUST_TEST_THREADS=1 npm run verify` a réussi avec 531 tests TypeScript, 232 tests Rust et 27 tests Python. Trois tests TypeScript et douze tests Rust ont été ignorés. Les contrôles d’architecture, des ressources, de compilation et de Clippy ont réussi. Vite signale encore la taille de certains fichiers et l’import de la fenêtre Tauri. Node signale que le stockage local est indisponible dans certains processus de test.
+
+Les fichiers locaux `reprise.mp4` (19 s), `ariane.app` et les journaux de contrôle sont dans `output/playwright/interface-v1/reprise/`. La signature ad hoc est vérifiée. Le microphone physique, les modèles vocaux réels et la notarisation ne sont pas couverts par cette passe. La version reste 0.9.0.
+
+## Accueil et premiers écrans · 12 décembre 2026
+
+### Tracé et navigation dans Chrome
+
+Sur la version compilée à 1 360 × 840, les animations du fil gauche, des deux gestes du « a » puis du fil droit débutent à 0, 680, 1 100 et 1 580 ms. Le tracé se termine à 2 340 ms. La vidéo du parcours montre la progression du trait et le passage à l’écriture. Le formulaire s’ouvre aussi pendant le tracé. En mouvement réduit, les quatre chemins sont entièrement visibles dès le départ et le dépliage des détails est immédiat.
+
+Les principaux écrans ont été contrôlés à la souris et au clavier, en clair et en sombre. Pour l’accueil et la création, les contrôles de largeur en français, anglais et espagnol ont couvert 320, 460, 561, 768 et 1 360 px. La feuille de style corrige notamment une troncature du titre central à 561 px. À 375 px, **Échap** replie les détails, puis retrouve le bouton de création. Le nom et le titre de la première scène sont conservés. Dans le catalogue, la croix ou **Échap** efface le filtre en conservant le focus. Un aller-retour entre Récents et Archives puis l’épinglage du projet ont conservé la teinte de sa couverture.
+
+### Copie macOS isolée
+
+Le paquet de développement `fr.ariane.writer.synthetique-accueil-20261212` a été lancé sans projet. Deux captures WebKit ont permis de voir le fil gauche partiellement dessiné avant la lettre, puis le rendu complet en mode sombre. Les durées précises ont été contrôlées dans Chrome. Des glissements dans le bandeau de l’accueil et du projet ont été suivis d’un clic sur le titre central. Les menus se sont ouverts. Le déplacement absolu de la fenêtre n’a pas été mesuré.
+
+Dans **La jetée · SYNTHÉTIQUE**, les détails de la création ont été repliés puis repris avec le titre de scène **Le dernier bateau**. Après validation du dossier natif, le manuscrit avait le focus. La phrase saisie sans clic supplémentaire a été retrouvée dans le projet rouvert depuis le catalogue puis au redémarrage. La première relance par identifiant a dépassé le délai de l’outil de contrôle. La relance par le chemin du paquet a réussi.
+
+La commande `RUST_TEST_THREADS=1 npm run verify` a réussi. Le bilan est de 534 tests TypeScript, 232 tests Rust et 27 tests Python réussis, avec 3 tests TypeScript et 12 tests Rust ignorés. Les avertissements de Vite sur la taille et l’import de la fenêtre Tauri et celui de Node sur le stockage local restent présents. La signature ad hoc de la copie macOS a été vérifiée. Le paquet n’est pas notarié. Les fichiers de recette locaux `accueil.mp4` (19 s), `ariane.app` et les journaux sont dans `output/playwright/interface-v1/accueil-fil/`.

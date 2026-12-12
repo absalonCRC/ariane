@@ -157,6 +157,9 @@
   visibility: hidden;
 }
 
+:root[data-theme='dark'] .cm-entity {
+  color: color-mix(in srgb, var(--entity-color) 68%, white);
+}
 .cm-entity {
   color: var(--entity-color);
   text-decoration: none;

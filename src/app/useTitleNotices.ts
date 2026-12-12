@@ -37,6 +37,7 @@ export function useTitleNotices(workspace: Workspace, memoryPending = false) {
   const contextNotice = useContextMenuNotice();
   const [notices, setNotices] = useState<TitleNotice[]>([]);
   const serial = useRef(0);
+  const startedSaving = useRef<{ path?: string; start: number } | null>(null);
   const timers = useRef(new Map<number, { timer: number | null; kind: NoticeKind }>());
   const projectPath = workspace.p?.path;
   const previousProjectPath = useRef(projectPath);
@@ -199,10 +200,28 @@ export function useTitleNotices(workspace: Workspace, memoryPending = false) {
     else removeKind('activity-error');
   }, [workspace.activity?.error, enqueue, removeKind]);
   useEffect(() => {
-    if (workspace.doc.status === 'saving') enqueue('save', 'Enregistrement…', 'info');
-    else if (workspace.doc.status === 'error' && !error)
+    if (workspace.doc.status === 'saving') {
+      startedSaving.current = { path: projectPath, start: performance.now() };
+      enqueue('save', 'Enregistrement…', 'info');
+      return;
+    }
+    const pending = startedSaving.current;
+    startedSaving.current = null;
+    if (
+      workspace.doc.status === 'saved' &&
+      pending &&
+      pending.path === projectPath &&
+      performance.now() - pending.start >= 800 &&
+      !error
+    ) {
+      enqueue('save', 'Enregistré', 'success');
+      const timer = window.setTimeout(() => removeKind('save'), 1250);
+      return () => window.clearTimeout(timer);
+    }
+    if (workspace.doc.status === 'error' && !error)
       enqueue('save', 'Modifications non enregistrées', 'error');
     else removeKind('save');
+    return undefined;
   }, [projectPath, workspace.doc.status, error, enqueue, removeKind]);
   useEffect(() => {
     if (workspace.doc.versionStatus === 'error' && workspace.doc.status === 'saved')

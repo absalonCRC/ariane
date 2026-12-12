@@ -147,16 +147,11 @@
   background: var(--paper-dark);
 }
 .theme-sample-system {
-  color: transparent;
-  background:
-    linear-gradient(90deg, var(--paper-dark) 50%, var(--paper-light) 50%) text,
-    linear-gradient(90deg, var(--paper-light) 50%, var(--paper-dark) 50%);
+  background: linear-gradient(90deg, var(--paper-light) 50%, var(--paper-dark) 50%);
 }
-.settings-type-preview {
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding: 26px 0;
-  line-height: 1.6;
+.theme-sample-system span {
+  color: transparent;
+  background: linear-gradient(90deg, var(--paper-dark) 50%, var(--paper-light) 50%) text;
 }
 .settings-page .preference-toggle {
   flex-direction: row;
@@ -619,4 +614,21 @@
 .app[data-focus='true'] .editor-host .cm-scroller {
   margin-left: 0;
   width: 100%;
+}
+
+/* The text and its scroller stay mounted. Only the peripheral controls recede. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (transition-behavior: allow-discrete) {
+    .app :is(.window-title, .settings-control, .header-right .menu-control, .depth-control) {
+      transition: opacity 270ms var(--motion-ease), display 270ms allow-discrete;
+    }
+    .app[data-focus='true'] :is(.window-title, .settings-control, .header-right .menu-control, .depth-control) {
+      opacity: 0;
+      pointer-events: none;
+      transition-duration: var(--motion-exit);
+    }
+    @starting-style {
+      .app[data-focus='false'] :is(.window-title, .settings-control, .header-right .menu-control, .depth-control) { opacity: 0; }
+    }
+  }
 }

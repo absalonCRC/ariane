@@ -1,11 +1,10 @@
 import { EntityColorToggle } from '../components/EntityColorToggle';
-import { MarginTextSize } from '../components/MarginTextSize';
 import { t, useLocale } from '../i18n';
 import { useRef } from 'react';
 import { usePanelFocus } from '../components/usePanelFocus';
 import { WritingModes } from '../components/WritingModes';
 import { TypographyModes } from '../components/TypographyModes';
-import { ReadingComfort } from '../components/ReadingComfort';
+import { ReadingComfort, TextSizes } from '../components/ReadingComfort';
 import { X } from 'lucide-react';
 import type { Settings as Values } from '../contracts/settings';
 import { FormattingToolbar } from '../components/FormattingToolbar';
@@ -66,20 +65,7 @@ export function Settings({
         onChange={(font) => onChange({ font })}
         onPreview={onFontPreview}
       />
-      <label className="settings-row">
-        <span className="settings-label">
-          {t('Taille du texte · {0} px', { 0: value.fontSize })}
-        </span>
-        <input
-          aria-label={t('Taille du texte')}
-          type="range"
-          min="17"
-          max="30"
-          value={value.fontSize}
-          onChange={(e) => onChange({ fontSize: +e.target.value })}
-        />
-      </label>
-      <MarginTextSize value={value} onChange={onChange} />
+      <TextSizes value={value} onChange={onChange} />
       <WritingModes
         value={value}
         onChange={onChange}

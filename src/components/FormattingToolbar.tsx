@@ -1,3 +1,6 @@
+import { ariaShortcut, shortcutLabel } from '../i18n/shortcut';
+import { useState } from 'react';
+import { navigateOptions } from './buttonNavigation';
 import { t, useLocale } from '../i18n';
 import {
   Bold,
@@ -17,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { MarkdownFormat } from '../editor/formatMarkdown';
 
+const shortcuts: Partial<Record<MarkdownFormat, string>> = { bold: 'Mod+B', italic: 'Mod+I' };
 const actions = [
   ['bold', 'Gras', Bold],
   ['italic', 'Italique', Italic],
@@ -42,6 +46,7 @@ export function FormattingToolbar({
   disabled: boolean;
 }) {
   useLocale();
+  const [entry, setEntry] = useState<MarkdownFormat>('bold');
   return (
     <div className="formatting-panel" role="group" aria-label={t('Formatage Markdown')}>
       <div className="formatting-heading">
@@ -63,12 +68,21 @@ export function FormattingToolbar({
           ))}
         </select>
       </div>
-      <div className="formatting-actions" role="group" aria-label={t('Mise en forme du texte')}>
+      <div
+        className="formatting-actions"
+        role="toolbar"
+        aria-label={t('Mise en forme du texte')}
+        onKeyDown={(event) => navigateOptions(event, actions.length / 2)}
+      >
         {actions.map(([format, label, Icon]) => (
           <button
             key={format}
+            tabIndex={entry === format ? 0 : -1}
+            onFocus={() => setEntry(format)}
             type="button"
             aria-label={t(label)}
+            aria-keyshortcuts={ariaShortcut(shortcuts[format])}
+            data-hint={shortcuts[format] && t(label) + ' · ' + shortcutLabel(shortcuts[format])}
             disabled={disabled}
             onClick={() => onFormat(format)}
           >

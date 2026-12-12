@@ -44,10 +44,34 @@ Les états actifs, le focus et les outils de chaque mode restent explicites. Le 
 
 Les boutons utilisent un contour circulaire ou en capsule, également au survol et lorsqu’ils sont actifs. La sélection reprend le bleu du classeur, qui sert aussi au contour du focus clavier. Dans la marge documentaire, chaque mention apparaît dans sa couleur. Au survol ou au focus clavier, un fond légèrement teinté avec le même arrondi de 18 px que la fiche ouverte révèle le contexte et un court extrait de la fiche, lorsqu’il est disponible. Les champs courts de la barre d’outils suivent l’arrondi des commandes. Dans les formulaires de tags et d’entités, des coins de 10 px laissent les valeurs bien alignées sous leurs libellés. Les zones de saisie multiligne reprennent l’arrondi des fiches. Les commandes isolées sont centrées. Dans les listes, les libellés s’alignent à gauche et le fond de sélection épouse la ligne.
 
-La recherche conserve son ancrage au-dessus du compteur. Les commandes et les sections apparaissent dans une liste verticale. Le résultat sélectionné reste visible pendant la navigation au clavier. Les deux flèches du champ de recherche parcourent les occurrences dans le texte. Une teinte de surligneur repère les occurrences visibles. Seule l’occurrence active porte le cercle cuivré. La croix efface la saisie et garde le champ actif. En fenêtre étroite, le compteur affiche uniquement la position et le total, tout en conservant la portée pour les lecteurs d’écran.
+Le micro, le compteur, l’objectif, le minuteur et la recherche partagent une seule capsule. Un seul fond et une seule ombre suivent son contour, y compris pendant le déploiement. Au-delà de 1 100 px, le micro et la loupe s’écartent volontairement pour laisser place aux outils. En fenêtre étroite, ils restent à portée du pointeur et la capsule s’étend vers le haut en contournant ses voisins. La progression suit tout le bord extérieur. Le minuteur teinte légèrement la surface.
+
+La recherche conserve son ancrage au-dessus du compteur, dans cette même capsule. Les commandes et les sections apparaissent dans une liste verticale. Le résultat sélectionné reste visible pendant la navigation au clavier. Les deux flèches du champ de recherche parcourent les occurrences dans le texte. Une teinte de surligneur repère les occurrences visibles. Seule l’occurrence active porte le cercle cuivré. La croix efface la saisie et garde le champ actif. En fenêtre étroite, le compteur affiche uniquement la position et le total, tout en conservant la portée pour les lecteurs d’écran.
+
+**Aa** et **Paramètres → Apparence** partagent quatre curseurs et leurs valeurs chiffrées. Dans **Aa**, les commandes de formatage forment deux rangées de sept. Le nom de la police, le mode de concentration et le défilement choisis accompagnent leurs pictogrammes. La page Apparence affiche les noms des polices et un extrait pour en juger la taille et l’interligne.
 
 Quand le classeur reste ouvert, la largeur utile de la page détermine la disposition des catalogues et des formulaires. La ligne choisie reste identifiable. En lecture, l’extrait reprend le caractère du manuscrit et les indications de provenance restent dans le caractère de l’interface.
 
 ## Mouvement et vérification
 
 Le changement de page utilise au plus une apparition de 150 ms en opacité, supprimée en mouvement réduit. Les notifications globales et leurs actions utilisent la capsule supérieure. Dans la recherche, les résultats des vaults apparaissent près du champ. Dans le manuscrit, les annotations restent ancrées à leur passage. Vérifier le rendu clair et sombre, les fenêtres larges/étroites, le clavier et la restauration du contexte d’écriture.
+
+### Retour au manuscrit et interactions
+
+Les poignées latérales se révèlent au survol ou au focus clavier. Le fond bleu accompagne la sélection dans le classeur. Lors d’un déplacement, le trait d’insertion et le libellé de destination restent associés à la même ligne. Le titre et le contenu du manuscrit conservent leur colonne.
+
+La capsule affiche le nombre de notes suggérées dès la première suggestion. Un zéro confirmé reste accessible aux lecteurs d’écran. Le bouton **Aa** révèle ses réglages à partir de son coin inférieur droit. Les indicateurs des modes restent sur le choix enregistré pendant un aperçu. Une valeur saisie hors des limites affiche les bornes et le pas du réglage.
+
+Le lecteur documentaire s’ouvre depuis la fiche quand leurs surfaces se recouvrent. La ligne de reprise reçoit une légère teinte cuivrée pendant moins d’une seconde. Les effets de tracé, de déplacement et de reprise respectent la réduction des animations. Le mode focus masque ces repères.
+
+### Sélection et comparaison
+
+Le champ de lien et les essais prolongent la barre de sélection. La rangée de commandes reste au même endroit lorsque le formulaire s’ouvre. En fin de texte, elle privilégie l’espace libre sous la dernière ligne. Pendant une comparaison au pointeur, la zone de clic du chevron reste sous la souris jusqu’à ce qu’elle en sorte. Le rang apparaît au survol et au focus clavier.
+
+La recherche indique le périmètre examiné. Une fois les deux recherches terminées, une seule phrase signale l’absence de résultat. Sur petite fenêtre, la portée complète reste accessible aux lecteurs d’écran.
+
+### Le fil de l’accueil
+
+Le fil entre par le bord gauche en 680 ms et rejoint le premier trait du « a ». La lettre se dessine en deux gestes de 420 et 480 ms. Sa terminaison lance le fil de droite, qui rejoint le bord en 760 ms. Les boucles se resserrent dans les fenêtres étroites. Les commandes sont utilisables pendant le dessin. Au retour du formulaire ou du catalogue, le dessin est déjà complet. La réduction des animations présente immédiatement l’ensemble.
+
+Dans le formulaire, la couverture vierge porte un rappel du fil. L’initiale apparaît à la saisie et la teinte rejoint celle de la bibliothèque. Le filet sous le nom accompagne le focus. Les panneaux facultatifs se replient sans effacer le brouillon.

@@ -64,7 +64,7 @@ it('uses the same app chrome across pages and preserves the mounted manuscript, 
     );
     const column = host.querySelector<HTMLElement>('.manuscript-column')!;
     column.scrollTop = 180;
-    await click('Déplier la sidebar');
+    await click('Déplier le classeur');
     const header = host.querySelector('.app-header'),
       sidebar = host.querySelector('#project-sidebar'),
       dock = host.querySelector('.binder-footer');
@@ -122,6 +122,8 @@ it('uses the same app chrome across pages and preserves the mounted manuscript, 
     expect(host.querySelector('.cm-editor')).toBe(manuscript);
     await click('Revenir au texte');
     expect(host.querySelector('.history-editor')).toBeNull();
+    expect(document.activeElement).toBe(view.contentDOM);
+    expect(view.state.selection.main.head).toBe(7);
     await click('Versions');
     await click('Profil');
     await act(async () =>
@@ -143,13 +145,19 @@ it('uses the same app chrome across pages and preserves the mounted manuscript, 
       undo(view);
     });
     expect(view.state.doc.toString()).toBe('');
-    await click('Replier la sidebar');
+    await click('Replier le classeur');
+    await click('Menu du projet');
+    await click('Créer une variante / Voir les versions');
+    expect(host.querySelector('.history-editor')).not.toBeNull();
+    await click('Revenir au texte');
+    expect(host.querySelector('.writing-layout.sidebar-open')).toBeNull();
+    expect(document.activeElement).toBe(view.contentDOM);
     await act(async () => {
       narrow.matches = true;
       narrow.dispatchEvent(new Event('change'));
       host.querySelector<HTMLButtonElement>('.edge-trigger[aria-controls="project-sidebar"]')!.focus();
     });
-    await click('Déplier la sidebar');
+    await click('Déplier le classeur');
     expect(host.querySelector('.writing-layout')?.hasAttribute('inert')).toBe(true);
     expect(document.activeElement?.classList.contains('binder-edge-trigger')).toBe(true);
     await act(async () =>

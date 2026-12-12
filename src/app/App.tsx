@@ -282,10 +282,7 @@ function WorkspaceApp() {
       }}
     />
   );
-  const currentView = workspaceTitleView(pages, filters, workspace.historyMode, () => {
-    workspace.setHistoryMode(false);
-    setSurface('none');
-  });
+  const currentView = workspaceTitleView(pages, filters, workspace.historyMode, workspace.leaveVersions);
   const inbox = inboxOpen ? (
     <WorkspaceInbox
       project={p}
@@ -324,7 +321,7 @@ function WorkspaceApp() {
   if (!p || newProject)
     return (
       <ViewTitleCapsuleProvider value={renderCapsule}>
-        <WorkspaceHome pages={pages} inbox={inbox} beforeOpen={workspace.activity.flush} onOpen={activate}
+        <WorkspaceHome pages={pages} inbox={inbox} beforeOpen={workspace.activity.flush} onOpen={workspace.openCreatedProject}
           onOpenExisting={(path) => workspace.openProject(path, undefined, 'home')}
           onError={fail} onReturn={newProject && p ? () => setNewProject(false) : undefined} />
       </ViewTitleCapsuleProvider>
@@ -518,11 +515,7 @@ function WorkspaceApp() {
                 checkpoint={doc.checkpoint}
                 versionRevision={doc.versionRevision}
                 onBusyChange={setHistoryBusy}
-                onClose={() => {
-                  workspace.setHistoryMode(false);
-                  setVariantsRequest(0);
-                  setSurface('none');
-                }}
+                onClose={workspace.leaveVersions}
                 toolsHost={controls.versionToolsHost}
                 toolsOpen={surface === 'settings'}
                 onCloseTools={() => {
@@ -633,6 +626,7 @@ function WorkspaceApp() {
             card={card}
             setCard={setCard}
             reader={reader}
+            onReturnToText={() => editor.current?.signalPassage?.()}
             setReader={setReader}
             read={read}
             cite={cite}
@@ -704,6 +698,9 @@ function WorkspaceApp() {
           >
             <WorkspacePalette
               position={searchPosition}
+              sourcesEmpty={searching && !/^[#@/]/.test(workspace.searchQuery.trim()) &&
+                !workspace.vaultSearch.busy && !workspace.vaultSearch.error && !marginPins.error &&
+                !workspace.vaultSearch.sources.length}
               mode={workspace.palette}
               project={p}
               manager={manager}
@@ -740,24 +737,25 @@ function WorkspaceApp() {
                 setCard(null);
                 editor.current?.focus();
               }}
-            />
-            {searching && !/^[#@/]/.test(workspace.searchQuery.trim()) && (
-              <FloatingVaultResults
-                query={workspace.searchQuery}
-                sources={workspace.vaultSearch.sources}
-                hasTextMatches={
-                  searchPosition?.query === workspace.searchQuery && searchPosition.total > 0
-                }
-                busy={workspace.vaultSearch.busy}
-                error={workspace.vaultSearch.error || marginPins.error}
-                colors={doc.settings.entityColors}
-                pinned={rail.pinIds}
-                pinning={marginPins.busy}
-                canPin={!!pinSection}
-                onOpen={(source) => void read(source)}
-                onPin={rail.pinSource}
-              />
-            )}
+            >
+              {searching && !/^[#@/]/.test(workspace.searchQuery.trim()) && (
+                <FloatingVaultResults
+                  query={workspace.searchQuery}
+                  sources={workspace.vaultSearch.sources}
+                  hasTextMatches={searchPosition?.query === workspace.searchQuery && searchPosition.total > 0}
+                  combinedStatus={searchPosition?.query === workspace.searchQuery}
+                  busy={workspace.vaultSearch.busy}
+                  error={workspace.vaultSearch.error || marginPins.error}
+                  onRetry={workspace.vaultSearch.error ? workspace.vaultSearch.retry : undefined}
+                  colors={doc.settings.entityColors}
+                  pinned={rail.pinIds}
+                  pinning={marginPins.busy}
+                  canPin={!!pinSection}
+                  onOpen={(source) => void read(source)}
+                  onPin={rail.pinSource}
+                />
+              )}
+            </WorkspacePalette>
           </WritingFooter>
         </div>
         <WorkspaceScreenHost value={pages.pageHostContext}>

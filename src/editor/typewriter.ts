@@ -17,10 +17,14 @@ export function typewriterScrolling(previewAtEnd = false) {
         this.observer = new ResizeObserver(() => this.measure(false));
         this.observer.observe(documentScroller(view));
         documentScroller(view).addEventListener('pointerdown', this.pointerDown);
+        documentScroller(view).addEventListener('wheel', this.interrupt, { passive: true });
         window.addEventListener('pointerup', this.pointerUp);
+        window.addEventListener('pointercancel', this.pointerUp);
         this.measure(false);
       }
+      interrupt = () => cancelAnimationFrame(this.frame);
       pointerDown = () => {
+        this.interrupt();
         this.dragging = true;
       };
       pointerUp = () => {
@@ -110,7 +114,9 @@ export function typewriterScrolling(previewAtEnd = false) {
         this.observer.disconnect();
         documentScroller(this.view).removeEventListener('pointerdown', this.pointerDown);
         this.column?.style.removeProperty('--typewriter-center');
+        documentScroller(this.view).removeEventListener('wheel', this.interrupt);
         window.removeEventListener('pointerup', this.pointerUp);
+        window.removeEventListener('pointercancel', this.pointerUp);
       }
     },
   );

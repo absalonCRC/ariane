@@ -35,7 +35,10 @@
   --space-3xl: 64px;
   --space-4xl: 96px;
   --motion-fast: 120ms;
-  --motion-standard: 220ms;
+  --motion-press: 90ms;
+  --motion-standard: 190ms;
+  --motion-expand: 260ms;
+  --motion-panel: 280ms;
   --motion-exit: 160ms;
   --motion-fluid: 320ms;
   --motion-ease: cubic-bezier(0.18, 0.76, 0.22, 1);

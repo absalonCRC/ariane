@@ -9,30 +9,35 @@ export function FloatingVaultResults({
   query,
   sources,
   hasTextMatches = false,
+  combinedStatus = false,
   busy,
   error,
   colors,
   pinned,
   pinning,
   canPin,
+  onRetry,
   onOpen,
   onPin,
 }: {
   query: string;
   sources: Source[];
   hasTextMatches?: boolean;
+  combinedStatus?: boolean;
   busy: boolean;
   error: string;
   colors?: Record<string, string>;
   pinned: Set<string>;
   pinning: boolean;
   canPin: boolean;
+  onRetry?: () => void;
   onOpen: (source: Source) => void;
   onPin: (source: Source) => void;
 }) {
   useLocale();
   const [page, setPage] = useState(0);
   useEffect(() => setPage(0), [query]);
+  if (combinedStatus && !sources.length && !busy && !error) return null;
   const pages = Math.max(1, Math.ceil(sources.length / 2));
   const current = Math.min(page, pages - 1);
   return (
@@ -97,7 +102,7 @@ export function FloatingVaultResults({
         </>
       ) : (
         !error && (
-          <p role="status" className={hasTextMatches ? 'sr-only' : 'vault-search-status'}>
+          <p role="status" className={hasTextMatches || combinedStatus ? 'sr-only' : 'vault-search-status'}>
             {busy ? t('Recherche…') : t('Aucune source correspondante.')}
           </p>
         )
@@ -105,6 +110,7 @@ export function FloatingVaultResults({
       {error && (
         <p role="alert" className="vault-search-status">
           {localizeMessage(error)}
+          {onRetry && <button type="button" onClick={onRetry}>{t('Réessayer')}</button>}
         </p>
       )}
     </aside>

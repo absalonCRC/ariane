@@ -1,3 +1,4 @@
+import { menuHighlight } from '../../components/controlHighlight';
 import { projectMenuIcons } from '../commands/icons';
 import { ariaShortcut } from '../../i18n/shortcut';
 import type { Command } from '../Palette';
@@ -83,6 +84,7 @@ export function WorkspaceHeader({
           </button>
           <nav
             id="project-menu"
+            {...menuHighlight}
             className="project-menu floating"
             aria-label={t('Menu du projet')}
             aria-hidden={!menu}

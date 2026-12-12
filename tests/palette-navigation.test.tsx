@@ -110,6 +110,35 @@ it('moves between editor occurrences immediately without displaying a result lis
   }
 });
 
+it('announces an empty search across both scopes only once source results are known', async () => {
+  const host = document.createElement('div'), panel = document.createElement('div');
+  document.body.append(host, panel);
+  const root = createRoot(host);
+  const render = (sourcesEmpty: boolean) => act(async () => root.render(
+    <Palette
+      commands={[]} open textSearch initialQuery="brume"
+      position={{ query: 'brume', index: 0, total: 0, singleScene: true }}
+      onOpen={() => {}} onClose={() => {}} searchScope="project"
+      onTextSearch={() => {}} onNextMatch={() => {}}
+      panel={panel} sourcesEmpty={sourcesEmpty}
+    />,
+  ));
+  try {
+    await render(false);
+    expect(panel.querySelector('.palette-scope')?.textContent).toBe('Aucune occurrence dans cette scène');
+    await render(true);
+    expect(panel.querySelector('.palette-scope')?.textContent).toBe(
+      'Aucun résultat dans cette scène ni dans les sources',
+    );
+    expect(panel.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(panel.querySelector('input')).toBe(document.activeElement);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    panel.remove();
+  }
+});
+
 it('disambiguates repeated section titles with the shortest ancestry after a rename', () => {
   const sections = [
     { id: 'n', title: 'Nord', parent: null }, { id: 's', title: 'Sud', parent: null },

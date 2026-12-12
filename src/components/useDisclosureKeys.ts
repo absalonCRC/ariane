@@ -5,6 +5,7 @@ export function useDisclosureKeys(
   trigger: RefObject<HTMLButtonElement | null>,
   open: boolean,
   setOpen: (open: boolean) => void,
+  axis: 'vertical' | 'horizontal' = 'vertical',
 ) {
   const pending = useRef<'first' | 'last' | null>(null);
   useLayoutEffect(() => {
@@ -22,12 +23,14 @@ export function useDisclosureKeys(
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
       return;
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const next = axis === 'horizontal' ? 'ArrowRight' : 'ArrowDown';
+    const previous = axis === 'horizontal' ? 'ArrowLeft' : 'ArrowUp';
+    if (![next, previous, 'Home', 'End'].includes(event.key)) return;
     const target = event.target;
     if (!(target instanceof HTMLButtonElement)) return;
     const id = trigger.current?.getAttribute('aria-controls');
     if (!id) return;
-    const last = event.key === 'End' || event.key === 'ArrowUp';
+    const last = event.key === 'End' || event.key === previous;
     if (!open && target === trigger.current) {
       event.preventDefault();
       event.stopPropagation();

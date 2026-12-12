@@ -18,7 +18,7 @@
 .chrome-blur-top {
   position: fixed;
   inset: 0 0 auto;
-  height: 68px;
+  height: 55px;
   background: linear-gradient(to bottom, var(--theme-paper), transparent);
   z-index: 35;
 }
@@ -508,7 +508,7 @@
   left: auto;
   right: 5px;
 }
-.app:has(.settings-control[data-open='true']) .history-edge-trigger {
+.app:has(.settings-control[data-open='true'], .bottom-panel[data-open='true'], .counter-goal-button[aria-expanded='true']) .history-edge-trigger {
   z-index: 7;
 }
 .edge-trigger:focus-visible {
@@ -614,3 +614,34 @@
     transform: translate(-50%, -50%);
   }
 }
+
+@media (min-width: 761px) {
+  :is(.edge-trigger, .binder-edge-trigger)::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 18px;
+    height: 54px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--library-active) 10%, var(--theme-paper));
+    opacity: 0;
+    transform: translateY(-50%) scaleY(.55);
+    transition: opacity var(--motion-fast), transform var(--motion-standard) var(--motion-ease);
+    pointer-events: none;
+  }
+  :is(.edge-trigger, .binder-edge-trigger):hover:not(:focus-visible)::before {
+    top: var(--sidebar-chevron-y, 50%);
+  }
+  :is(.edge-trigger, .binder-edge-trigger):is(:hover, :focus-visible)::before {
+    opacity: 1;
+    transform: translateY(-50%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .binder-edge-trigger svg { animation: handle-open var(--motion-standard) var(--motion-ease); }
+  }
+}
+@keyframes handle-open { from { transform: translateY(-50%) rotate(-180deg); } }
+
+.history-edge-trigger svg { transition: transform var(--motion-standard) var(--motion-ease), opacity var(--motion-fast), color var(--motion-fast); }
+.history-edge-trigger[aria-expanded='true'] svg { transform: translateY(-50%) rotate(180deg); }

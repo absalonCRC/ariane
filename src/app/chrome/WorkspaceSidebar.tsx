@@ -18,7 +18,7 @@ export function SidebarTrigger({ command, onOpen }: { command?: Command; onOpen:
   return (
     <button
       className="edge-trigger"
-      aria-label={t('Déplier la sidebar')}
+      aria-label={t('Déplier le classeur')}
       data-hint={binderHint}
       aria-keyshortcuts={ariaShortcut(command?.shortcut)}
       data-hint-placement="sidebar-edge"

@@ -28,10 +28,10 @@ import type { Outline } from '../../contracts/project';
 import { outlineEditor } from '../outline/state';
 import { outlinePresentation } from '../outline/view';
 import { selectionAnchor } from '../selectionAnchor';
-import { passageMarkers, type MarkerRange } from '../passageMarkers';
+import { passageMarkers, type OpenMarker } from '../passageMarkers';
 import type { SelectionAnchor } from '../../components/selectionPopover';
 import { editorContext } from '../contextMenu';
-import { documentScroller, documentBounds, MANUSCRIPT_CHROME_INSET } from '../scrolling';
+import { signalPassage, documentScroller, documentBounds, MANUSCRIPT_CHROME_INSET } from '../scrolling';
 import { sceneHeadings } from '../sceneHeadings';
 import { smoothCaret } from '../smoothCaret';
 import { sectionDraft, type SectionDraft } from '../../project/draft';
@@ -56,7 +56,7 @@ interface RuntimeRefs {
   onAidUpdate: () => void;
   writingAidOpen: RefObject<boolean>;
   onSelection: (anchor: SelectionAnchor | null) => void;
-  onMarker: (kind: 'trials' | 'annotations', range: MarkerRange, trigger: HTMLButtonElement) => void;
+  onMarker: OpenMarker;
 }
 export function mountEditor({
   host,
@@ -349,7 +349,7 @@ export function mountEditor({
       EditorView.scrollMargins.of((view) =>
         documentScroller(view) === view.scrollDOM
           ? null
-          : { top: MANUSCRIPT_CHROME_INSET, bottom: MANUSCRIPT_CHROME_INSET },
+          : { top: MANUSCRIPT_CHROME_INSET, bottom: MANUSCRIPT_CHROME_INSET + Math.min(42, view.defaultLineHeight) },
       ),
       EditorView.contentAttributes.of({
         spellcheck: 'true',
@@ -673,8 +673,14 @@ export function mountEditor({
       if (current && view.current === v) scroller.scrollTop = Math.max(0, savedTop);
     } });
   } else v.dispatch({ effects: EditorView.scrollIntoView(v.state.selection.main.head, { y: 'center' }) });
+  const cue = restored != null && restored === v.state.selection.main.head
+    ? requestAnimationFrame(() => {
+        if (view.current === v && v.state.selection.main.head === restored) signalPassage(v);
+      })
+    : 0;
   const unregisterTags = latest.current.registerTagFlusher?.(() => tags.flush(v));
   return () => {
+    cancelAnimationFrame(cue);
     unregisterTags?.();
     if (notifyTimer.current) clearTimeout(notifyTimer.current);
     if (wordTimer.current) clearTimeout(wordTimer.current);

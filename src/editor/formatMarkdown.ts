@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { EditorState, type ChangeSpec, type TransactionSpec } from '@codemirror/state';
+import { ChangeSet, EditorState, type ChangeSpec, type TransactionSpec } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import { selectionFormats, visitFormattedText } from './selectionFormats';
 import type { Span } from './composite';
@@ -194,7 +194,27 @@ function toggleEmphasis(state: EditorState, format: 'bold' | 'italic' | 'strike'
   return { changes, selection: state.selection.map(changes), userEvent: 'input.format' };
 }
 
-function link(state: EditorState, image: boolean): TransactionSpec {
+// Reuse the Markdown command's exact boundaries, including existing links and emphasis.
+// Preparing the field never writes a placeholder into the live manuscript.
+export function prepareSelectionLink(state: EditorState) {
+  const spec = link(normalizeInlineSelection(state), false);
+  const initial = state.changes(spec.changes ?? []);
+  const { anchor: from, head: to } = spec.selection;
+  return {
+    destination: spec.changes ? '' : state.sliceDoc(from, to),
+    commit(value: string): TransactionSpec {
+      const insert = value.trim().replace(/[ ()<>]/gu, (ch) => '%' + ch.charCodeAt(0).toString(16));
+      const changes = initial.compose(ChangeSet.of({ from, to, insert }, initial.newLength));
+      return {
+        changes,
+        selection: { anchor: changes.mapPos(state.selection.main.to, 1) },
+        userEvent: 'input.format',
+      };
+    },
+  };
+}
+
+function link(state: EditorState, image: boolean) {
   const selection = state.selection.main;
   const raw = state.sliceDoc(selection.from, selection.to);
   const leading = raw.match(/^\s*/u)?.[0].length ?? 0;

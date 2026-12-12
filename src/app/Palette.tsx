@@ -55,6 +55,7 @@ export function Palette({
   retainContent = false,
   extraResults,
   position,
+  sourcesEmpty,
 }: {
   commands: Command[];
   open: boolean;
@@ -71,6 +72,7 @@ export function Palette({
   retainContent?: boolean;
   extraResults?: ReactNode;
   position?: SearchPosition | null;
+  sourcesEmpty?: boolean;
 }) {
   useLocale();
   const [query, setQuery] = useState('');
@@ -224,7 +226,7 @@ export function Palette({
                   role="status"
                   aria-atomic="true"
                 >
-                  <span className="palette-scope">
+                  <span className="palette-scope" key={count.index}>
                     {count.total
                       ? t(
                           count.singleScene
@@ -232,13 +234,17 @@ export function Palette({
                             : '{0} sur {1} dans les textes affichés',
                           { 0: count.index, 1: count.total },
                         )
-                      : t(
+                      : sourcesEmpty
+                        ? t(count.singleScene
+                          ? 'Aucun résultat dans cette scène ni dans les sources'
+                          : 'Aucun résultat dans les textes affichés ni dans les sources')
+                        : t(
                           count.singleScene
                             ? 'Aucune occurrence dans cette scène'
                             : 'Aucune occurrence dans les textes affichés',
                         )}
                   </span>
-                  <span aria-hidden="true">
+                  <span key={'compact-' + count.index} aria-hidden="true">
                     {count.total ? count.index + ' / ' + count.total : t('Aucun résultat')}
                   </span>
                 </span>

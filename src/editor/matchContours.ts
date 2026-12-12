@@ -114,12 +114,23 @@ class ContourMarker implements LayerMarker {
     return element;
   }
   update(element: HTMLElement, previous: LayerMarker) {
-    if (
-      !(previous instanceof ContourMarker) ||
-      previous.key !== this.key ||
-      previous.stroke !== this.stroke
-    )
-      return false;
+    if (!(previous instanceof ContourMarker)) return false;
+    if (previous.key !== this.key || previous.stroke !== this.stroke) {
+      // Only move the ring between nearby occurrences. Reflow and distant
+      // jumps retain the ordinary draw-in, as do the markers for sources.
+      const dx = previous.left - this.left;
+      const dy = previous.top - this.top;
+      if (!this.key.startsWith('cm-text-search-match ') ||
+          !previous.key.startsWith('cm-text-search-match ') ||
+          this.delay || previous.delay || Math.hypot(dx, dy) > 230 ||
+          Math.abs(previous.width - this.width) > 12 || !element.animate ||
+          this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        return false;
+      element.animate([
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px)', opacity: .4 },
+        { transform: 'translate(0, 0)', opacity: .85 },
+      ], { duration: 150, easing: 'cubic-bezier(.18,.76,.22,1)' });
+    }
     this.paint(element);
     return true;
   }

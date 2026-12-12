@@ -107,3 +107,9 @@
     transition: none;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root, .app, .binder, .settings, .document-title, .cm-editor, .source-reader {
+    transition: background-color 200ms ease-out, color 180ms ease-out;
+  }
+}

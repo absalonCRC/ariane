@@ -26,19 +26,21 @@ const annotationRanges = StateField.define<MarkerRange[]>({
 });
 
 type Kind = 'trials' | 'annotations';
-type Open = (kind: Kind, range: MarkerRange, trigger: HTMLButtonElement) => void;
+export type OpenMarker = (kind: Kind, range: MarkerRange, trigger: HTMLButtonElement, backwards?: boolean) => void;
 
 class Chevron extends WidgetType {
   constructor(
     readonly kind: Kind,
     readonly range: MarkerRange,
-    readonly open: Open,
+    readonly open: OpenMarker,
+    readonly position: string,
   ) {
     super();
   }
   override eq(other: Chevron) {
     return (
       this.kind === other.kind &&
+      this.position === other.position &&
       this.range.section === other.range.section &&
       this.range.from === other.range.from &&
       this.range.to === other.range.to &&
@@ -57,16 +59,35 @@ class Chevron extends WidgetType {
       t(this.kind === 'trials' ? 'Formulation suivante' : 'Annotations'),
     );
     if (this.kind === 'annotations') button.setAttribute('aria-haspopup', 'dialog');
+    if (this.kind === 'trials') {
+      button.dataset.position = this.position;
+      button.dataset.noHint = '';
+      const counter = button.ownerDocument.createElement('span');
+      counter.className = 'trial-number';
+      counter.dataset.position = this.position;
+      counter.setAttribute('aria-hidden', 'true');
+      button.append(counter);
+      button.setAttribute('aria-description', t('{0} · Flèches pour comparer', { 0: this.position }));
+      button.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight');
+      button.addEventListener('keydown', (event) => {
+        if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+        if (!['ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.open(this.kind, this.range, button, event.key === 'ArrowLeft');
+      });
+    }
     button.addEventListener('mousedown', (event) => event.preventDefault());
-    button.addEventListener('click', () => this.open(this.kind, this.range, button));
+    button.addEventListener('click', (event) => this.open(this.kind, this.range, button, event.shiftKey));
     return button;
   }
 }
 
-export function passageMarkers(spans: StateField<Span[]>, open: Open) {
+export function passageMarkers(spans: StateField<Span[]>, open: OpenMarker) {
   return ViewPlugin.fromClass(
     class {
       decorations = Decoration.none;
+      private order = new Map<string, string[]>();
       constructor(view: EditorView) {
         this.paint(view);
       }
@@ -129,10 +150,22 @@ export function passageMarkers(spans: StateField<Span[]>, open: Open) {
           }
         }
         for (const annotation of view.state.field(annotationRanges)) add('annotations', annotation);
+        const visible = new Map<string, string[]>();
         this.decorations = Decoration.set(
           [...markers.values()].flatMap(({ kind, range, end, alternatives }) => {
+            let position = '';
+            if (alternatives.length) {
+              const key = range.section + ':' + range.from;
+              const options = [range.text, ...alternatives];
+              const previous = this.order.get(key);
+              const index = previous?.indexOf(range.text) ?? -1;
+              const same = previous && index >= 0 && previous.length === options.length &&
+                options.every((item, i) => previous[(i + index) % previous.length] === item);
+              visible.set(key, same ? previous : options);
+              position = (same ? index + 1 : 1) + '/' + options.length;
+            }
             const marker = Decoration.widget({
-              widget: new Chevron(kind, range, open),
+              widget: new Chevron(kind, range, open, position),
               side: 1,
             }).range(end);
             if (!alternatives.length) return [marker];
@@ -145,6 +178,7 @@ export function passageMarkers(spans: StateField<Span[]>, open: Open) {
           }),
           true,
         );
+        this.order = visible;
       }
     },
     { provide: () => annotationRanges, decorations: (plugin) => plugin.decorations },

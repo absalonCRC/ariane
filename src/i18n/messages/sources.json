@@ -542,5 +542,25 @@
   "{0} mot(s) sélectionné(s)": [
     "{0} word(s) selected",
     "{0} palabra(s) seleccionada(s)"
+  ],
+  "Copier la transcription": [
+    "Copy transcript",
+    "Copiar transcripción"
+  ],
+  "Transcription copiée": [
+    "Transcript copied",
+    "Transcripción copiada"
+  ],
+  "Copie impossible. Copiez le texte sélectionné au clavier.": [
+    "Copy failed. Copy the selected text using the keyboard.",
+    "No se pudo copiar. Copia el texto seleccionado con el teclado."
+  ],
+  "Supprimer la transcription": [
+    "Delete transcript",
+    "Eliminar transcripción"
+  ],
+  "Supprimer définitivement": [
+    "Delete permanently",
+    "Eliminar definitivamente"
   ]
 }

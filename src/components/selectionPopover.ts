@@ -2,6 +2,7 @@ export interface SelectionAnchor {
   left: number;
   top: number;
   bottom: number;
+  preferBelow?: boolean;
 }
 
 export function placeSelectionPopover(panel: HTMLElement, anchor: SelectionAnchor) {
@@ -17,7 +18,9 @@ export function placeSelectionPopover(panel: HTMLElement, anchor: SelectionAncho
   const left = center(width);
   const rowHeight = actions ? actions.offsetHeight + inset * 2 : panel.offsetHeight;
   const above = anchor.top - rowHeight - gap;
-  const side = above >= 40 ? 'above' : 'below';
+  const belowFits = anchor.bottom + gap + panel.offsetHeight < innerHeight - 55;
+  const side = above >= 40 && !(anchor.preferBelow && belowFits) ? 'above' : 'below';
+  panel.style.setProperty('--selection-origin', (anchor.left - left) + 'px');
   const below = anchor.bottom + gap;
   const rowTop =
     side === 'above' ? above : Math.max(edge, Math.min(below, innerHeight - rowHeight - edge));
@@ -29,6 +32,8 @@ export function placeSelectionPopover(panel: HTMLElement, anchor: SelectionAncho
   }
 
   // Keep the action under the pointer when the wider form meets a window edge.
+  panel.style.setProperty('--action-width', (actions.offsetWidth + inset * 2) + 'px');
+  panel.style.setProperty('--action-height', rowHeight + 'px');
   const rowLeft = center(actions.offsetWidth + inset * 2);
   panel.style.setProperty('--actions-offset', rowLeft - left + 'px');
   const roomAbove = rowTop - 40;

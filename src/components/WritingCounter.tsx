@@ -1,11 +1,23 @@
 import { t, useLocale, localeTag } from '../i18n';
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { AlignLeft, CaseSensitive, Play, Pause, RotateCcw, Target, WholeWord } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  AlignLeft,
+  CaseSensitive,
+  Check,
+  CircleCheck,
+  Play,
+  Pause,
+  RotateCcw,
+  Target,
+  WholeWord,
+} from 'lucide-react';
 import { usePomodoro } from '../timer/usePomodoro';
 import { durations, formatTime } from '../timer/pomodoro';
 import type { Settings } from '../contracts/settings';
 import type { GoalUnit } from '../contracts/project';
+import { useDisclosureKeys } from './useDisclosureKeys';
 import { Presence } from './Presence';
+type GoalDraft = { value: string; unit: GoalUnit; count: number };
 type Mode = Settings['countMode'];
 export function WritingCounter({
   words,
@@ -16,6 +28,8 @@ export function WritingCounter({
   sceneGoal,
   sceneGoalUnit = 'words',
   sceneGoalCount,
+  readGoalCount,
+  canSetSceneGoal = true,
   sceneKey,
   onSceneGoalChange,
   onSceneGoalError,
@@ -32,6 +46,8 @@ export function WritingCounter({
   sceneGoal?: number;
   sceneGoalUnit?: GoalUnit;
   sceneGoalCount?: number;
+  readGoalCount?: (unit: GoalUnit) => number;
+  canSetSceneGoal?: boolean;
   sceneKey?: string;
   onSceneGoalChange?: (goal: number, unit: GoalUnit) => Promise<void>;
   onSceneGoalError?: (error: unknown) => void;
@@ -42,18 +58,25 @@ export function WritingCounter({
 }) {
   useLocale();
   const [open, setOpen] = useState(false);
-  const [editingGoal, setEditingGoal] = useState(false);
-  const [goalDraft, setGoalDraft] = useState('');
-  const [goalUnitDraft, setGoalUnitDraft] = useState<GoalUnit>('words');
+  const [draft, setDraft] = useState<GoalDraft | null>(null);
   const [savingGoal, setSavingGoal] = useState(false);
-  const activeSceneKey = useRef(sceneKey);
-  activeSceneKey.current = sceneKey;
+  const pendingSave = useRef<GoalDraft | null>(null);
+  const counter = useRef<HTMLButtonElement>(null);
+  const goalButton = useRef<HTMLButtonElement>(null);
+  const navigate = useDisclosureKeys(counter, open, setOpen, 'horizontal');
   useEffect(() => {
-    setEditingGoal(false);
+    setDraft(null);
     setSavingGoal(false);
-  }, [sceneKey, showSceneGoal, modeOnly]);
+    pendingSave.current = null;
+  }, [sceneKey]);
+  useLayoutEffect(() => {
+    if (!showSceneGoal || modeOnly) {
+      setOpen(false);
+      setDraft(null);
+    }
+  }, [showSceneGoal, modeOnly]);
   useEffect(() => {
-    if (!open) setEditingGoal(false);
+    if (!open) setDraft(null);
   }, [open]);
   const root = useRef<HTMLDivElement>(null);
   const pointerDown = useRef(false);
@@ -72,9 +95,16 @@ export function WritingCounter({
         if (!root.current?.contains(document.activeElement)) setOpen(false);
       });
     };
+    let closeTimer: ReturnType<typeof setTimeout> | undefined;
+    const enter = () => clearTimeout(closeTimer);
     const leave = () => {
-      if (!root.current?.contains(document.activeElement)) setOpen(false);
+      enter();
+      closeTimer = setTimeout(() => {
+        if (pointerDown.current) pendingClose.current = true;
+        else if (!root.current?.contains(document.activeElement)) setOpen(false);
+      }, 135);
     };
+    parent?.addEventListener('pointerenter', enter);
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
     window.addEventListener('pointercancel', up, true);
@@ -86,6 +116,8 @@ export function WritingCounter({
       window.removeEventListener('pointerup', up, true);
       window.removeEventListener('pointercancel', up, true);
       window.removeEventListener('blur', up);
+      enter();
+      parent?.removeEventListener('pointerenter', enter);
       parent?.removeEventListener('pointerleave', leave);
     };
   }, []);
@@ -101,6 +133,7 @@ export function WritingCounter({
   const progress = Math.max(0, Math.min(1, 1 - ms / durations[timer.phase]));
   const showTimer = !modeOnly && started;
   const showGoal = !modeOnly && showSceneGoal;
+  const hasGoalControl = showGoal && sceneGoal !== undefined && !!onSceneGoalChange;
   const timerHue = Math.round((8 + 132 * progress) * 100) / 100;
   const id = useId();
   const count = mode === 'characters' ? characters : mode === 'lines' ? lines : words;
@@ -116,8 +149,55 @@ export function WritingCounter({
     sentences: t('phrase'),
     chapters: t('chapitre'),
   };
-  const goalUnitLabel =
-    (sceneGoal === 1 ? singularGoalUnits : goalUnits)[sceneGoalUnit] ?? goalUnits.words;
+  const goalUnit = (amount: number, unit: GoalUnit) =>
+    (amount === 1 ? singularGoalUnits : goalUnits)[unit];
+  const format = (amount: number) => amount.toLocaleString(localeTag());
+  const goalAmount = (amount: number, unit: GoalUnit) =>
+    `${format(amount)} ${goalUnit(amount, unit)}`;
+  const goalScope = (unit: GoalUnit) =>
+    unit === 'chapters' ? t('Objectif de séance') : t('Objectif de scène');
+  const current = sceneGoalCount ?? words;
+  const reached = !!sceneGoal && current >= sceneGoal;
+  const goalDetail = sceneGoal
+    ? `${goalScope(sceneGoalUnit)} · ${format(current)} / ${goalAmount(sceneGoal, sceneGoalUnit)}${reached ? ' · ' + t('Objectif atteint') : ''}`
+    : undefined;
+  const preview = (unit: GoalUnit) =>
+    readGoalCount?.(unit) ??
+    (unit === sceneGoalUnit
+      ? current
+      : unit === 'characters'
+        ? characters
+        : unit === 'words'
+          ? words
+          : 0);
+  const target = Number(draft?.value);
+  const valid = !!draft?.value.trim() && Number.isSafeInteger(target) && target >= 0;
+  const closeGoal = () => {
+    setDraft(null);
+    goalButton.current?.focus({ preventScroll: true });
+  };
+  const save = async (value: number, unit: GoalUnit) => {
+    if (!draft || pendingSave.current || !onSceneGoalChange) return;
+    // Keep focus inside the form while the submitting button is disabled.
+    root.current
+      ?.querySelector<HTMLInputElement>('.counter-goal-editor input')
+      ?.focus({ preventScroll: true });
+    pendingSave.current = draft;
+    setSavingGoal(true);
+    try {
+      await onSceneGoalChange(value, unit);
+      if (pendingSave.current !== draft) return;
+      if (root.current?.contains(document.activeElement)) closeGoal();
+      else setDraft(null);
+    } catch (error) {
+      if (pendingSave.current === draft) onSceneGoalError?.(error);
+    } finally {
+      if (pendingSave.current === draft) {
+        pendingSave.current = null;
+        setSavingGoal(false);
+      }
+    }
+  };
   const unit =
     mode === 'characters'
       ? count === 1
@@ -152,7 +232,7 @@ export function WritingCounter({
   const detail = modeOnly ? '' : ` · ${noteDescription}`;
   const goalLabel =
     !modeOnly && sceneGoal
-      ? ` · ${t('Objectif : {0} {1}', { 0: sceneGoal.toLocaleString(localeTag()), 1: goalUnitLabel })}`
+      ? ` · ${t('Objectif : {0} {1}', { 0: sceneGoal.toLocaleString(localeTag()), 1: goalUnit(sceneGoal, sceneGoalUnit) })}`
       : '';
   const timerLabel = showTimer
     ? ` · ${phase} ${formatTime(ms)}${running ? '' : t(' en pause')}`
@@ -165,18 +245,11 @@ export function WritingCounter({
       data-timer-active={showTimer}
       data-scene-goal={!modeOnly && !!sceneGoal}
       data-show-scene-goal={showGoal}
+      data-goal-reached={reached}
       style={showTimer ? ({ '--timer-hue': `${timerHue}deg` } as CSSProperties) : undefined}
       data-mode={mode}
       onPointerEnter={(e) => {
         if (e.pointerType !== 'touch') setOpen(true);
-      }}
-      onPointerLeave={(e) => {
-        if (
-          e.relatedTarget instanceof Node &&
-          e.currentTarget.parentElement?.contains(e.relatedTarget)
-        )
-          return;
-        if (!e.currentTarget.contains(document.activeElement)) setOpen(false);
       }}
       onFocus={() => setOpen(true)}
       onBlur={(e) => {
@@ -186,105 +259,33 @@ export function WritingCounter({
         }
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          if (editingGoal) {
-            setEditingGoal(false);
-            root.current?.querySelector<HTMLButtonElement>('.counter-goal-button')?.focus();
+        if (!draft) navigate(e);
+        if (open && e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          if (draft) {
+            if (!savingGoal) closeGoal();
             e.preventDefault();
             e.stopPropagation();
             return;
           }
-          root.current?.querySelector<HTMLButtonElement>('.counter-value')?.focus();
+          counter.current?.focus({ preventScroll: true });
           setOpen(false);
           e.preventDefault();
           e.stopPropagation();
         }
       }}
     >
-      {!modeOnly && !!sceneGoal && (
-        <svg className="counter-scene-progress" aria-hidden="true">
-          <rect
-            x="0.75"
-            y="0.75"
-            width="calc(100% - 1.5px)"
-            height="calc(100% - 1.5px)"
-            rx="15"
-            pathLength="100"
-            strokeDasharray={`${Math.max(0, Math.min(100, ((sceneGoalCount ?? words) / sceneGoal) * 100))} 100`}
+      <svg className="writing-capsule" aria-hidden="true">
+        <path id={id + '-contour'} pathLength="100" />
+        {!modeOnly && !!sceneGoal && (
+          <use
+            href={'#' + id + '-contour'}
+            className="counter-scene-progress"
+            strokeDasharray={`${Math.max(0, Math.min(100, (current / sceneGoal) * 100))} 100`}
           />
-        </svg>
-      )}
-      <Presence>{editingGoal && open && showGoal && (
-        <form
-          className="counter-goal-editor"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            const value = Number(goalDraft);
-            if (
-              savingGoal ||
-              !goalDraft.trim() ||
-              !Number.isSafeInteger(value) ||
-              value < 0 ||
-              !onSceneGoalChange
-            )
-              return;
-            const target = sceneKey;
-            setSavingGoal(true);
-            try {
-              await onSceneGoalChange(value, goalUnitDraft);
-              if (activeSceneKey.current === target) {
-                const returnFocus = root.current?.contains(document.activeElement);
-                setEditingGoal(false);
-                if (returnFocus)
-                  root.current?.querySelector<HTMLButtonElement>('.counter-goal-button')?.focus();
-              }
-            } catch (error) {
-              onSceneGoalError?.(error);
-            } finally {
-              if (activeSceneKey.current === target) setSavingGoal(false);
-            }
-          }}
-        >
-          <label>
-            {t('Objectif')}
-            <input
-              autoFocus
-              type="number"
-              min="0"
-              max={Number.MAX_SAFE_INTEGER}
-              step="1"
-              required
-              value={goalDraft}
-              onChange={(event) => setGoalDraft(event.target.value)}
-            />
-          </label>
-          <label>
-            {t('Unité de l’objectif')}
-            <select value={goalUnitDraft} onChange={(event) => setGoalUnitDraft(event.target.value as GoalUnit)}>
-              {(['characters', 'words', 'sentences', 'chapters'] as const).map((unit) => (
-                <option key={unit} value={unit}>{goalUnits[unit]}</option>
-              ))}
-            </select>
-          </label>
-          {goalUnitDraft === 'chapters' && (
-            <small className="counter-goal-session">{t('Chapitres modifiés pendant cette séance')}</small>
-          )}
-          <button className="primary" type="submit" disabled={savingGoal}>
-            {savingGoal ? t('Enregistrement…') : t('Enregistrer')}
-          </button>
-          <button
-            type="button"
-            disabled={savingGoal}
-            onClick={() => {
-              setEditingGoal(false);
-              root.current?.querySelector<HTMLButtonElement>('.counter-goal-button')?.focus();
-            }}
-          >
-            {t('Annuler')}
-          </button>
-        </form>
-      )}</Presence>
+        )}
+      </svg>
       <button
+        ref={counter}
         className="counter-value"
         data-hint={hint}
         aria-description={hint}
@@ -293,12 +294,15 @@ export function WritingCounter({
         aria-controls={id}
         onClick={() => setOpen(true)}
       >
-        {countLabel}
-        {!modeOnly && <span className="counter-notes">{` · ${noteCount} ${noteUnit}`}</span>}
+        <span key={mode} className="count-digits">{format(count).split('').reverse().map((digit, index) => (
+          <span key={index + digit}>{digit}</span>
+        )).reverse()}</span> {unit}
+        {!modeOnly && (notesStatus !== 'ready' || notes > 0) && <span className="counter-notes">{` · ${noteCount} ${noteUnit}`}</span>}
         {showTimer && (
-          <span className="counter-timer-inline" aria-hidden="true">
-            {' '}
-            · {timer.phase !== 'focus' ? t('pause ') : ''}
+          <span className="counter-timer-inline" aria-hidden="true" data-paused={!running}>
+            {' · '}
+            {!running && <Pause size={11} />}
+            {timer.phase !== 'focus' ? t('pause ') : ''}
             {formatTime(ms)}
           </span>
         )}
@@ -311,21 +315,40 @@ export function WritingCounter({
         aria-hidden={!open}
         inert={!open}
       >
-        {sceneGoal !== undefined && onSceneGoalChange && showGoal && (
+        {hasGoalControl && (
           <>
             <button
               type="button"
+              ref={goalButton}
               className="counter-goal-button"
+              aria-controls={draft ? id + '-goal' : undefined}
+              aria-description={goalDetail}
+              data-tooltip={goalDetail}
+              aria-disabled={savingGoal}
               aria-label={sceneGoal ? t('Modifier l’objectif') : t('Définir un objectif')}
-              aria-expanded={editingGoal}
+              aria-expanded={!!draft}
               onClick={() => {
-                setGoalDraft(sceneGoal ? String(sceneGoal) : '');
-                setGoalUnitDraft(sceneGoalUnit);
-                setEditingGoal(true);
+                if (savingGoal) return;
+                if (draft) closeGoal();
+                else
+                  setDraft({
+                    value: sceneGoal ? String(sceneGoal) : '',
+                    unit: sceneGoalUnit,
+                    count: preview(sceneGoalUnit),
+                  });
               }}
             >
-              <Target size={14} aria-hidden="true" />
-              {sceneGoal ? `${sceneGoal.toLocaleString(localeTag())} ${goalUnitLabel}` : null}
+              {reached ? (
+                <CircleCheck size={15} aria-hidden="true" />
+              ) : (
+                <Target size={15} aria-hidden="true" />
+              )}
+              {sceneGoal ? (
+                <span>
+                  {format(sceneGoal)}
+                  <span className="counter-goal-unit"> {goalUnit(sceneGoal, sceneGoalUnit)}</span>
+                </span>
+              ) : null}
             </button>
             <span className="counter-separator" aria-hidden="true" />
           </>
@@ -345,7 +368,7 @@ export function WritingCounter({
             aria-pressed={mode === value}
             onClick={() => {
               onChange(value);
-              root.current?.querySelector<HTMLButtonElement>('.counter-value')?.focus();
+              counter.current?.focus({ preventScroll: true });
               setOpen(false);
             }}
           >
@@ -354,25 +377,153 @@ export function WritingCounter({
         ))}
         {!modeOnly && (
           <>
-            <span className="pomodoro-time" title={phase} aria-label={`${phase} : ${formatTime(ms)}`}>
+            <span
+              className="pomodoro-time"
+              data-tooltip={phase}
+              role="timer"
+              aria-label={`${phase} : ${formatTime(ms)}`}
+            >
+              {started && !running && <Pause size={11} aria-hidden="true" />}
               {formatTime(ms)}
             </span>
             <button
               className="pomodoro-action"
+              data-running={running}
+              aria-description={started && !running ? t('Reprendre le minuteur') : undefined}
+              data-tooltip={started && !running ? t('Reprendre le minuteur') : undefined}
               aria-label={running ? t('Mettre le minuteur en pause') : t('Démarrer le minuteur')}
               onClick={toggle}
             >
-              {running ? <Pause size={12} /> : <Play size={12} />}
+              <Play size={13} aria-hidden="true" />
+              <Pause size={13} aria-hidden="true" />
             </button>
             <button
               className="pomodoro-action"
               aria-label={t('Recommencer le cycle Pomodoro')}
               onClick={reset}
             >
-              <RotateCcw size={12} />
+              <RotateCcw size={14} />
             </button>
           </>
         )}
+      </div>
+      <div className="counter-goal-slot">
+        <Presence kind="anchored">
+          {draft && open && hasGoalControl && (
+            <form
+              id={id + '-goal'}
+              className="counter-goal-editor"
+              aria-labelledby={id + '-scope'}
+              aria-busy={savingGoal}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (valid) void save(target, draft.unit);
+              }}
+            >
+              <h2 id={id + '-scope'}>
+                <Target size={17} aria-hidden="true" />
+                {goalScope(draft.unit)}
+              </h2>
+              <label>
+                {t('Objectif')}
+                <input
+                  autoFocus
+                  type="number"
+                  min="0"
+                  max={Number.MAX_SAFE_INTEGER}
+                  step="1"
+                  required
+                  readOnly={savingGoal}
+                  value={draft.value}
+                  aria-describedby={id + '-preview'}
+                  aria-invalid={!!draft.value && !valid}
+                  onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+                />
+              </label>
+              <label>
+                {t('Unité de l’objectif')}
+                <select
+                  disabled={savingGoal}
+                  value={draft.unit}
+                  onChange={(event) => {
+                    const unit = event.target.value as GoalUnit;
+                    setDraft({ ...draft, unit, count: preview(unit) });
+                  }}
+                >
+                  {(['characters', 'words', 'sentences', 'chapters'] as const).map((unit) => (
+                    <option
+                      key={unit}
+                      value={unit}
+                      disabled={!canSetSceneGoal && unit !== 'chapters'}
+                    >
+                      {goalUnits[unit]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="counter-goal-preview" id={id + '-preview'} role="status">
+                {draft.unit === 'chapters' && (
+                  <small>{t('Chapitres modifiés pendant cette séance')}</small>
+                )}
+                {draft.value && !valid ? (
+                  <span className="error-text">
+                    {t('Saisissez un nombre entier positif ou nul.')}
+                  </span>
+                ) : valid && target === 0 ? (
+                  t('Retirer l’objectif')
+                ) : (
+                  <>
+                    <span>
+                      {valid
+                        ? `${format(draft.count)} / ${goalAmount(target, draft.unit)}`
+                        : goalAmount(draft.count, draft.unit)}
+                    </span>
+                    {valid &&
+                      (draft.count >= target ? (
+                        <strong>
+                          <Check size={14} aria-hidden="true" />
+                          {t('Objectif atteint')}
+                        </strong>
+                      ) : (
+                        <strong>
+                          {Math.floor((100 * draft.count) / target).toLocaleString(localeTag(), {
+                            style: 'unit',
+                            unit: 'percent',
+                          })}
+                        </strong>
+                      ))}
+                    <div aria-hidden="true">
+                      <span
+                        style={{
+                          transform: `scaleX(${valid ? Math.min(1, draft.count / target) : 0})`,
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="counter-goal-actions">
+                {!!sceneGoal && (
+                  <button
+                    type="button"
+                    className="remove-goal"
+                    disabled={savingGoal}
+                    aria-label={t('Retirer l’objectif')}
+                    onClick={() => void save(0, sceneGoalUnit)}
+                  >
+                    {t('Retirer')}
+                  </button>
+                )}
+                <button type="button" disabled={savingGoal} onClick={closeGoal}>
+                  {t('Annuler')}
+                </button>
+                <button className="primary" type="submit" disabled={savingGoal || !valid}>
+                  {savingGoal ? t('Enregistrement…') : t('Enregistrer')}
+                </button>
+              </div>
+            </form>
+          )}
+        </Presence>
       </div>
       {!modeOnly && (
         <span className="sr-only" aria-live="polite">

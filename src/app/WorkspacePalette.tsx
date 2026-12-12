@@ -1,4 +1,4 @@
-import type { RefObject, ComponentProps } from 'react';
+import type { RefObject, ComponentProps, ReactNode } from 'react';
 import { native } from '../platform/client';
 import type { Project } from '../contracts/project';
 import type { EditorHandle } from '../editor/types';
@@ -13,12 +13,13 @@ import type { Workspace } from './useWorkspace';
 
 type Props = Pick<
   ComponentProps<typeof Palette>,
-  'panel' | 'retainContent' | 'onOpen' | 'onClose' | 'onTextSearch' | 'initialQuery' | 'position'
+  'panel' | 'retainContent' | 'onOpen' | 'onClose' | 'onTextSearch' | 'initialQuery' | 'position' | 'sourcesEmpty'
 > &
   Pick<
     Workspace,
     'captureSplitPreview' | 'confirmSplitPreview' | 'splitPreview' | 'historyMode'
   > & {
+    children?: ReactNode;
     mode: Workspace['palette'];
     query: string;
     project: Project;
@@ -33,6 +34,8 @@ type Props = Pick<
   };
 export function WorkspacePalette({
   position,
+  sourcesEmpty,
+  children,
   mode,
   query,
   project: p,
@@ -65,6 +68,7 @@ export function WorkspacePalette({
   return (
     <Palette
       position={position}
+      sourcesEmpty={sourcesEmpty}
       open={!!mode}
       sections={mode === 'sections'}
       textSearch={mode === 'text'}
@@ -74,13 +78,16 @@ export function WorkspacePalette({
       onOpenPanel={() => captureSplitPreview(canSplit)}
       extraResults={
         mode === 'text' ? (
-          <StructuredSearch
-            query={query}
-            project={p}
-            manager={manager}
-            onQuery={onQuery}
-            onOpen={onOpenQuery}
-          />
+          <>
+            <StructuredSearch
+              query={query}
+              project={p}
+              manager={manager}
+              onQuery={onQuery}
+              onOpen={onOpenQuery}
+            />
+            {children}
+          </>
         ) : undefined
       }
       onNextMatch={(query, backwards) =>

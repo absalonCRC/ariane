@@ -294,3 +294,17 @@ it('keeps the refined inclusion notices and localizes them without editing the p
   ).toBe('« Mon texte » · texto de trabajo, fuera del manuscrito.');
   expect(project).toEqual(original);
 });
+
+it('ne confond pas les titres et chemins avec les compteurs espagnols ou anglais', () => {
+  for (const locale of ['fr', 'en', 'es'] as const) {
+    setLocale(locale);
+    for (const title of ['La serre de novembre', 'A book of letters', 'Le port sur la mer']) {
+      const notice = translate('{0} déplacé{1} {2}.', locale, {
+        0: '« Les rosiers »', 1: '', 2: '« ' + title + ' »',
+      });
+      expect(localizeMessage(notice)).toBe(notice);
+      expect(localizeMessage('ENOENT /tmp/' + title + '.md')).toBe('ENOENT /tmp/' + title + '.md');
+    }
+    expect(localizeMessage('2 de 9')).toBe(translate('{0} sur {1}', locale, {0: 2, 1: 9}));
+  }
+});

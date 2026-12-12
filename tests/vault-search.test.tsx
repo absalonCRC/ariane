@@ -30,7 +30,7 @@ it('keeps focused title hits when ranking completes, rejects stale replies and p
   };
   function Harness({ term, path }: { term: string; path: string }) {
     const results = useVaultSearch({ path } as Project, term);
-    return <FloatingVaultResults {...props} {...results} query={term} />;
+    return <FloatingVaultResults {...props} {...results} onRetry={results.retry} query={term} />;
   }
   const render = (term: string, path = 'one') =>
     act(async () => root.render(<Harness term={term} path={path} />));
@@ -91,6 +91,20 @@ it('keeps focused title hits when ranking completes, rejects stale replies and p
     await reply(10, ['Le rivage', 'Lieu 1']);
     expect(titles()).toEqual(['Lieu 1', 'Lieu 2']);
     expect(host.querySelector('.vault-result-pages small')?.textContent).toContain('21');
+    await render('marais');
+    await tick(75);
+    await reply(11, []);
+    await tick(145);
+    await fail(12);
+    const retry = host.querySelector<HTMLButtonElement>('[role=alert] button')!;
+    expect(retry.textContent).toBe('Réessayer');
+    await act(async () => retry.click());
+    await tick(75);
+    await reply(13, ['Marais']);
+    await tick(145);
+    await reply(14, ['Marais', 'Jardin']);
+    expect(titles()).toEqual(['Marais', 'Jardin']);
+    expect(host.querySelector('[role=alert]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     host.remove();

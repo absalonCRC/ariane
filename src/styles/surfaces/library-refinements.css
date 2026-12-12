@@ -548,15 +548,26 @@
   position: relative;
   margin: 0 0 var(--space-md);
 }
-.catalog-filter svg {
+.catalog-filter > svg {
   position: absolute;
   top: 50%;
   left: var(--space-md);
   translate: 0 -50%;
   pointer-events: none;
 }
+.project-catalog .catalog-filter {
+  display: block;
+}
+.project-catalog .catalog-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 32px;
+  height: 32px;
+}
 .project-catalog .catalog-filter input {
-  padding-left: 44px;
+  padding-inline: 44px;
   margin: 0;
   min-height: 44px;
   font-size: 14px;

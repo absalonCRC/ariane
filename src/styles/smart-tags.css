@@ -750,3 +750,10 @@
     width: min(285px, calc(100vw - 24px));
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-focus='false'] .document-title-row::after {
+    animation: title-thread 310ms var(--motion-ease) backwards;
+  }
+}
+@keyframes title-thread { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }

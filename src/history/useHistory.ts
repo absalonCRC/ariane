@@ -294,9 +294,12 @@ export function useHistory(p: HistoryProps) {
           : changes.length - 1
         : (changeIndex + direction + changes.length) % changes.length;
     setChangeIndex(next);
-    diffRef.current
-      ?.querySelector<HTMLElement>(`[data-change="${changes[next]}"]`)
-      ?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const target = diffRef.current?.querySelector<HTMLElement>(`[data-change="${changes[next]}"]`);
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    const nearby = rect.bottom > -innerHeight / 2 && rect.top < innerHeight * 1.5;
+    const smooth = nearby && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches;
+    target.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'instant' });
   }
   return {
     tab,

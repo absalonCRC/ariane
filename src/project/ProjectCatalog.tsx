@@ -1,6 +1,6 @@
 import { t, useLocale, localeTag } from '../i18n';
-import { Fragment, useEffect, useState } from 'react';
-import { Archive, ArchiveRestore, Pin, Inbox, Search } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Archive, ArchiveRestore, Pin, Inbox, Search, X } from 'lucide-react';
 import { request } from '../platform/client';
 import { normalizedTerm } from '../editor/normalizedSearch';
 import type { ProjectEntry } from '../contracts/project';
@@ -38,6 +38,11 @@ export function ProjectCatalog({
   const [entries, setEntries] = useState<ProjectEntry[]>([]);
   const [archived, setArchived] = useState(false);
   const [query, setQuery] = useState('');
+  const filter = useRef<HTMLInputElement>(null);
+  function clearFilter() {
+    setQuery('');
+    filter.current?.focus({ preventScroll: true });
+  }
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -85,16 +90,33 @@ export function ProjectCatalog({
       inert={disabled}
     >
       {searchable && (
-        <label className="catalog-filter">
+        <div className="catalog-filter">
           <Search size={17} aria-hidden="true" />
           <input
+            ref={filter}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !query || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              clearFilter();
+            }}
             autoFocus={autoFocusFilter}
             aria-label={t('Filtrer les projets')}
             placeholder={t('Retrouver un projet…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-        </label>
+          {query && (
+            <button
+              type="button"
+              className="icon-button catalog-clear"
+              aria-label={t('Effacer la recherche')}
+              onClick={clearFilter}
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       )}
       <div className="library-tabs">
         <button aria-pressed={!archived} onClick={() => setArchived(false)}>
@@ -107,7 +129,7 @@ export function ProjectCatalog({
       {loading ? (
         <p className="hint">{t('Ouverture…')}</p>
       ) : !values.length ? (
-        <p className="hint">
+        <p className="hint" role="status">
           {query
             ? t('Aucun projet correspondant.')
             : archived
@@ -149,6 +171,7 @@ export function ProjectCatalog({
                 disabled={busy}
                 aria-label={(entry.pinned ? t('Désépingler ') : t('Épingler ')) + entry.name}
                 data-tooltip={entry.pinned ? t('Désépingler') : t('Épingler')}
+                data-project-pin=""
                 aria-pressed={entry.pinned}
                 onClick={() => void change(entry, { pinned: !entry.pinned })}
               >

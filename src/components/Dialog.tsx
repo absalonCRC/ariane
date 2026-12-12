@@ -26,13 +26,34 @@ export function Dialog({ title, onClose, children, wide, modal }: Props) {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (modal) d.showModal();
     else d.show();
-    const initial = d.querySelector<HTMLElement>(
-      'input:not([type="checkbox"]):not([type="radio"]), textarea, select',
+    if (previous?.matches('button, [role="button"]')) {
+      const box = previous.getBoundingClientRect();
+      // Use untransformed dialog dimensions even on its first animated frame.
+      const x = box.left + box.width / 2 - d.offsetLeft;
+      const y = box.top + box.height / 2 - d.offsetTop;
+      d.style.transformOrigin = Math.max(0, Math.min(d.offsetWidth, x)) + 'px ' +
+        Math.max(0, Math.min(d.offsetHeight, y)) + 'px';
+    }
+    // Respect explicit autofocus and skip unavailable inputs, including fields
+    // inside a collapsed disclosure. Native dialog focus is the fallback.
+    const candidates = d.querySelectorAll<HTMLElement>(
+      'input:not([type="checkbox"], [type="radio"], [type="hidden"]), textarea, select',
     );
-    initial?.focus({ preventScroll: true });
+    if (!d.querySelector('[autofocus]:focus')) {
+      for (const field of candidates) {
+        if (
+          field.matches(':disabled') ||
+          field.closest('[hidden], [inert], [aria-hidden="true"], details:not([open])')
+        )
+          continue;
+        field.focus({ preventScroll: true });
+        if (document.activeElement === field) break;
+      }
+    }
     const escape = (event: KeyboardEvent) => {
       if (
         event.key !== 'Escape' ||
+        event.isComposing ||
         event.defaultPrevented ||
         !d.open ||
         d.closest('[data-phase="exit"]')
@@ -50,7 +71,12 @@ export function Dialog({ title, onClose, children, wide, modal }: Props) {
     return () => {
       window.removeEventListener('keydown', escape, true);
       if (d.open) d.close();
-      if (previous?.isConnected && previous !== document.body)
+      if (
+        previous?.isConnected &&
+        previous !== document.body &&
+        !previous.closest('[inert], [hidden], [aria-hidden="true"]') &&
+        !previous.matches(':disabled')
+      )
         previous.focus({ preventScroll: true });
       else document.querySelector<HTMLElement>('.cm-content')?.focus({ preventScroll: true });
     };

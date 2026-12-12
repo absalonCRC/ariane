@@ -15,6 +15,8 @@ interface VaultResults {
 export function useVaultSearch(project: Project | null, query: string, version = 0) {
   const path = project?.path;
   const term = query.trim();
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt((n) => n + 1);
   const [result, setResult] = useState<VaultResults | null>(null);
   useEffect(() => {
     setResult(null);
@@ -58,8 +60,8 @@ export function useVaultSearch(project: Project | null, query: string, version =
       active = false;
       clearTimeout(timer);
     };
-  }, [path, term, version]);
+  }, [path, term, version, attempt]);
   if (result && result.path === path && result.term === term && result.version === version)
-    return result;
-  return { sources: [], busy: !!path && !!term, error: '' };
+    return { ...result, retry };
+  return { retry, sources: [], busy: !!path && !!term, error: '' };
 }

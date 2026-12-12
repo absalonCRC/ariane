@@ -20,6 +20,40 @@ const section = (id: string, title: string): Section => ({
   goal: 0,
 });
 
+it('donne le clavier au manuscrit à la création sans le reprendre à la réouverture', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  request.mockImplementation(async (command: string) => command === 'bootstrap' ? null : []);
+  const focus = vi.fn();
+  const project = {
+    path: 'synthetic-new', name: 'Le port', sections: [section('first', 'La jetée')],
+    settings: { active: 'first' }, recovered: false,
+  };
+  let workspace!: ReturnType<typeof useWorkspace>;
+  function Harness() {
+    workspace = useWorkspace();
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  const other = document.body.appendChild(document.createElement('button'));
+  try {
+    await act(async () => root.render(<Harness />));
+    workspace.editor.current = { focus: () => { focus(); } } as NonNullable<typeof workspace.editor.current>;
+    await act(async () => workspace.openCreatedProject(project));
+    expect(focus).toHaveBeenCalledTimes(1);
+    await act(async () => workspace.activate({ ...project, path: 'synthetic-existing' }));
+    await act(async () => workspace.activate(project));
+    expect(focus).toHaveBeenCalledTimes(1);
+    other.focus();
+    await act(async () => workspace.openCreatedProject({ ...project, path: 'synthetic-other' }));
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(other);
+  } finally {
+    await act(async () => root.unmount());
+    other.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('prépare le nom dans la sidebar et crée la scène seulement après validation', async () => {
   (
     globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }

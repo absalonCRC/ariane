@@ -66,13 +66,11 @@ export function WritingFooter({
   const chapterGoal = doc.settings.goalDisplay === 'sessionChapters';
   const goalUnit = chapterGoal ? 'chapters' : (scene?.goalUnit ?? 'words');
   const goal = chapterGoal ? (doc.settings.sessionChapterGoal ?? 0) : scene?.goal;
-  const sceneGoalCount = useSceneGoal(doc, scene, goalUnit, goal);
+  const { count: sceneGoalCount, readCount } = useSceneGoal(doc, scene, goalUnit, goal);
   const {
     panelNode,
     setPanelNode,
     panelMode,
-    lastPanel,
-    morphPanel,
     voiceOpen,
     setVoiceOpen,
     settingsTrigger,
@@ -122,6 +120,8 @@ export function WritingFooter({
     controls.fontPreview,
     controls.lineHeightPreview,
     doc.settings.font,
+    doc.settings.fontSize,
+    doc.settings.columnWidth,
     doc.settings.lineHeight,
     surface,
   ]);
@@ -135,10 +135,7 @@ export function WritingFooter({
         className="bottom-controls"
         inert={busy}
         data-panel={panelMode}
-        data-anchor={panelMode === 'none' ? lastPanel.current : panelMode}
-        data-morph={morphPanel}
       >
-        <div className="bottom-connector" aria-hidden="true" />
         <VoiceButton
           {...voice}
           disabled={focusActive}
@@ -154,7 +151,9 @@ export function WritingFooter({
           {...counts}
           modeOnly={focusActive}
           sceneGoal={!activeFilter && (chapterGoal || scene?.kind === 'scene') ? goal : undefined}
-          sceneKey={projectPath + ':' + (chapterGoal ? 'session' : (scene?.id ?? ''))}
+          sceneKey={projectPath + ':' + (scene?.id ?? '')}
+          canSetSceneGoal={scene?.kind === 'scene'}
+          readGoalCount={readCount}
           sceneGoalUnit={goalUnit}
           sceneGoalCount={sceneGoalCount}
           onSceneGoalChange={async (value, unit) => {

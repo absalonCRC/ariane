@@ -28,6 +28,7 @@ type Props = Pick<
   | 'active'
 > & {
   project: Project;
+  onReturnToText?: () => void;
   doc: Pick<ProjectController, 'ref' | 'settings' | 'status' | 'generation'>;
   branchId?: string;
   branchBusy: boolean;
@@ -40,6 +41,7 @@ type Props = Pick<
 };
 export function WorkspaceSourcePanels({
   project: p,
+  onReturnToText,
   doc,
   branchId,
   branchBusy,
@@ -162,6 +164,7 @@ export function WorkspaceSourcePanels({
             onClose={() => {
               setReader(null);
               if (reader.reveal || reader.replacement) onRevealAnnotations(false);
+              else onReturnToText?.();
             }}
             projectPath={p.path}
             onChange={(source) => {

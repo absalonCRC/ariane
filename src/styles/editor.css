@@ -3,6 +3,7 @@
 @import './editor/manuscript.css';
 @import './editor/margin-and-tools.css';
 @import './editor/responsive-and-typewriter.css';
+@import './editor/counter-goal.css';
 @import './editor/bottom-panel.css';
 @import './editor/revision-and-refinements.css';
 @import './smart-tags.css';
