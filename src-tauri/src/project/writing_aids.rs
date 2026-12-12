@@ -26,13 +26,14 @@ pub fn validate(text: &str, aids: &[WritingAid]) -> Result<()> {
             || aid.quote.trim().is_empty()
             || aid.quote.encode_utf16().count() > 4_000
             || aid.quote.contains('\r')
-            || aid.value.contains(['\r', '\n'])
+            || aid.value.contains('\r')
+            || (aid.kind == WritingAidKind::Blank && aid.value.contains('\n'))
             || (aid.kind == WritingAidKind::Blank && aid.quote != BLANK)
         {
             return Err("Repère d’écriture invalide.".into());
         }
         if let Some(from) = aid.from {
-            if !anchors.insert((from, &aid.quote, aid.kind == WritingAidKind::Blank)) {
+            if aid.kind == WritingAidKind::Blank && !anchors.insert(from) {
                 return Err("Repères d’écriture en double.".into());
             }
             offsets.insert(from, None);
@@ -63,6 +64,19 @@ pub fn validate(text: &str, aids: &[WritingAid]) -> Result<()> {
 mod tests {
     use super::*;
     use crate::{export, history, model::TextPatch, project};
+
+    #[test]
+    fn validates_several_rephrasings_of_the_same_passage() {
+        let trial = WritingAid {
+            id: "premiere".into(), kind: WritingAidKind::Trial, from: Some(0),
+            quote: "Le fanal".into(), value: "Le vieux\nphare".into(),
+        };
+        let mut second = trial.clone();
+        second.id = "seconde".into();
+        second.value = "La vieille tour".into();
+        assert!(validate("Le fanal.", &[trial.clone(), second]).is_ok());
+        assert!(validate("Le fanal.", &[trial.clone(), trial]).is_err());
+    }
 
     #[test]
     fn migrates_v5_and_keeps_private_data_in_checkpoints_not_exports() {

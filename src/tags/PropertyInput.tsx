@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TagProperty, PropertyValue, PropertyRelation } from '../contracts/lineProperties';
 import type { Project } from '../contracts/project';
 import type { NoteRef } from '../contracts/notes';
@@ -11,16 +11,31 @@ export function PropertyInput({
   project,
   onOpen,
   disabled,
+  commitOnBlur = false,
+  onError,
 }: {
   field: TagProperty;
   value: PropertyValue;
-  onChange: (value: PropertyValue) => void;
+  onChange: (value: PropertyValue) => void | Promise<void>;
   project?: Project;
   onOpen?: (relation: PropertyRelation) => void;
   disabled?: boolean;
+  commitOnBlur?: boolean;
+  onError?: (error: unknown) => void;
 }) {
   const [query, setQuery] = useState(''),
     [notes, setNotes] = useState<NoteRef[]>([]);
+  const [draft, setDraft] = useState<{ value: PropertyValue }>();
+  const liveDraft = useRef(draft);
+  const commit = (next: PropertyValue) => {
+    const submitted = liveDraft.current;
+    void Promise.resolve(onChange(next)).then(() => {
+      if (liveDraft.current === submitted) {
+        liveDraft.current = undefined;
+        setDraft(undefined);
+      }
+    }).catch(onError);
+  };
   useEffect(() => {
     setNotes([]);
     if (field.type !== 'relation' || !project || !query.trim()) return;
@@ -45,7 +60,7 @@ export function PropertyInput({
         aria-label={label}
         disabled={disabled}
         checked={value === true}
-        onChange={(e) => onChange(e.target.checked)}
+        onChange={(e) => commit(e.target.checked)}
       />
     );
   if (field.type !== 'relation')
@@ -56,16 +71,29 @@ export function PropertyInput({
         type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
         step={field.type === 'number' ? 'any' : undefined}
         maxLength={10000}
-        value={typeof value === 'string' || typeof value === 'number' ? value : ''}
-        onChange={(e) =>
-          onChange(
+        value={draft ? (draft.value as string | number | null) ?? '' :
+          typeof value === 'string' || typeof value === 'number' ? value : ''}
+        onBlur={commitOnBlur ? () => {
+          if (liveDraft.current) commit(liveDraft.current.value);
+        } : undefined}
+        onKeyDown={commitOnBlur ? (event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        } : undefined}
+        onChange={(e) => {
+          const next =
             field.type === 'number'
               ? e.target.value === ''
                 ? null
                 : Number(e.target.value)
-              : e.target.value || null,
-          )
-        }
+              : e.target.value || null;
+          if (commitOnBlur) {
+            liveDraft.current = { value: next };
+            setDraft(liveDraft.current);
+          } else commit(next);
+        }}
       />
     );
   const values = Array.isArray(value) ? value : [];
@@ -82,7 +110,7 @@ export function PropertyInput({
               v.node === relation.node),
       )
     )
-      onChange([...values, relation]);
+      commit([...values, relation]);
     setQuery('');
   };
   const lineMatches =
@@ -120,7 +148,7 @@ export function PropertyInput({
             type="button"
             aria-label={t('Retirer la relation {0}', { 0: relation.title })}
             disabled={disabled}
-            onClick={() => onChange(values.filter((_, i) => i !== index))}
+            onClick={() => commit(values.filter((_, i) => i !== index))}
           >
             ×
           </button>

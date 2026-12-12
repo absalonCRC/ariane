@@ -37,12 +37,14 @@ function setup(text: string, create = vi.fn(async () => tag)) {
     mapping = sectionMapping(data.spans),
     outline = outlineEditor([section], data.spans, mapping.field);
   const onError = vi.fn();
+  const onAssigned = vi.fn();
   const tags = smartTags(outline, {
     tags: () => [],
     sections: () => [section],
     hidden: () => false,
     create,
     onError,
+    onAssigned,
     isCurrent: (v) => views.includes(v),
     standalone: true,
   });
@@ -68,6 +70,7 @@ function setup(text: string, create = vi.fn(async () => tag)) {
     outline,
     create,
     onError,
+    onAssigned,
     saved: () => outline.serialize(view.state, view.state.field(mapping.field)[0]),
   };
 }
@@ -84,11 +87,27 @@ it('creates a tag automatically on a normal newline and preserves undo/redo', as
   expect(h.create).toHaveBeenCalledWith('Enquête');
   expect(h.view.state.doc.toString()).toBe('Texte \n');
   expect(h.saved().nodes[0].tagIds).toEqual(['tag']);
+  expect(h.onAssigned).not.toHaveBeenCalled();
   undo(h.view);
   expect(h.view.state.doc.toString()).toBe('Texte #Enquête\n');
   expect(h.saved().nodes[0].tagIds).toBeUndefined();
   redo(h.view);
   expect(h.saved().nodes[0].tagIds).toEqual(['tag']);
+});
+it('reveals the form for the assigned line only once and preserves the caret', async () => {
+  const withFields: SmartTag = {
+    ...tag,
+    properties: [{ id: 'question', name: 'Question', type: 'text' }],
+  };
+  const h = setup('Texte #Enquête', vi.fn(async () => withFields));
+  key(h.view, 'Enter');
+  await tick();
+  const [owner] = h.saved().nodes;
+  expect(h.onAssigned).toHaveBeenCalledWith('s', owner.id, tag.id);
+  expect(h.view.state.selection.main.head).toBe(h.view.state.doc.length);
+  undo(h.view);
+  redo(h.view);
+  expect(h.onAssigned).toHaveBeenCalledTimes(1);
 });
 it('preserves headings, code, URLs, escaped hashes and dismissed hash text', async () => {
   for (const text of [
@@ -229,4 +248,17 @@ it('colors every outline point using inherited tags while showing each label onl
   expect(detail).toHaveBeenCalledTimes(1);
   view.dom.querySelector<HTMLButtonElement>('[data-outline-anchor="a"] .outline-chevron')!.click();
   expect(view.state.field(outline.field).folded.size).toBe(0);
+});
+
+it('shows passage points only on lines containing text', () => {
+  const { view, outline } = setup('Début');
+  view.dispatch({ selection: { anchor: view.state.doc.length } });
+  outline.enter(view);
+  outline.enter(view);
+  expect(view.dom.querySelectorAll('.outline-handle')).toHaveLength(1);
+  view.dispatch(view.state.replaceSelection('Fin'));
+  expect(view.dom.querySelectorAll('.outline-handle')).toHaveLength(2);
+  expect(view.state.doc.toString()).toBe('Début\n\nFin');
+  undo(view);
+  expect(view.dom.querySelectorAll('.outline-handle')).toHaveLength(1);
 });

@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
 import { t } from '../i18n';
+import { request } from '../platform/client';
 import {
   activeCaptureShortcut,
   captureShortcutError,
+  captureSourceAccess,
+  loadCapturePreferences,
   updateCapturePreferences,
   useCapturePreferences,
 } from './preferences';
@@ -16,22 +19,21 @@ export function CapturePreferences({ onError }: { onError: (e: unknown) => void 
       .finally(() => setBusy(false));
   };
   const error = captureShortcutError();
+  const access = captureSourceAccess();
   useEffect(() => {
     if (error) onError(error);
   }, [error]);
+  useEffect(() => {
+    const refresh = () => void loadCapturePreferences().catch(onError);
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [onError]);
   return (
-    <section className="capture-preferences">
-      <h3>{t('Capture rapide')}</h3>
-      <p className="inbox-caption">
-        {t('Raccourci global : {0}', { 0: value.shortcut ?? t('Non attribué') })}
-      </p>
-      {activeCaptureShortcut() !== value.shortcut && (
-        <p className="inbox-caption">
-          {t('Raccourci actif : {0}', { 0: activeCaptureShortcut() ?? t('Non attribué') })}
-        </p>
-      )}
+    <>
       <label>
-        {t('Volume de la machine à écrire')}
+        <span>
+          {t('Volume de la machine à écrire')} · <output>{Math.round(value.volume * 100)} %</output>
+        </span>
         <input
           aria-label={t('Volume de la machine à écrire')}
           type="range"
@@ -42,29 +44,52 @@ export function CapturePreferences({ onError }: { onError: (e: unknown) => void 
           disabled={busy}
           onChange={(e) => update({ volume: Number(e.target.value) })}
         />
-        <output>{Math.round(value.volume * 100)} %</output>
       </label>
-      <label>
+      <label className="preference-toggle">
+        <span>{t('Son dans la capture rapide')}</span>
         <input
           type="checkbox"
           checked={value.sound}
           disabled={busy}
           onChange={(e) => update({ sound: e.target.checked })}
         />
-        {t('Son dans la capture rapide')}
       </label>
-      <label>
+      <label className="preference-toggle">
+        <span>{t('Défilement machine à écrire dans la capture')}</span>
         <input
           type="checkbox"
           checked={value.typewriter}
           disabled={busy}
           onChange={(e) => update({ typewriter: e.target.checked })}
         />
-        {t('Défilement machine à écrire dans la capture')}
       </label>
-      <p className="inbox-caption">
+      <p className="settings-description">
         {t('Le volume est partagé. Le son du manuscrit reste réglable par projet.')}
       </p>
-    </section>
+      {activeCaptureShortcut() !== value.shortcut && (
+        <p className="settings-description">
+          {t('Raccourci actif : {0}', { 0: activeCaptureShortcut() ?? t('Non attribué') })}
+        </p>
+      )}
+      {access && (!access.accessibility || !access.screen) && (
+        <>
+          <p className="settings-description">
+            {t('macOS peut autoriser Ariane à retrouver la page ou le fichier actif, ou à conserver une image de la fenêtre.')}
+          </p>
+          <div className="settings-actions">
+            {!access.accessibility && (
+              <button onClick={() => void request('inboxSourceSettings', { permission: 'accessibility' }).catch(onError)}>
+                {t('Réglages d’accessibilité de macOS')}
+              </button>
+            )}
+            {!access.screen && (
+              <button onClick={() => void request('inboxSourceSettings', { permission: 'screen' }).catch(onError)}>
+                {t('Réglages de capture d’écran de macOS')}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </>
   );
 }

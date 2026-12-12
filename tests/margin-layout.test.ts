@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { marginLayout } from '../src/sources/marginLayout';
+import { marginLayout, previewMarginSource } from '../src/sources/marginLayout';
 import type { Source } from '../src/contracts/sources';
 const source = (id: string) => ({ id }) as Source;
 const groups = [
@@ -18,6 +18,15 @@ it('reserves the expanded source height and pushes following groups down', () =>
   expect(expanded[1].top).toBe(566);
   expect(marginLayout(groups, null, undefined, 400)[1].top).toBe(230);
 });
+it('leaves the annotation beside its manuscript line when a source spans that line', () => {
+  const note = { id: 'annotation:scene:10', top: 138, annotationHeight: 22, sources: [] };
+  const result = marginLayout([note, ...groups], null, undefined, 400);
+  expect(result.map(({ id, top }) => ({ id, top }))).toEqual([
+    { id: note.id, top: 138 },
+    { id: 1, top: 172 },
+    { id: 2, top: 292 },
+  ]);
+});
 it('keeps all revealed sources in the layout and respects later passage anchors', () => {
   const many = { id: 1, top: 100, sources: Array.from({ length: 8 }, (_, i) => source(String(i))) };
   const result = marginLayout([many, groups[1]], 1, '3', 420);
@@ -35,4 +44,34 @@ it('keeps all revealed sources in the layout and respects later passage anchors'
     )[1].top,
   ).toBe(900);
   expect(marginLayout([many], null, '7', 420)[0].height).toBe(132);
+});
+
+it('temporarily reveals the hovered source in its own passage, including below the first two results', () => {
+  const repeated = [
+    { id: 'first', top: 100, sources: [source('c')] },
+    { id: 'current', top: 230, sources: [source('a'), source('b'), source('c'), source('d')] },
+  ];
+  const preview = previewMarginSource(repeated, 'current', 'c', null);
+  const layout = marginLayout(preview, null, undefined, 400);
+  expect(layout[0].previewSource).toBeUndefined();
+  expect(layout[1].previewSource).toBe('c');
+  expect(layout[1].visible.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
+  expect(layout[1].hidden).toBe(1);
+  expect(marginLayout(repeated, null, undefined, 400)[1].visible.map(({ id }) => id)).toEqual([
+    'a',
+    'b',
+  ]);
+});
+
+it('uses a pinned source when available and can anchor a catalogue source with no suggestion', () => {
+  const pinned = [{ id: 'pinned', top: 50, sources: [source('a')] }, ...groups];
+  const preview = previewMarginSource(pinned, 'current', 'a', 200);
+  expect(preview[0].previewSource).toBe('a');
+  expect(preview).toHaveLength(3);
+  expect(previewMarginSource(pinned, 'current', 'new', 200, source('new'))[2]).toEqual({
+    id: 'current',
+    top: 200,
+    previewSource: 'new',
+    sources: [{ id: 'new', score: 100 }],
+  });
 });

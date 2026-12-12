@@ -65,7 +65,6 @@ export function ImportProject({
         }
       }}
       modal
-      wide
     >
       {!done && (
         <>

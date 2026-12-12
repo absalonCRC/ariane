@@ -29,12 +29,12 @@ npm run verify
 npm run tauri build -- --bundles app
 ```
 
-See the [build guide](https://github.com/absalonCRC/ariane/blob/v0.2.0-alpha.1/docs/building.md) for resource preparation. Optional entity detection, dictation and revision modules are installed separately. The interface language does not translate manuscript content.
+See the [build guide](https://github.com/absalonCRC/ariane/blob/bb1a48ebc64fe16f6a1081daa397190dbedf1e94/docs/building.md) for resource preparation. Optional entity detection, dictation and revision modules are installed separately. The interface language does not translate manuscript content.
 
 ## Verification and limits
 
 The development sources were checked from a separate clean export. Validation includes native-resource checksums, packaging tests, TypeScript and frontend build, the JavaScript suite, Rust tests and Clippy. The demo was opened in the native app; source lookup, version comparison and PDF export were exercised. The film files were decoded and checked for their dimensions and duration.
 
-Ariane remains an experimental alpha. Back up the whole project folder with the app closed. Remote synchronization, OCR, Windows, Linux and Intel Macs are not supported. A locally successful build does not establish Gatekeeper trust or validate installation on another Mac. See the [current limitations](https://github.com/absalonCRC/ariane#current-limits).
+Ariane remains an experimental alpha. Back up the whole project folder with the app closed. Remote synchronization, OCR, Windows, Linux and Intel Macs are not supported. A locally successful build does not establish Gatekeeper trust or validate installation on another Mac. See the [limits recorded for this alpha](https://github.com/absalonCRC/ariane/blob/bb1a48ebc64fe16f6a1081daa397190dbedf1e94/README.md#current-limits).
 
-[Explore Ariane](https://github.com/absalonCRC/ariane#readme) · [Full comparison](https://github.com/absalonCRC/ariane/compare/v0.1.0-alpha.1...v0.2.0-alpha.1)
+[Current project guide](../README.md) · [Source tree for the original presentation](https://github.com/absalonCRC/ariane/tree/bb1a48ebc64fe16f6a1081daa397190dbedf1e94)

@@ -61,6 +61,9 @@ export interface IndexReport {
   errors: string[];
   cancelled?: boolean;
   semantic: boolean;
+  indexed?: number;
+  removed?: number;
+  vectorsIndexed?: number;
 }
 export interface Requests {
   inboxDraft: {};
@@ -71,9 +74,13 @@ export interface Requests {
     operationId: string;
     text: string;
     selection: CaptureSelection;
+    sourceSession?: string;
   };
   inboxFinish: { id: string; expectedRevision: number; operationId: string };
   inboxPreferences: { value?: CapturePreferences | null };
+  inboxSourceOpen: { id: string; target: 'link' | 'application' };
+  inboxSourceImage: { id: string };
+  inboxSourceSettings: { permission: 'accessibility' | 'screen' };
   inboxTarget: { projectPath: string };
   inboxTransfer: { operation: CaptureTransfer };
   inboxBackup: { path: string };
@@ -119,6 +126,7 @@ export interface Requests {
   passageAnnotation: {projectPath: string; branch: string; id: string; action: PassageAction};
   addAnnotation: {
     requestId?: string;
+    margin?: boolean;
     document?: DocumentAnchor;
     branch?: string;
     projectPath: string;
@@ -177,7 +185,7 @@ export interface Requests {
   scan: {};
   cancelIndex: {};
   suggest: { text: string; depth: number; allowEnd: boolean; anchor?: string | null };
-  search: { query: string };
+  search: { query: string; projectPath?: string; titlesOnly?: boolean };
   source: { id: string };
   sourceFile: { id: string; fingerprint?: string };
   versions: { offset?: number };
@@ -267,12 +275,12 @@ export interface Requests {
   marginPins: { projectPath: string; section: string };
   pinSource: { projectPath: string; section: string; id: string };
   unpinSource: { projectPath: string; section: string; id: string };
-  associate: { section: string; id: string; payload: unknown };
-  links: { section: string };
+  associate: { projectPath: string; section: string; id: string; payload: unknown; ifAbsent?: boolean };
+  links: { projectPath: string; section: string };
 }
 
 export interface Responses {
-  inboxDraft: InboxCapture;
+  inboxDraft: InboxCapture & { sourceSession?: string };
   inboxList: InboxPage;
   inboxSave: InboxCapture;
   inboxFinish: InboxCapture;
@@ -280,7 +288,11 @@ export interface Responses {
     value: CapturePreferences;
     shortcutError: string | null;
     activeShortcut: string | null;
+    sourceAccess: { accessibility: boolean; screen: boolean };
   };
+  inboxSourceOpen: boolean;
+  inboxSourceImage: string | null;
+  inboxSourceSettings: boolean;
   inboxTarget: { projectId: string; branchId: string };
   inboxTransfer: InboxCapture;
   inboxBackup: boolean;
@@ -396,6 +408,6 @@ export interface Responses {
   marginPins: Source[];
   pinSource: Source[];
   unpinSource: Source[];
-  associate: unknown;
+  associate: boolean | null;
   links: Source[];
 }

@@ -248,6 +248,7 @@ export function useProject(onError: (e: unknown) => void) {
                   writingAids: live.writingAids,
                   revision: live.revision,
                   tagIds: live.tagIds,
+                  properties: live.properties,
                 }
               : s;
           });
@@ -269,7 +270,8 @@ export function useProject(onError: (e: unknown) => void) {
       const path = ref.current?.path,
         session = activation.current;
       if (!path) throw new Error('Ouvrez un projet pour continuer.');
-      const sectionOnly = operation.action === 'assign' && !operation.node;
+      const sectionOnly =
+        operation.action === 'sectionProperty' || (operation.action === 'assign' && !operation.node);
       // New definitions may be created while typing. Remapping existing references
       // requires the modal administration flow and a completed manuscript save.
       const existing =
@@ -284,17 +286,20 @@ export function useProject(onError: (e: unknown) => void) {
           const next = await request('smartTagOperation', { projectPath: path, operation });
           if (ref.current?.path !== path || activation.current !== session)
             throw new Error('Le projet actif a changé.');
+          const sectionMetadata = (s: Section) => {
+            if (operation.action === 'assign' && s.id === operation.section)
+              return { ...s, tagIds: operation.tagIds };
+            if (operation.action === 'sectionProperty' && s.id === operation.section)
+              return { ...s, properties: next.sections.find((item) => item.id === s.id)?.properties };
+            return s;
+          };
           ref.current = {
             ...ref.current,
             smartTags: next.smartTags,
             ...(sectionOnly
               ? {
-                  sections: ref.current.sections.map((s) =>
-                    s.id === operation.section ? { ...s, tagIds: operation.tagIds } : s,
-                  ),
-                  trash: ref.current.trash?.map((s) =>
-                    s.id === operation.section ? { ...s, tagIds: operation.tagIds } : s,
-                  ),
+                  sections: ref.current.sections.map(sectionMetadata),
+                  trash: ref.current.trash?.map(sectionMetadata),
                 }
               : operation.action !== 'save'
                 ? { sections: next.sections, trash: next.trash }
@@ -343,8 +348,9 @@ export function useProject(onError: (e: unknown) => void) {
         throw new Error('Le projet actif a changé.');
       const owner = ref.current?.sections.find((s) => s.id === section);
       if (!owner) throw new Error('Section introuvable.');
-      if (!owner.tagIds?.includes(tag))
-        await tagOperation({ action: 'assign', section, tagIds: [...(owner.tagIds ?? []), tag] });
+      if (owner.tagIds?.includes(tag)) return false;
+      await tagOperation({ action: 'assign', section, tagIds: [...(owner.tagIds ?? []), tag] });
+      return true;
     },
     [tagOperation],
   );

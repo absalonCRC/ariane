@@ -1,4 +1,16 @@
 {
+  "{0} · sélection mixte": [
+    "{0} · mixed selection",
+    "{0} · selección mixta"
+  ],
+  "Sur une partie de la sélection": [
+    "On part of the selection",
+    "En parte de la selección"
+  ],
+  "Sur toute la sélection": [
+    "On the entire selection",
+    "En toda la selección"
+  ],
   "Réessayer": [
     "Retry",
     "Reintentar"
@@ -194,14 +206,6 @@
   "Thème sombre": [
     "Dark theme",
     "Tema oscuro"
-  ],
-  "Passer au thème clair": [
-    "Switch to light theme",
-    "Cambiar al tema claro"
-  ],
-  "Passer au thème sombre": [
-    "Switch to dark theme",
-    "Cambiar al tema oscuro"
   ],
   "Revenir au texte": [
     "Back to text",

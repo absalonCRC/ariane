@@ -125,6 +125,9 @@ pub fn handle(
         | Request::InboxSave { .. }
         | Request::InboxFinish { .. }
         | Request::InboxPreferences { .. }
+        | Request::InboxSourceOpen { .. }
+        | Request::InboxSourceImage { .. }
+        | Request::InboxSourceSettings { .. }
         | Request::InboxTarget { .. }
         | Request::InboxTransfer { .. }
         | Request::InboxBackup { .. }) => crate::inbox::commands::handle(app, state, other),

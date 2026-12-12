@@ -87,9 +87,8 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const element = panel.current;
     if (!menu || !element) return;
-    const rect = element.getBoundingClientRect();
-    element.style.left = `${Math.max(8, Math.min(menu.x, innerWidth - rect.width - 8))}px`;
-    element.style.top = `${Math.max(8, Math.min(menu.y, innerHeight - rect.height - 8))}px`;
+    element.style.left = `${Math.max(8, Math.min(menu.x, innerWidth - element.offsetWidth - 8))}px`;
+    element.style.top = `${Math.max(8, Math.min(menu.y, innerHeight - element.offsetHeight - 8))}px`;
     element.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
   }, [menu]);
   useLayoutEffect(() => {

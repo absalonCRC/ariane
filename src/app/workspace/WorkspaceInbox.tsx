@@ -16,7 +16,13 @@ type Props = Pick<
   | 'onNotice'
   | 'onError'
   | 'onCreate'
+  | 'listTarget'
+  | 'returnLabel'
+  | 'canInsert'
+  | 'onCaptureDrag'
+  | 'onInsertCapture'
 > & {
+  onOpenFiled: () => void;
   doc: Pick<ProjectController, 'checkpoint' | 'flush' | 'ref' | 'replaceSections'>;
   flushActivity: () => Promise<void>;
   activate: (project: Project) => void;
@@ -28,6 +34,7 @@ export function WorkspaceInbox({
   activate,
   onCreate,
   onClose,
+  onOpenFiled,
   onError,
   ...props
 }: Props) {
@@ -66,7 +73,7 @@ export function WorkspaceInbox({
           libraryView: 'texts',
         };
         activate(fresh);
-        onClose();
+        onOpenFiled();
       }}
     />
   );

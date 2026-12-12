@@ -13,6 +13,9 @@ export interface Settings {
   showGoals?: boolean;
   sessionWords?: number;
   sessionClosed?: boolean;
+  sessionWrittenChapters?: string[];
+  sessionChapterGoal?: number;
+  goalDisplay?: 'scene' | 'sessionChapters';
   lastEdit?: WritingPoint | null;
   tomorrow?: { point: WritingPoint; text: string } | null;
   documentPosition?: DocumentPosition | null;
@@ -27,6 +30,7 @@ export interface Settings {
   countMode: 'characters' | 'words' | 'lines';
   font: 'literary' | 'sans' | 'mono';
   fontSize: number;
+  marginFontSize?: number;
   columnWidth?: number;
   lineHeight?: number;
   focus: 'none' | 'paragraph' | 'sentence' | 'word';
@@ -47,10 +51,15 @@ export interface Settings {
   continuous: boolean;
 }
 
+export function marginFontSize(value?: number) {
+  return value !== undefined && Number.isFinite(value) ? Math.min(20, Math.max(10, value)) : 11;
+}
+
 export const defaultSettings: Settings = {
   countMode: 'words',
   font: 'literary',
   fontSize: 26,
+  marginFontSize: 11,
   columnWidth: 750,
   lineHeight: 1.5,
   focus: 'none',

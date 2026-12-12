@@ -34,9 +34,11 @@
   --space-3xl: 64px;
   --space-4xl: 96px;
   --motion-fast: 120ms;
-  --motion-standard: 200ms;
+  --motion-standard: 220ms;
   --motion-exit: 160ms;
-  --motion-ease: cubic-bezier(0.22, 0.75, 0.2, 1);
+  --motion-fluid: 320ms;
+  --motion-ease: cubic-bezier(0.18, 0.76, 0.22, 1);
+  --motion-retract: cubic-bezier(0.42, 0, 0.66, 0.82);
   --writing-panel-right: 25px;
   --writing-panel-bottom: 51px;
   --writing-panel-width: min(310px, calc(100vw - 48px));
@@ -73,7 +75,6 @@ input[type='number'],
 input[type='date'],
 input[type='datetime-local'],
 input[type='time'],
-textarea,
 select {
   border-radius: var(--control-radius) !important;
 }
@@ -98,12 +99,11 @@ button:disabled {
   opacity: 0.4;
   cursor: default;
 }
-button:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--theme-muted, #8b8b8b);
+:is(button, a, input, select, textarea, summary, [role='button']):focus-visible {
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
-input:not([type='range']):not([type='checkbox']),
+input:not([type='range']):not([type='checkbox'], [type='color']),
 textarea,
 select {
   border: 1px solid var(--theme-line, #e0e0e0);
@@ -111,8 +111,16 @@ select {
   background: var(--theme-paper, white);
   padding: 11px 16px;
   font-size: 13px;
-  outline: none;
   width: 100%;
+}
+input[type='color'] {
+  width: 36px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--theme-line, #e0e0e0);
+  border-radius: 5px;
+  background: var(--theme-paper, white);
+  cursor: pointer;
 }
 select {
   appearance: none;
@@ -133,8 +141,14 @@ textarea:focus,
 select:focus {
   border-color: var(--theme-quiet, #aaa);
 }
+input::placeholder,
+textarea::placeholder {
+  color: var(--theme-quiet);
+  opacity: 1;
+}
 textarea {
-  padding: var(--space-md) var(--space-xl) !important;
+  border-radius: var(--suggestion-card-radius);
+  padding: var(--space-sm) var(--space-md);
 }
 label {
   display: block;
@@ -182,8 +196,8 @@ svg {
   color: var(--theme-paper, white) !important;
   padding: 10px 17px;
 }
-.primary:hover {
-  background: var(--theme-ink, #454545) !important;
+.primary:hover:enabled {
+  background: color-mix(in srgb, var(--theme-ink) 86%, var(--theme-paper)) !important;
 }
 .icon-button {
   width: 30px;

@@ -24,6 +24,18 @@ fn build_catalog() {
 
 fn main() {
     build_catalog();
+    if env::var_os("CARGO_CFG_TARGET_OS").as_deref() == Some("macos".as_ref()) {
+        let source = "native/capture_source.m";
+        println!("cargo:rerun-if-changed={source}");
+        cc::Build::new()
+            .file(source)
+            .flag("-fobjc-arc")
+            .flag("-fblocks")
+            .compile("ariane_capture_source");
+        for framework in ["AppKit", "ApplicationServices", "ImageIO", "ScreenCaptureKit"] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+    }
     let commands: &'static [&'static str] =
         if std::env::var_os("CARGO_FEATURE_PERFORMANCE_HARNESS").is_some() {
             &["dispatch", "choose_path", "performance"]

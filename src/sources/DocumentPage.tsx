@@ -45,12 +45,14 @@ export function DocumentPage({
   pdf,
   number,
   width,
+  onLayout,
   onReady,
   onError,
 }: {
   pdf: PDFDocumentProxy;
   number: number;
   width: number;
+  onLayout: () => void;
   onReady: (hasText: boolean) => void;
   onError: (error: unknown) => void;
 }) {
@@ -82,6 +84,7 @@ export function DocumentPage({
       text.className = 'document-text';
       text.style.setProperty('--total-scale-factor', String(viewport.scale * page.userUnit));
       el.replaceChildren(canvas, text);
+      onLayout();
       render = page.render({ canvas, viewport, transform: [density, 0, 0, density, 0, 0] });
       const rendered = render.promise;
       layer = new TextLayer({
@@ -101,6 +104,6 @@ export function DocumentPage({
       layer?.cancel();
       el.replaceChildren();
     };
-  }, [pdf, number, width, onReady, onError]);
+  }, [pdf, number, width, onLayout, onReady, onError]);
   return <div ref={host} className="document-pdf" />;
 }

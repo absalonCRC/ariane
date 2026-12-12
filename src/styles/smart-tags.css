@@ -160,6 +160,10 @@
   gap: 10px;
   font-size: 12px;
 }
+.tag-catalog-heading button {
+  min-height: 32px;
+  border: 1px solid var(--theme-line);
+}
 .tag-catalog input,
 .tag-catalog select {
   width: 100%;
@@ -183,11 +187,22 @@
   text-align: left;
 }
 .tag-admin-list > button[aria-current] {
+  background: var(--navigation-selection);
+}
+.tag-admin-list > button:hover:not([aria-current]) {
   background: var(--workspace-hover);
 }
+.tag-admin-list > button:focus-visible {
+  outline-offset: -2px;
+}
 .tag-admin-list small {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--workspace-muted);
+}
+.tag-list-empty {
+  margin: var(--space-sm) var(--space-xs);
+  color: var(--workspace-muted);
+  font: 12px/1.5 var(--ui);
 }
 .tag-details {
   overflow-y: auto;

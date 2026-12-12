@@ -18,15 +18,19 @@ import './profile.css';
 export function WriterProfile({
   project,
   activity,
+  goalProgress,
   selected,
   onClose,
+  onResume,
   onError,
   onNavigate,
 }: {
   project: Project;
   activity?: WritingActivityStore;
+  goalProgress?: string;
   selected?: Section;
   onClose: () => void;
+  onResume: () => void;
   onError: (error: unknown) => void;
   onNavigate: (surface: 'preferences' | 'history' | 'projects') => void;
 }) {
@@ -46,8 +50,8 @@ export function WriterProfile({
   return (
     <WorkspaceScreen
       title={t('Profil')}
-      subtitle={t('Votre espace d’écriture')}
       onClose={onClose}
+      onReturnToText={onResume}
       onError={onError}
       className="profile-screen"
     >
@@ -59,10 +63,7 @@ export function WriterProfile({
             </div>
             <div className="writer-introduction">
               <h2>{identity.name || t('Votre espace d’écriture')}</h2>
-              <p>
-                {identity.intention ||
-                  t('Un endroit pour prendre du recul et retrouver le fil de vos textes.')}
-              </p>
+              {identity.intention && <p>{identity.intention}</p>}
               <span className="writer-local">{t('Profil local · sur cet appareil')}</span>
             </div>
             <button
@@ -117,7 +118,7 @@ export function WriterProfile({
               </div>
             </form>
           )}
-          {activity && <ActivityCalendar activity={activity} />}
+          {activity && <ActivityCalendar activity={activity} goalProgress={goalProgress} />}
           <div className="profile-columns">
             <div className="profile-manuscript">
               <section aria-labelledby="profile-manuscript-title">
@@ -126,9 +127,14 @@ export function WriterProfile({
                   <Feather size={18} aria-hidden="true" />
                 </div>
                 <h3 className="profile-project-name">{project.name}</h3>
-                <p className="profile-description">
-                  {t('Un aperçu du manuscrit de ce projet, tel qu’il est aujourd’hui.')}
-                </p>
+                <section className="profile-resume">
+                  <span>{t('Reprendre le fil')}</span>
+                  <h3>{selected?.title || project.name}</h3>
+                  <button onClick={onResume}>
+                    {t('Revenir au texte')}
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </button>
+                </section>
                 <dl className="profile-statistics">
                   <div>
                     <dt>{t('Mots du manuscrit')}</dt>
@@ -143,9 +149,14 @@ export function WriterProfile({
                     <dd>{number(summary.chapters)}</dd>
                   </div>
                 </dl>
+                <p className="profile-statistics-note">
+                  {t(
+                    'Les compteurs concernent les textes inclus dans le manuscrit. Les textes hors manuscrit et la corbeille sont exclus.',
+                  )}
+                </p>
                 <div className="profile-goal">
                   <div>
-                    <h3>{t('Objectifs du manuscrit')}</h3>
+                    <h3>{t('Objectifs en mots du manuscrit')}</h3>
                     <span>{summary.goal ? `${percent} %` : t('À votre rythme')}</span>
                   </div>
                   {summary.goal ? (
@@ -153,7 +164,7 @@ export function WriterProfile({
                       <progress
                         max={summary.goal}
                         value={summary.goalWords}
-                        aria-label={t('Objectifs du manuscrit')}
+                        aria-label={t('Objectifs en mots du manuscrit')}
                       />
                       <p>
                         {t('{0} / {1} mots · {2} scènes avec un objectif', {
@@ -173,38 +184,22 @@ export function WriterProfile({
                   )}
                 </div>
               </section>
-              <section className="profile-resume">
-                <span>{t('Reprendre le fil')}</span>
-                <h3>{selected?.title || project.name}</h3>
-                <button onClick={onClose}>
-                  {t('Revenir au texte')}
-                  <ArrowUpRight size={16} aria-hidden="true" />
-                </button>
-              </section>
             </div>
             <aside className="profile-shortcuts" aria-label={t('Votre atelier')}>
               <h2>{t('Votre atelier')}</h2>
               {(
                 [
-                  ['history', GitCompareArrows, 'Versions', 'Retrouver les étapes de votre texte.'],
-                  ['projects', LibraryBig, 'Vos projets', 'Passer d’un univers à l’autre.'],
-                  ['preferences', Settings2, 'Paramètres', 'Faire place à votre façon d’écrire.'],
+                  ['history', GitCompareArrows, 'Versions'],
+                  ['projects', LibraryBig, 'Vos projets'],
+                  ['preferences', Settings2, 'Paramètres'],
                 ] as const
-              ).map(([surface, Icon, title, description]) => (
+              ).map(([surface, Icon, title]) => (
                 <button key={surface} onClick={() => onNavigate(surface)}>
                   <Icon size={18} strokeWidth={1.4} aria-hidden="true" />
-                  <span>
-                    <strong>{t(title)}</strong>
-                    <small>{t(description)}</small>
-                  </span>
+                  <span>{t(title)}</span>
                   <ArrowUpRight size={14} aria-hidden="true" />
                 </button>
               ))}
-              <p>
-                {t(
-                  'Les compteurs concernent les textes inclus dans le manuscrit. Les textes hors manuscrit et la corbeille sont exclus.',
-                )}
-              </p>
             </aside>
           </div>
         </div>

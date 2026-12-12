@@ -543,7 +543,7 @@ mod tests {
         fs::create_dir_all(fixture.join("Lieux")).unwrap();
         fs::write(
             fixture.join("Personnes/Pierre Plantard.md"),
-            "---\ntype: Personne\naliases: [Pierre]\n---\n# Pierre Plantard\nUne personne.\n",
+            "---\ntype: Personne\naliases: [Pierre]\n---\n# Pierre Plantard\nUne personne de [[Ville]].\n",
         )
         .unwrap();
         fs::write(
@@ -588,6 +588,13 @@ mod tests {
         .unwrap();
         assert_eq!(suggestions.len(), 1);
         assert_eq!(suggestions[0].title, "Pierre Plantard");
+        assert!(suggestions[0].via.is_none());
+        let linked = crate::retrieval::suggest(
+            &project, &indexpath, &resources, &engine, "Pierre Plantard est né.", 1, true,
+        )
+        .unwrap();
+        let city = linked.iter().find(|source| source.title == "Ville").unwrap();
+        assert_eq!(city.via.as_deref(), Some("Pierre Plantard"));
         let hits = crate::retrieval::search(
             &project,
             &indexpath,

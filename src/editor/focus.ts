@@ -8,6 +8,10 @@ import {
 } from '@codemirror/view';
 import { Facet, type EditorState, type Text } from '@codemirror/state';
 
+export const immersiveWriting = Facet.define<boolean, boolean>({
+  combine: (values) => values.includes(true),
+});
+
 // Ignore empty trailing lines and spaces: an invisible caret there cannot illustrate a mode.
 export function focusPreviewPosition(doc: Text): number {
   for (let number = doc.lines; number > 0; number--) {

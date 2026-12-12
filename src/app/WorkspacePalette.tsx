@@ -1,4 +1,5 @@
 import type { RefObject, ComponentProps } from 'react';
+import { native } from '../platform/client';
 import type { Project } from '../contracts/project';
 import type { EditorHandle } from '../editor/types';
 import type { EntityManagerController } from '../entities/useEntityManager';
@@ -12,7 +13,7 @@ import type { Workspace } from './useWorkspace';
 
 type Props = Pick<
   ComponentProps<typeof Palette>,
-  'panel' | 'retainContent' | 'onOpen' | 'onClose' | 'onTextSearch' | 'initialQuery'
+  'panel' | 'retainContent' | 'onOpen' | 'onClose' | 'onTextSearch' | 'initialQuery' | 'position'
 > &
   Pick<
     Workspace,
@@ -31,6 +32,7 @@ type Props = Pick<
     onMemory: (view: { kind: 'resume' | 'list' }) => void;
   };
 export function WorkspacePalette({
+  position,
   mode,
   query,
   project: p,
@@ -62,6 +64,7 @@ export function WorkspacePalette({
   }, [mode, p.sections, p.name, untitled]);
   return (
     <Palette
+      position={position}
       open={!!mode}
       sections={mode === 'sections'}
       textSearch={mode === 'text'}
@@ -123,7 +126,10 @@ export function WorkspacePalette({
                 label: t('Fiches du manuscrit'),
                 action: () => onMemory({ kind: 'list' }),
               },
-            ].filter((command) => command.id !== 'sources')
+            ].filter(
+              (command) =>
+                command.id !== 'sources' && (native || command.id !== 'manuscript-entities'),
+            )
       }
     />
   );

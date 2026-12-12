@@ -7,6 +7,13 @@ import type { Settings as ProjectSettings } from '../../contracts/settings';
 export interface BinderProps {
   dark?: boolean;
   historyMode?: boolean;
+  drawer?: boolean;
+  inbox?: {
+    active: boolean;
+    open: () => void;
+    close: () => void;
+    listHost: (element: HTMLDivElement | null) => void;
+  };
   onToggleTheme?: () => void;
   footerTarget?: HTMLDivElement | null;
   project: Project;

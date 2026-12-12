@@ -138,9 +138,14 @@ pub(super) fn handle(
                 },
             );
             state.indexing.store(false, Ordering::SeqCst);
+            let changed = result.as_ref().map_or(true, |report| {
+                report["indexed"].as_u64().unwrap_or(0) > 0
+                    || report["removed"].as_u64().unwrap_or(0) > 0
+                    || report["vectorsIndexed"].as_u64().unwrap_or(0) > 0
+            });
             let _ = app.emit(
                 "index-finished",
-                json!({"project":root,"error":result.as_ref().err()}),
+                json!({"project":root,"error":result.as_ref().err(),"changed":changed}),
             );
             result
         }

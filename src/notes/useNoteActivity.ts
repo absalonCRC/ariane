@@ -68,11 +68,11 @@ export function useNoteActivity(path: string | undefined) {
   }, [load]);
   const record = useCallback(
     (input: NoteEventInput) => {
-      const value = { ...input, dedupKey: input.dedupKey ?? `action:${crypto.randomUUID()}` };
       if (!path) return Promise.resolve();
-      const key = value.dedupKey ? JSON.stringify([path, value.dedupKey]) : null;
+      const key = input.dedupKey ? JSON.stringify([path, input.dedupKey]) : null;
       if (key && pendingKeys.current.has(key)) return queue.current;
       if (key) pendingKeys.current.add(key);
+      const value = { ...input, dedupKey: input.dedupKey ?? `action:${crypto.randomUUID()}` };
       const operation = queue.current.then(async () => {
         const result = await request('recordNoteActivity', { projectPath: path, value });
         if (current.current !== path) return;

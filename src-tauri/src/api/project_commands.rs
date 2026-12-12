@@ -85,6 +85,7 @@ pub(super) fn handle(
         }
         Request::AddAnnotation {
             request_id,
+            margin,
             document, branch,
             project_path,
             section,
@@ -98,7 +99,7 @@ pub(super) fn handle(
             }
             if let Some(anchor) = &document { anchor.verify(&root, &index)?; }
             json(project::annotations::create_linked(
-                &root, &section, revision, from, to, &note, document, branch.as_deref(),request_id.as_deref(),
+                &root, &section, revision, from, to, &note, document, branch.as_deref(),request_id.as_deref(), margin,
             )?)
         }
         Request::UpdateAnnotation {

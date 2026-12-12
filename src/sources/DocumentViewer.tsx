@@ -57,8 +57,18 @@ export function DocumentViewer({
     sheet = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const pendingRestore = useRef(resume);
+  const openingSavedDocument = useRef(!!resume);
   const callbacks = useRef({ onPosition, onRestoreFailed });
   callbacks.current = { onPosition, onRestoreFailed };
+  const restoreScroll = useCallback(() => {
+    const saved = pendingRestore.current;
+    const el = frame.current;
+    if (!saved || !el?.clientWidth || !el.clientHeight) return;
+    const media = sheet.current?.querySelector('canvas, img');
+    if (!media || (media instanceof HTMLImageElement && !media.naturalHeight)) return;
+    el.scrollTo(Math.max(0, saved.left), Math.max(0, saved.top));
+    pendingRestore.current = undefined;
+  }, []);
   const publish = () => {
     const el = frame.current;
     if (!el || !ready || pendingRestore.current) return;
@@ -72,18 +82,15 @@ export function DocumentViewer({
     });
   };
   useEffect(() => {
-    if (!ready || !frame.current) return;
-    const saved = pendingRestore.current;
-    if (saved) {
-      frame.current.scrollTop = Math.max(0, saved.top);
-      frame.current.scrollLeft = Math.max(0, saved.left);
-      pendingRestore.current = undefined;
-    }
+    if (!ready || !width) return;
+    openingSavedDocument.current = false;
+    restoreScroll();
     publish();
-  }, [ready, page, zoom]);
+  }, [ready, page, zoom, width, restoreScroll]);
   const fail = useCallback((e: unknown) => {
-    if (pendingRestore.current) {
-      pendingRestore.current = undefined;
+    pendingRestore.current = undefined;
+    if (openingSavedDocument.current) {
+      openingSavedDocument.current = false;
       callbacks.current.onRestoreFailed?.();
     }
     setError(String(e));
@@ -94,12 +101,19 @@ export function DocumentViewer({
     setReady(true);
   }, []);
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) =>
-      setWidth(Math.max(1, Math.floor(entry.contentRect.width))),
-    );
+    let measuredWidth = 0;
+    const observer = new ResizeObserver(([entry]) => {
+      const nextWidth = Math.floor(entry.contentRect.width);
+      if (nextWidth === measuredWidth) {
+        restoreScroll();
+      } else {
+        measuredWidth = nextWidth;
+        setWidth(nextWidth);
+      }
+    });
     observer.observe(frame.current!);
     return () => observer.disconnect();
-  }, []);
+  }, [restoreScroll]);
   useEffect(() => {
     const ctrl = new AbortController();
     async function open() {
@@ -178,9 +192,14 @@ export function DocumentViewer({
     );
   }
   function navigate(p: number) {
+    pendingRestore.current = undefined;
     setReady(false);
     setSelection(undefined);
     setPage(p);
+  }
+  function changeZoom(delta: number) {
+    pendingRestore.current = undefined;
+    setZoom((current) => current + delta);
   }
   const shown = drag ? [drag] : selection?.page === page ? selection.rectangles : [];
   return (
@@ -210,7 +229,7 @@ export function DocumentViewer({
         <button
           disabled={zoom <= 0.5}
           aria-label={t('Réduire le zoom')}
-          onClick={() => setZoom((z) => z - 0.25)}
+          onClick={() => changeZoom(-0.25)}
         >
           −
         </button>
@@ -218,7 +237,7 @@ export function DocumentViewer({
         <button
           disabled={zoom >= 3}
           aria-label={t('Augmenter le zoom')}
-          onClick={() => setZoom((z) => z + 0.25)}
+          onClick={() => changeZoom(0.25)}
         >
           +
         </button>
@@ -321,6 +340,7 @@ export function DocumentViewer({
               pdf={pdf}
               number={page}
               width={Math.round(width * zoom)}
+              onLayout={restoreScroll}
               onReady={painted}
               onError={fail}
             />

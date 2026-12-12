@@ -54,12 +54,21 @@ export function useSharedPanel(
       return `inset(${Math.max(0, (viewport?.top ?? 0) - top)}px 0 ${Math.max(0, top + height - (viewport?.bottom ?? innerHeight))}px 0)`;
     };
     const position = () => {
-      const height = Math.min(writing?.offsetHeight || 400, innerHeight - 110);
+      const viewport = scroller ? manuscriptVisibleBounds(scroller) : { top: 0, bottom: innerHeight };
+      const maxHeight = Math.max(0, Math.min(writing?.offsetHeight || 400, innerHeight - 110));
       const width = Math.min(writing?.offsetWidth || 310, Math.max(0, innerWidth - 48));
-      const top = contentTop - scrollTop();
+      const anchorTop = contentTop - scrollTop();
+      let top = anchorTop;
+      let height = maxHeight;
+      if (anchorTop >= viewport.top && anchorTop < viewport.bottom) {
+        // Keep the anchor if the card can fit a readable area beneath it.
+        const minimum = Math.min(320, maxHeight, viewport.bottom - viewport.top);
+        top = Math.min(anchorTop, viewport.bottom - minimum);
+        height = Math.min(maxHeight, viewport.bottom - top);
+      }
       element.style.height = `${height}px`;
       element.style.width = `${width}px`;
-      element.style.left = `${Math.max(8, innerWidth - rightInset - width)}px`;
+      element.style.left = `${Math.max(8, innerWidth - width - Math.max(8, rightInset))}px`;
       element.style.top = `${top}px`;
       element.style.clipPath = clip(top, height);
     };

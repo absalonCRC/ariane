@@ -5,11 +5,12 @@ import { type LibraryOperation, type DocumentRole } from '../contracts/library';
 import { request } from '../platform/client';
 import type { ManuscriptOperation } from '../contracts/library';
 import type { Project, Section } from '../contracts/project';
-import type { Surface } from '../app/workspace/types';
+import type { ProjectSwitch, Surface } from '../app/workspace/types';
 import { ordered } from './tree';
 import type { ProjectController } from './useProject';
 interface OperationContext {
   beforeSwitch?: () => Promise<void>;
+  projectSwitch: RefObject<ProjectSwitch | null>;
   libraryLock: RefObject<boolean>;
   setLibraryBusy: Dispatch<SetStateAction<boolean>>;
   doc: ProjectController;
@@ -21,7 +22,6 @@ interface OperationContext {
   setBinder: Dispatch<SetStateAction<boolean>>;
   fail: (e: unknown) => void;
   setLibraryNotice: Dispatch<SetStateAction<{ message: string; undo: boolean } | null>>;
-  setSourceVersion: Dispatch<SetStateAction<number>>;
   setNewSection: Dispatch<
     SetStateAction<{
       parent: string | null;
@@ -43,6 +43,7 @@ interface OperationContext {
 }
 export function createProjectOperations({
   beforeSwitch,
+  projectSwitch,
   libraryLock,
   setLibraryBusy,
   doc,
@@ -54,7 +55,6 @@ export function createProjectOperations({
   setBinder,
   fail,
   setLibraryNotice,
-  setSourceVersion,
   setNewSection,
   setNewTitle,
   setSearch,
@@ -62,8 +62,10 @@ export function createProjectOperations({
   newTitle,
   p,
 }: OperationContext) {
-  async function openProject(path: string, section?: string) {
+  async function openProject(path: string, section?: string, origin: 'workspace' | 'home' = 'workspace') {
     if (libraryLock.current) return;
+    const opening: ProjectSwitch = { path, navigation: null };
+    projectSwitch.current = opening;
     libraryLock.current = true;
     setLibraryBusy(true);
     try {
@@ -86,12 +88,15 @@ export function createProjectOperations({
           searchText: '',
           documentPosition: null,
         };
+      opening.path = project.path;
       activate(project);
       setSurface('none');
-      setBinder(
-        !project.settings.immersiveFocus && (!!section || (project.settings.binderOpen ?? true)),
-      );
+      if (origin === 'workspace')
+        setBinder(
+          !project.settings.immersiveFocus && (!!section || (project.settings.binderOpen ?? true)),
+        );
     } catch (e) {
+      projectSwitch.current = null;
       fail(e);
     } finally {
       libraryLock.current = false;
@@ -142,7 +147,6 @@ export function createProjectOperations({
       const next = await request('libraryOperation', { operation });
       doc.activate(next);
       setLibraryNotice({ message, undo: operation.action !== 'undo' });
-      setSourceVersion((v) => v + 1);
       setBinder(true);
     } catch (e) {
       fail(e);
@@ -227,14 +231,25 @@ export function createProjectOperations({
       fail(e);
     }
   }
-  function update(section: Section) {
+  function update(section: Section, goalOnly = false) {
     const path = doc.ref.current?.path;
     const task = metadataQueue.current
       .catch(() => {})
       .then(async () => {
-        if (doc.ref.current?.path !== path) return;
+        if (doc.ref.current?.path !== path) {
+          if (goalOnly) throw new Error(t('Le projet actif a changé.'));
+          return;
+        }
         await doc.flush();
-        const sections = await request('update', { section });
+        const current = doc.ref.current;
+        const latest =
+          goalOnly && current && current.path === path
+            ? current.sections.find((entry) => entry.id === section.id)
+            : undefined;
+        if (goalOnly && !latest) throw new Error(t('Le projet actif a changé.'));
+        const sections = await request('update', {
+          section: latest ? { ...latest, goal: section.goal, goalUnit: section.goalUnit } : section,
+        });
         if (doc.ref.current?.path === path) {
           doc.replaceSections(sections, false);
           doc.markChanged([section.id]);

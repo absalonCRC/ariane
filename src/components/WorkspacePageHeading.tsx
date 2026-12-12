@@ -7,12 +7,14 @@ export function WorkspacePageHeading({
   title,
   subtitle,
   onClose,
+  returnLabel = t('Revenir au texte'),
   actions,
   busy = false,
 }: {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  returnLabel?: string;
   actions?: ReactNode;
   busy?: boolean;
 }) {
@@ -20,7 +22,7 @@ export function WorkspacePageHeading({
     <header className="workspace-page-heading">
       <button onClick={onClose} className="workspace-return" disabled={busy}>
         <ArrowLeft size={13} aria-hidden="true" />
-        {t('Revenir au texte')}
+        {returnLabel}
       </button>
       <div className="workspace-page-title">
         <div>

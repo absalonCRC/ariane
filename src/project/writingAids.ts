@@ -3,6 +3,18 @@ import type { Section } from '../contracts/project';
 export const blankMarker = '[…]';
 export const writingAidLimit = 4000;
 
+// The sorted bank is the same whichever wording is currently in the text.
+export function formulationColors(wordings: Iterable<string>) {
+  return new Map(
+    [...new Set(wordings)]
+      .sort()
+      .map((wording, index) => [
+        wording,
+        `oklch(var(--formulation-lightness) 0.13 ${(250 + index * 137.508) % 360})`,
+      ]),
+  );
+}
+
 export function detachWritingAids(section: Section): Section {
   return {
     ...section,

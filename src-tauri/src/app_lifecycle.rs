@@ -141,7 +141,7 @@ pub fn acknowledge(
                 let handle = app.clone();
                 let (send, receive) = std::sync::mpsc::channel();
                 app.run_on_main_thread(move || {
-                    let _ = send.send(crate::capture_window::hide(&handle));
+                    let _ = send.send(crate::capture_window::hide(&handle, true));
                 })
                 .app()?;
                 receive

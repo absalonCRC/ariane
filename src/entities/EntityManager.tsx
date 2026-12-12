@@ -8,6 +8,9 @@ import { t, localizeMessage, useLocale } from '../i18n';
 import type { EntityManagerController } from './useEntityManager';
 import { identityOccurrences } from './occurrences';
 import { EntityRelations } from './EntityRelations';
+
+type EntityDraft = Omit<EntityIdentity, 'aliases'> & { aliases: string };
+
 export function EntityManager({
   project,
   manager,
@@ -31,7 +34,7 @@ export function EntityManager({
   const [query, setQuery] = useState(''),
     [kind, setKind] = useState(''),
     [status, setStatus] = useState(''),
-    [draft, setDraft] = useState<EntityIdentity | null>(null),
+    [draft, setDraft] = useState<EntityDraft | null>(null),
     [target, setTarget] = useState(''),
     [preview, setPreview] = useState<EntityMergePreview | null>(null),
     [card, setCard] = useState<{
@@ -44,8 +47,13 @@ export function EntityManager({
     } | null>(null);
   const identities = manager.catalog.entities.filter((e) => !e.redirect),
     selected = draft ? manager.catalog.entities.find((e) => e.id === draft.id) : null;
+  const search = query.trim().toLocaleLowerCase();
+  const matches = (name: string) => name.toLocaleLowerCase().includes(search);
+  const kinds = [...new Set(identities.map((entity) => entity.kind))].sort();
+  const activeKind = kinds.includes(kind) ? kind : '';
+  const merges = manager.merges.filter((merge) => !merge.undone);
   const candidates = manager.sources.filter(
-    (s) => !identities.some((e) => e.sourceIds.includes(s.id)),
+    (s) => matches(s.title) && !identities.some((e) => e.sourceIds.includes(s.id)),
   );
   const detected = [
     ...new Map(
@@ -53,7 +61,7 @@ export function EntityManager({
         b.mentions.filter((m) => m.entityId && !m.sourceId).map((m) => [m.entityId!, m] as const),
       ),
     ).values(),
-  ].filter((m) => !identities.some((e) => e.detectedIds.includes(m.entityId!)));
+  ].filter((m) => matches(m.title) && !identities.some((e) => e.detectedIds.includes(m.entityId!)));
   const hits = selected
     ? identityOccurrences(
         project,
@@ -63,16 +71,14 @@ export function EntityManager({
         manager.sources,
       )
     : [];
-  const choose = (id: string) => {
-    const e = identities.find((e) => e.id === id);
-    if (e) {
-      setDraft(structuredClone(e));
-      setPreview(null);
-      setCard(null);
-    }
+  const edit = (entity: EntityIdentity) => {
+    setDraft({ ...entity, aliases: entity.aliases.join(', ') });
+    setTarget('');
+    setPreview(null);
+    setCard(null);
   };
   const create = () =>
-    setDraft({
+    edit({
       id: crypto.randomUUID(),
       title: '',
       kind: 'Personne',
@@ -94,42 +100,46 @@ export function EntityManager({
     >
       <div className="entity-workspace">
         <aside>
-          <label>
-            {t('Rechercher une entité')}
-            <input value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
-          <label>
-            {t('Type')}
-            <select value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="">{t('Tous les types')}</option>
-              {[...new Set(identities.map((e) => e.kind))].sort().map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {t('Statut')}
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">{t('Tous les statuts')}</option>
-              <option value="confirmed">{t('Confirmée')}</option>
-              <option value="detected">{t('Détectée')}</option>
-            </select>
-          </label>
+          {(identities.length > 0 || candidates.length > 0 || detected.length > 0 || query) && (
+            <label>
+              {t('Rechercher une entité')}
+              <input value={query} onChange={(e) => setQuery(e.target.value)} />
+            </label>
+          )}
+          {identities.length > 0 && (
+            <>
+              <label>
+                {t('Type')}
+                <select value={activeKind} onChange={(e) => setKind(e.target.value)}>
+                  <option value="">{t('Tous les types')}</option>
+                  {kinds.map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('Statut')}
+                <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <option value="">{t('Tous les statuts')}</option>
+                  <option value="confirmed">{t('Confirmée')}</option>
+                  <option value="detected">{t('Détectée')}</option>
+                </select>
+              </label>
+            </>
+          )}
           <button onClick={create}>{t('Créer une entité')}</button>
           {identities
             .filter(
               (e) =>
-                (!kind || e.kind === kind) &&
+                (!activeKind || e.kind === activeKind) &&
                 (!status || e.confirmed === (status === 'confirmed')) &&
-                [e.title, ...e.aliases].some((n) =>
-                  n.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-                ),
+                [e.title, ...e.aliases].some(matches),
             )
             .map((e) => (
               <button
                 key={e.id}
                 aria-current={draft?.id === e.id ? 'true' : undefined}
-                onClick={() => choose(e.id)}
+                onClick={() => edit(e)}
               >
                 <strong>{e.title}</strong>
                 <small>
@@ -137,17 +147,16 @@ export function EntityManager({
                 </small>
               </button>
             ))}
-          <details>
-            <summary>
-              {t('Fiches à rattacher')} ({candidates.length})
-            </summary>
-            {candidates
-              .filter((s) => s.title.toLowerCase().includes(query.toLowerCase()))
-              .map((s) => (
+          {candidates.length > 0 && (
+            <details>
+              <summary>
+                {t('Fiches à rattacher')} ({candidates.length})
+              </summary>
+              {candidates.map((s) => (
                 <button
                   key={s.id}
                   onClick={() =>
-                    setDraft({
+                    edit({
                       id: crypto.randomUUID(),
                       title: s.title,
                       kind: s.kind,
@@ -162,30 +171,33 @@ export function EntityManager({
                   {manager.owned.includes(s.vaultId) ? t('Fiche ariane') : t('Source externe')}
                 </button>
               ))}
-          </details>
-          <details>
-            <summary>
-              {t('Mentions détectées')} ({detected.length})
-            </summary>
-            {detected.map((m) => (
-              <button
-                key={m.entityId}
-                onClick={() =>
-                  setDraft({
-                    id: crypto.randomUUID(),
-                    title: m.title,
-                    kind: m.kind,
-                    aliases: [],
-                    sourceIds: [],
-                    detectedIds: [m.entityId!],
-                    confirmed: false,
-                  })
-                }
-              >
-                {m.title}
-              </button>
-            ))}
-          </details>
+            </details>
+          )}
+          {detected.length > 0 && (
+            <details>
+              <summary>
+                {t('Mentions détectées')} ({detected.length})
+              </summary>
+              {detected.map((m) => (
+                <button
+                  key={m.entityId}
+                  onClick={() =>
+                    edit({
+                      id: crypto.randomUUID(),
+                      title: m.title,
+                      kind: m.kind,
+                      aliases: [],
+                      sourceIds: [],
+                      detectedIds: [m.entityId!],
+                      confirmed: false,
+                    })
+                  }
+                >
+                  {m.title}
+                </button>
+              ))}
+            </details>
+          )}
         </aside>
         <div className="entity-detail">
           {manager.error && (
@@ -197,10 +209,24 @@ export function EntityManager({
           {draft ? (
             <>
               <form
+                key={draft.id}
                 onSubmit={(e) => {
                   e.preventDefault();
+                  const aliases = draft.aliases
+                    .split(',')
+                    .map((name) => name.trim())
+                    .filter(Boolean);
                   void manager
-                    .apply({ action: 'save', entity: draft })
+                    .apply({
+                      action: 'save',
+                      entity: {
+                        ...(selected ?? draft),
+                        title: draft.title,
+                        kind: draft.kind,
+                        confirmed: draft.confirmed,
+                        aliases,
+                      },
+                    })
                     .then(() => onChanged())
                     .catch(() => {});
                 }}
@@ -209,6 +235,7 @@ export function EntityManager({
                   {t('Nom')}
                   <input
                     required
+                    autoFocus={!selected}
                     value={draft.title}
                     onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                   />
@@ -224,13 +251,8 @@ export function EntityManager({
                 <label>
                   {t('Alias')}
                   <input
-                    value={draft.aliases.join(', ')}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        aliases: e.target.value.split(',').map((n) => n.trim()),
-                      })
-                    }
+                    value={draft.aliases}
+                    onChange={(e) => setDraft({ ...draft, aliases: e.target.value })}
                   />
                 </label>
                 <label>
@@ -300,11 +322,7 @@ export function EntityManager({
                               action: 'save',
                               entity: { ...selected, sourceIds: [...selected.sourceIds, id] },
                             })
-                            .then((result) => {
-                              if (result)
-                                setDraft(result.entities.find((e) => e.id === selected.id) ?? null);
-                              onChanged();
-                            })
+                            .then(() => onChanged())
                             .catch(() => {});
                       }}
                     >
@@ -368,7 +386,7 @@ export function EntityManager({
                       {t('Créer une fiche ariane')}
                     </button>
                   )}
-                  {card && (
+                  {card && selected.sourceIds.includes(card.id) && (
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -471,7 +489,10 @@ export function EntityManager({
                     key={selected.id}
                     entity={selected}
                     manager={manager}
-                    onSelect={choose}
+                    onSelect={(id) => {
+                      const related = identities.find((entity) => entity.id === id);
+                      if (related) edit(related);
+                    }}
                     onSource={onSource}
                     onPassage={onPassage}
                   />
@@ -512,7 +533,7 @@ export function EntityManager({
                   >
                     {t('Prévisualiser la fusion')}
                   </button>
-                  {preview && (
+                  {preview?.source.id === selected.id && preview.target.id === target && (
                     <div className="entity-merge-preview">
                       <p>
                         {preview.source.title} → {preview.target.title}
@@ -613,11 +634,10 @@ export function EntityManager({
           ) : (
             <p>{t('Choisissez une entité ou créez-en une.')}</p>
           )}
-          <details>
-            <summary>{t('Fusions précédentes')}</summary>
-            {manager.merges
-              .filter((m) => !m.undone)
-              .map((m) => (
+          {merges.length > 0 && (
+            <details>
+              <summary>{t('Fusions précédentes')}</summary>
+              {merges.map((m) => (
                 <button
                   key={m.id}
                   disabled={manager.busy}
@@ -636,7 +656,8 @@ export function EntityManager({
                   {manager.catalog.entities.find((e) => e.id === m.target)?.title}
                 </button>
               ))}
-          </details>
+            </details>
+          )}
         </div>
       </div>
     </WorkspaceScreen>

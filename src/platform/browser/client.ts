@@ -1,4 +1,5 @@
 import { detachWritingAids } from '../../project/writingAids';
+import { normalizedTerm } from '../../editor/normalizedSearch';
 import { emptyCatalog, changeCatalog, catalogContent } from '../../entities/model';
 import type { EntityCatalog, EntityOperation } from '../../contracts/entityIdentity';
 import type { SavedView } from '../../contracts/savedViews';
@@ -18,6 +19,8 @@ import type { ProjectEntry } from '../../contracts/project';
 import { applyTagOperation, validateTagIds } from '../../tags/model';
 import type { TagOperation } from '../../contracts/smartTags';
 import { validOutline } from '../../editor/outline/model';
+import { previewEntityMentions } from './entityMentions';
+import { previewSourceSuggestions } from './sourceSuggestions';
 // The browser adapter provides real local persistence for development and visual QA.
 // Filesystem, embeddings and document conversion belong exclusively to the Rust adapter.
 const storageKey = 'ariane.preview.projects.v1';
@@ -49,14 +52,14 @@ function store(p: Project) {
   all[p.path] = p;
   localStorage.setItem(storageKey, JSON.stringify(all));
 }
-function currentProject() {
-  const p = read()[current || ''];
+function currentProject(path = current) {
+  const p = read()[path || ''];
   if (p && !p.activeBranch)
     p.activeBranch = JSON.parse(localStorage.getItem('ariane.preview.branches.' + p.path) || 'null')?.activeBranch ?? 'main';
   return p;
 }
-function project() {
-  const p = currentProject();
+function project(path = current) {
+  const p = currentProject(path);
   if (!p) throw new Error(t('Ouvrez un projet pour continuer.'));
   return p;
 }
@@ -122,6 +125,7 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
   if (type === 'engineStatus')
     return { available: false, model: t('Disponible dans l’application macOS'), local: true };
   if (type === 'create') {
+    if (read()[String(a.path)]) throw new Error(t('Ce dossier contient déjà un projet.'));
     const p: Project = {
       path: String(a.path),
       name: String(a.name),
@@ -137,13 +141,25 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
     return p;
   }
   if (type === 'open') {
-    current = String(a.path);
-    localStorage.setItem('ariane.preview.current', current);
-    const p = project();
+    const p = project(String(a.path));
     remember(p);
+    localStorage.setItem('ariane.preview.current', p.path);
+    current = p.path;
     return p;
   }
   const p = project();
+  if (type === 'inlineEntities') {
+    if (a.projectPath !== p.path) throw new Error(t('Le projet actif a changé.'));
+    const section = p.sections.find(
+      (s) => s.id === a.section && s.kind === 'scene' && !s.trashed && s.revision === a.revision,
+    );
+    if (!section) throw new Error(t('Le passage a changé. Attendez sa prochaine analyse.'));
+    return {
+      analyzed: false,
+      text: section.text,
+      mentions: previewEntityMentions(section.text, previewSources(p.path)),
+    };
+  }
   if (
     [
       'entityCatalog',
@@ -380,7 +396,8 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
     const operation = a.operation as TagOperation;
     const next = structuredClone(p);
     applyTagOperation(next, operation);
-    if (operation.action !== 'save' || p.smartTags?.some((t) => t.id === operation.tag.id))
+    if (operation.action !== 'sectionProperty' &&
+        (operation.action !== 'save' || p.smartTags?.some((t) => t.id === operation.tag.id)))
       browserRequest('capture', { name: 'Avant modification des smart-tags' });
     store(next);
     return next;
@@ -455,6 +472,7 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
             synopsis: incoming.synopsis,
             status: incoming.status,
             goal: incoming.goal,
+            goalUnit: incoming.goalUnit ?? 'words',
           }
         : s,
     );
@@ -462,13 +480,21 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
     return p.sections;
   }
   if (type === 'reorder') {
+    const ids = a.ids as string[];
+    const sections = new Map(p.sections.map((s) => [s.id, s]));
+    if (
+      ids.length !== sections.size ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => !sections.has(id))
+    )
+      throw new Error(t('Ordre de sections invalide.'));
     applyLibraryOperation(p, {
       action: 'move',
       ids: [String(a.id)],
       target: a.parent as string | null,
     });
-    p.sections = (a.ids as string[]).map((id, i) => ({
-      ...p.sections.find((s) => s.id === id)!,
+    p.sections = ids.map((id, i) => ({
+      ...sections.get(id)!,
       position: i,
     }));
     p.sections.find((s) => s.id === a.id)!.parent = a.parent as string | null;
@@ -531,14 +557,21 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
   }
   if (type === 'index') return { errors: [], semantic: false };
   if (type === 'source') return previewSources(p.path).find((source) => source.id === a.id);
-  if (type === 'suggest' || type === 'search') {
-    const input = String(type === 'suggest' ? a.text : a.query).toLocaleLowerCase();
-    return previewSources(p.path).filter((source) =>
-      type === 'suggest'
-        ? input.includes(source.title.toLocaleLowerCase())
-        : source.title.toLocaleLowerCase().includes(input) ||
-          source.text.toLocaleLowerCase().includes(input),
-    );
+  if (type === 'suggest')
+    return previewSourceSuggestions(String(a.text), previewSources(p.path), Number(a.depth), !!a.allowEnd);
+  if (type === 'search') {
+    if (a.projectPath !== undefined && a.projectPath !== p.path) throw new Error('Le projet actif a changé.');
+    const query = String(a.query).trim();
+    const name = normalizedTerm(query);
+    if (!name) return [];
+    const input = query.toLocaleLowerCase();
+    const titles: Source[] = [], body: Source[] = [];
+    for (const source of previewSources(p.path)) {
+      if (normalizedTerm(source.title).includes(name) ||
+        source.aliases?.some(alias => normalizedTerm(alias) === name)) titles.push(source);
+      else if (!a.titlesOnly && source.text.toLocaleLowerCase().includes(input)) body.push(source);
+    }
+    return a.titlesOnly ? titles.slice(0, 20) : titles.concat(body);
   }
   if (['marginPins', 'pinSource', 'unpinSource'].includes(type)) {
     if (a.projectPath !== p.path) throw new Error('Le projet actif a changé.');
@@ -554,23 +587,20 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
     localStorage.setItem(key, JSON.stringify(pins));
     return pins;
   }
-  if (type === 'associate') {
+  if (type === 'associate' || type === 'links') {
+    if (a.projectPath !== undefined && a.projectPath !== p.path)
+      throw new Error(t('Le projet actif a changé.'));
     const key = 'ariane.preview.links.' + p.path + '.' + a.section;
-    const values = JSON.parse(localStorage.getItem(key) || '[]');
-    const filtered = values.filter((x: { id: string }) => x.id !== a.id);
-    filtered.push(a.payload);
-    localStorage.setItem(key, JSON.stringify(filtered));
-    return null;
+    const values = JSON.parse(localStorage.getItem(key) || '[]') as Source[];
+    if (type === 'links') return values;
+    const index = values.findIndex((source) => source.id === a.id);
+    if (a.ifAbsent && index >= 0) return false;
+    values[index < 0 ? values.length : index] = a.payload as Source;
+    localStorage.setItem(key, JSON.stringify(values));
+    return a.ifAbsent ? true : null;
   }
-  if (type === 'links')
-    return JSON.parse(
-      localStorage.getItem('ariane.preview.links.' + p.path + '.' + a.section) || '[]',
-    );
   if (type === 'cite') return true;
   throw new Error(
     t('Cette fonction utilise le moteur Rust et les fichiers locaux. Ouvrez l’application macOS.'),
   );
-}
-export function browserProjects() {
-  return Object.values(read());
 }

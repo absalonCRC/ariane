@@ -1,21 +1,27 @@
 import { t, useLocale } from '../i18n';
-import { useEffect, useRef, useId, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useId, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { usePresenceExiting } from './Presence';
 interface Props {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  wide?: boolean;
   modal?: boolean;
 }
-export function Dialog({ title, onClose, children, wide, modal }: Props) {
+export function Dialog({ title, onClose, children, modal }: Props) {
   useLocale();
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
+  const exiting = usePresenceExiting();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!;
+    if (exiting) {
+      // Presence keeps the last frame visible after close() has released the modal and focus.
+      d.setAttribute('open', '');
+      return () => d.removeAttribute('open');
+    }
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (modal) d.showModal();
     else d.show();
@@ -47,17 +53,19 @@ export function Dialog({ title, onClose, children, wide, modal }: Props) {
         previous.focus({ preventScroll: true });
       else document.querySelector<HTMLElement>('.cm-content')?.focus({ preventScroll: true });
     };
-  }, [modal]);
+  }, [modal, exiting]);
   return (
     <dialog
-      aria-modal={modal || undefined}
+      aria-modal={(modal && !exiting) || undefined}
+      aria-hidden={exiting || undefined}
+      inert={exiting}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
         closeRef.current();
       }}
       ref={ref}
-      className={wide ? 'dialog wide' : 'dialog'}
+      className="dialog"
     >
       <div className="dialog-head">
         <h2 id={titleId}>{title}</h2>

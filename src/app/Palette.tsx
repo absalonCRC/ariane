@@ -2,6 +2,7 @@ import { t, useLocale } from '../i18n';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Search } from 'lucide-react';
+import type { SearchPosition } from '../editor/textSearch';
 import { useExitPresence } from '../components/useExitPresence';
 export interface Command {
   id: string;
@@ -26,6 +27,7 @@ export function Palette({
   panel,
   retainContent = false,
   extraResults,
+  position,
 }: {
   commands: Command[];
   open: boolean;
@@ -41,11 +43,13 @@ export function Palette({
   panel: HTMLElement | null;
   retainContent?: boolean;
   extraResults?: ReactNode;
+  position?: SearchPosition | null;
 }) {
   useLocale();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const activeOption = useRef<HTMLButtonElement>(null);
   const present = useExitPresence(open, retainContent);
   useLayoutEffect(() => {
     if (open && !sections) onOpenPanel?.();
@@ -65,14 +69,20 @@ export function Palette({
     return () => window.clearTimeout(timer);
   }, [open, sections, textSearch, searchScope, initialQuery]);
   const commandSearch = !sections && (!textSearch || query.startsWith('/'));
+  const manuscriptSearch = textSearch && !sections && !commandSearch && !!query.trim() && !/^[#@/]/.test(query.trim());
   const searchTerm = (commandSearch ? query.replace(/^\//, '') : query).trim().toLocaleLowerCase();
+  const showResults = commandSearch || (sections && !!searchTerm);
   const filtered =
-    commandSearch || (sections && searchTerm)
+    showResults
       ? commands.filter((c) =>
           [c.label, c.context].some((v) => v?.toLocaleLowerCase().includes(searchTerm)),
         )
       : [];
   const preview = open ? filtered[selected]?.preview : undefined;
+  useLayoutEffect(() => {
+    if (open) activeOption.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [open, query, selected, showResults]);
+  const count = manuscriptSearch && position?.query === query ? position : null;
   const run = (command: Command) => {
     onClose();
     command.action();
@@ -83,7 +93,7 @@ export function Palette({
       data-open={open}
       role="search"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
+        if (event.key === 'Escape' && open && !event.nativeEvent.isComposing) {
           event.preventDefault();
           event.stopPropagation();
           onClose();
@@ -123,14 +133,14 @@ export function Palette({
                 if (!sections) onTextSearch(event.target.value);
               }}
               role={commandSearch || sections ? 'combobox' : 'searchbox'}
-              aria-expanded={commandSearch || sections ? !!filtered.length : undefined}
-              aria-controls={commandSearch || sections ? 'palette-results' : undefined}
-              aria-describedby={preview ? 'palette-command-preview' : undefined}
+              aria-expanded={commandSearch || sections ? showResults : undefined}
+              aria-controls={showResults ? 'palette-results' : undefined}
+              aria-describedby={preview ? 'palette-command-preview' : count ? 'palette-match-position' : undefined}
               aria-activedescendant={filtered[selected] ? `palette-result-${selected}` : undefined}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
                 if (
-                  !sections &&
-                  !commandSearch &&
+                  manuscriptSearch &&
                   (event.key === 'ArrowDown' || event.key === 'ArrowUp')
                 ) {
                   event.preventDefault();
@@ -145,7 +155,7 @@ export function Palette({
                       (current + (event.key === 'ArrowDown' ? 1 : -1) + filtered.length) %
                       filtered.length,
                   );
-                } else if (event.key === 'Enter' && !sections && !commandSearch) {
+                } else if (event.key === 'Enter' && manuscriptSearch) {
                   event.preventDefault();
                   onNextMatch(query, event.shiftKey);
                 } else if (event.key === 'Enter' && filtered[selected]) {
@@ -154,7 +164,15 @@ export function Palette({
                 }
               }}
             />
-            {(commandSearch || (sections && !!searchTerm)) && (
+            {count && (
+              <span className="palette-match-position" id="palette-match-position" role="status" aria-atomic="true">
+                {count.total
+                  ? t(count.singleScene ? '{0} sur {1} dans cette scène' : '{0} sur {1} dans les textes affichés',
+                      { 0: count.index, 1: count.total })
+                  : t(count.singleScene ? 'Aucune occurrence dans cette scène' : 'Aucune occurrence dans les textes affichés')}
+              </span>
+            )}
+            {showResults && (
               <div
                 id="palette-results"
                 className="header-search-results"
@@ -165,10 +183,12 @@ export function Palette({
                   filtered.map((command, index) => (
                     <button
                       key={command.id}
+                      ref={index === selected ? activeOption : undefined}
+                      tabIndex={-1}
                       id={`palette-result-${index}`}
                       role="option"
                       aria-selected={index === selected}
-                      onMouseEnter={() => setSelected(index)}
+                      onMouseMove={() => setSelected(index)}
                       title={command.detail || command.label}
                       onClick={() => {
                         if (command.preview && selected !== index) {
@@ -203,7 +223,7 @@ export function Palette({
             {textSearch && !commandSearch && extraResults}
             <span className="sr-only" aria-live="polite">
               {filtered[selected]
-                ? `${selected + 1} sur ${filtered.length} : ${filtered[selected].label}`
+                ? `${t('{0} sur {1}', { 0: selected + 1, 1: filtered.length })} · ${filtered[selected].label}`
                 : ''}
             </span>
           </div>,

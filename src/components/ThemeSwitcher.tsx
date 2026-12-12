@@ -8,7 +8,7 @@ export function ThemeSwitcher({ dark, onChange }: { dark: boolean; onChange: () 
       role="switch"
       aria-checked={dark}
       aria-label={t('Thème sombre')}
-      data-tooltip={dark ? t('Passer au thème clair') : t('Passer au thème sombre')}
+      data-no-hint
       onClick={onChange}
     >
       <span className="theme-switch-symbol" aria-hidden="true">

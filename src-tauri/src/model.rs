@@ -1,9 +1,12 @@
 use serde::{Deserialize, Serialize};
 pub fn default_included() -> bool { true }
 pub fn manuscript_role() -> String { "manuscript".into() }
+pub fn default_goal_unit() -> String { "words".into() }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Section {
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub properties: std::collections::BTreeMap<String, serde_json::Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub writing_aids: Vec<WritingAid>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -20,6 +23,8 @@ pub struct Section {
     pub synopsis: String,
     pub status: String,
     pub goal: i64,
+    #[serde(default = "default_goal_unit")]
+    pub goal_unit: String,
     #[serde(default = "manuscript_role")]
     pub role: String,
     #[serde(default)]
@@ -146,6 +151,8 @@ pub struct Source {
     pub text: String,
     pub page: Option<i64>,
     pub matched: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
     pub score: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enrichment: Option<crate::enrichment::Enrichment>,

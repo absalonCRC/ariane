@@ -1,6 +1,6 @@
 # Composants tiers
 
-La GPL-3.0-only d’Ariane couvre son code original. Elle ne remplace pas les licences des composants tiers ni les conditions des poids de modèles.
+La GPL-3.0-only d’ariane couvre son code original. Les bibliothèques, polices, enregistrements et poids de modèles ont leurs propres conditions. Le tableau décrit les composants de construction de cette branche. [Verrou natif](native-dependencies.lock.json) · [Verrou des ressources](resources.lock.json) · [Notices embarquées](src-tauri/resources/notices/README.md)
 
 | Composant | Version / provenance | Licence ou conditions |
 | --- | --- | --- |
@@ -27,6 +27,8 @@ Les versions exactes des bibliothèques JavaScript et Rust sont dans `package-lo
 ## Modèles facultatifs
 
 Les installateurs de mémoire, dictée et révision téléchargent séparément GLiNER, Parakeet, Spokenly Cleanup, LanguageTool, Temurin et SalamandraTA. La révision emploie également JNA et JNA Platform 5.13.0, vérifiés par SHA-256 dans `scripts/setup-revision.py`, avec leurs licences LGPL/Apache incluses dans les JAR. Les révisions et/ou empreintes sont dans leurs scripts. Ces éléments ne font pas partie du paquet de base. Consulter leurs licences et fiches de modèle avant redistribution de leurs fichiers ; l’installation locale ne transfère aucun droit supplémentaire.
+
+Les fiches de recherche et les textes fictifs de la galerie proviennent du projet ou ont été rédigés pour les captures. Les crédits du film historique détaillent les enregistrements et les séquences générées. [Galerie et provenance](docs/media/README.md)
 
 ## Avant de distribuer un binaire
 

@@ -22,6 +22,7 @@ pub enum Request {
         operation_id: String,
         text: String,
         selection: crate::inbox::model::Selection,
+        source_session: Option<String>,
     },
     InboxFinish {
         id: String,
@@ -30,6 +31,16 @@ pub enum Request {
     },
     InboxPreferences {
         value: Option<crate::inbox::model::Preferences>,
+    },
+    InboxSourceOpen {
+        id: String,
+        target: crate::capture_source::Target,
+    },
+    InboxSourceImage {
+        id: String,
+    },
+    InboxSourceSettings {
+        permission: crate::capture_source::Permission,
     },
     InboxTarget {
         project_path: String,
@@ -152,6 +163,8 @@ pub enum Request {
     PassageAnnotation { project_path: String, branch: String, id: String, action: project::annotations::PassageAction },
     AddAnnotation {
         request_id: Option<String>,
+        #[serde(default)]
+        margin: bool,
         document: Option<project::annotations::DocumentAnchor>,
         branch: Option<String>,
         project_path: String,
@@ -286,6 +299,9 @@ pub enum Request {
     },
     Search {
         query: String,
+        project_path: Option<String>,
+        #[serde(default)]
+        titles_only: bool,
     },
     Source {
         id: String,
@@ -476,11 +492,15 @@ pub enum Request {
         id: String,
     },
     Associate {
+        project_path: Option<String>,
         section: String,
         id: String,
         payload: serde_json::Value,
+        #[serde(default)]
+        if_absent: bool,
     },
     Links {
+        project_path: Option<String>,
         section: String,
     },
 }
@@ -488,6 +508,23 @@ pub enum Request {
 #[cfg(test)]
 mod tests {
     use super::Request;
+
+    #[test]
+    fn association_distinguishes_a_new_link_from_an_explicit_edit() {
+        let mut input = serde_json::json!({
+            "type": "associate", "section": "scene", "id": "note", "payload": {}
+        });
+        assert!(matches!(
+            serde_json::from_value::<Request>(input.clone()).unwrap(),
+            Request::Associate { if_absent: false, .. }
+        ));
+        input["ifAbsent"] = true.into();
+        input["projectPath"] = "/test".into();
+        assert!(matches!(
+            serde_json::from_value::<Request>(input).unwrap(),
+            Request::Associate { if_absent: true, project_path: Some(path), .. } if path == "/test"
+        ));
+    }
 
     #[test]
     fn frontend_capture_fixture_preserves_retry_identity_revision_and_selection() {
@@ -501,6 +538,7 @@ mod tests {
             operation_id,
             text,
             selection,
+            ..
         } = request
         else {
             panic!("capture save expected")

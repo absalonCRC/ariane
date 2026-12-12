@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   AudioLines,
   BookOpen,
@@ -13,6 +13,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { t, useLocale } from '../i18n';
 import type { RuntimeModule } from '../contracts/runtimeModules';
+import { native } from '../platform/client';
 import { ModelPreview } from './ModelPreview';
 import { useRuntimeModels } from './runtimeModels';
 import {
@@ -57,7 +58,7 @@ function InstallButton({ id, label }: { id: RuntimeModule; label: string }) {
     </button>
   );
 }
-function Tool({ id }: { id: OptionalTool }) {
+function Tool({ id, examples }: { id: OptionalTool; examples: boolean }) {
   const [title, model, mb] = choices[id];
   const locale = useLocale();
   const catalog = useRuntimeModels()!;
@@ -72,12 +73,20 @@ function Tool({ id }: { id: OptionalTool }) {
           {needsVoice && ' · ' + t('Nécessite la dictée')}
         </small>
       </div>
-      <InstallButton id={id} label={title} />
-      <ModelPreview id={id} />
+      {native && <InstallButton id={id} label={title} />}
+      {examples && <ModelPreview id={id} />}
     </div>
   );
 }
-function ReadingVoicePicker({ documentLanguage }: { documentLanguage: string }) {
+function ReadingVoicePicker({
+  documentLanguage,
+  examples,
+  setup,
+}: {
+  documentLanguage: string;
+  examples: boolean;
+  setup: boolean;
+}) {
   const locale = useLocale();
   const catalog = useRuntimeModels()!;
   const [choice, setChoice] = useState<ReadingPreference>(catalog.preferred);
@@ -86,6 +95,7 @@ function ReadingVoicePicker({ documentLanguage }: { documentLanguage: string }) 
   const voice = voices[language];
   const installed = catalog.status?.installed.includes(voice.id);
   const hasVoice = Object.values(voices).some((v) => catalog.status?.installed.includes(v.id));
+  const downloadSize = size(voice.mb + (hasVoice ? 0 : 32), locale);
   const select = (value: ReadingPreference) => {
     setChoice(value);
     const target = value === 'auto' ? doc : value;
@@ -95,8 +105,9 @@ function ReadingVoicePicker({ documentLanguage }: { documentLanguage: string }) 
   return (
     <div className="voice-picker">
       <label>
-        <span>{t('Langue de lecture')}</span>
+        <span>{setup ? t('Lecture à voix haute') : t('Langue de lecture')}</span>
         <select
+          aria-label={t('Langue de lecture')}
           disabled={!!catalog.active}
           value={activeChoice}
           onChange={(e) => select(e.target.value as ReadingPreference)}
@@ -117,7 +128,10 @@ function ReadingVoicePicker({ documentLanguage }: { documentLanguage: string }) 
         <AudioLines size={20} strokeWidth={1.5} />
         <span>
           <strong>{voice.name}</strong>
-          <small>{voices[language].language} · Pocket TTS</small>
+          <small>
+            {voice.language} · Pocket TTS
+            {!native && ` · ${downloadSize}`}
+          </small>
         </span>
         {installed && (
           <span className="model-ready">
@@ -125,28 +139,29 @@ function ReadingVoicePicker({ documentLanguage }: { documentLanguage: string }) 
             {t('Installé')}
           </span>
         )}
-        <ModelPreview id={voice.id} />
+        {examples && <ModelPreview id={voice.id} />}
       </div>
-      {!installed && !hasVoice && (
+      {!setup && !installed && !hasVoice && (
         <p className="model-note">
           {t('La première voix inclut 32 Mo partagés pour le suivi des mots.')}
         </p>
       )}
-      {catalog.active === voice.id ? (
-        <button type="button" className="model-action" onClick={() => void catalog.cancel()}>
-          {t('Interrompre')}
-        </button>
-      ) : !installed ? (
-        <button
-          type="button"
-          className="model-action"
-          disabled={!catalog.status || !!catalog.active}
-          onClick={() => void catalog.install(voice.id, activeChoice)}
-        >
-          <Download size={14} />
-          {t('Télécharger la voix · {0}', { 0: size(voice.mb + (hasVoice ? 0 : 32), locale) })}
-        </button>
-      ) : null}
+      {native &&
+        (catalog.active === voice.id ? (
+          <button type="button" className="model-action" onClick={() => void catalog.cancel()}>
+            {t('Interrompre')}
+          </button>
+        ) : !installed ? (
+          <button
+            type="button"
+            className="model-action"
+            disabled={!catalog.status || !!catalog.active}
+            onClick={() => void catalog.install(voice.id, activeChoice)}
+          >
+            <Download size={14} />
+            {t('Télécharger la voix · {0}', { 0: downloadSize })}
+          </button>
+        ) : null)}
     </div>
   );
 }
@@ -186,22 +201,30 @@ const groups: {
     tools: ['revision', 'salamandra'],
   },
 ];
-const firstProjectGroups = [
+const setupGroups = [
   ...groups.filter((group) => group.id === 'dictation'),
   ...groups.filter((group) => group.id !== 'dictation'),
 ];
 export function RuntimeModuleSettings({
   documentLanguage = 'fr',
   expandedTool,
-  firstProject = false,
+  setup = false,
 }: {
   documentLanguage?: string;
   expandedTool?: string;
-  firstProject?: boolean;
+  setup?: boolean;
 }) {
   useLocale();
   const catalog = useRuntimeModels();
+  const [showExamples, setShowExamples] = useState(false);
   if (!catalog) return null;
+  const examples = !setup || showExamples;
+  const groupTools = ({ id, tools }: (typeof groups)[number]) =>
+    id === 'reading' ? (
+      <ReadingVoicePicker documentLanguage={documentLanguage} examples={examples} setup={setup} />
+    ) : (
+      tools.map((id) => <Tool key={id} id={id} examples={examples} />)
+    );
   const included = (
     <div className="model-included">
       <Search size={19} strokeWidth={1.5} />
@@ -211,49 +234,65 @@ export function RuntimeModuleSettings({
       </div>
       <span className="model-ready">
         <Check size={14} />
-        {t('Inclus')}
+        {t(native ? 'Inclus' : 'Inclus sur macOS')}
       </span>
-      <ModelPreview id="semantic" />
+      {examples && <ModelPreview id="semantic" />}
     </div>
   );
   return (
     <section className="model-library" aria-label={t('Modèles locaux')}>
-      {!firstProject && included}
-      <h3>{t('Outils à la demande')}</h3>
-      {(firstProject ? firstProjectGroups : groups).map(
-        ({ id, title, hint, icon: Icon, tools }) => (
-          <details
-            key={id}
-            open={firstProject || id === expandedTool || undefined}
-            className="model-group"
-          >
-            <summary>
-              <Icon size={19} strokeWidth={1.5} />
-              <span>
-                <strong>{t(title)}</strong>
-                <small>{t(hint)}</small>
-              </span>
-              {id === 'reading' && (
-                <span className="model-languages">
-                  {Object.values(voices)
-                    .filter((v) => catalog.status?.installed.includes(v.id))
-                    .map((v) => v.language)
-                    .join(' · ')}
-                </span>
-              )}
-              <ChevronDown size={16} />
-            </summary>
-            <div className="model-group-body">
-              {id === 'reading' ? (
-                <ReadingVoicePicker documentLanguage={documentLanguage} />
-              ) : (
-                tools.map((id) => <Tool key={id} id={id} />)
-              )}
-            </div>
-          </details>
-        ),
+      {!native && (
+        <p className="model-note">
+          {t('Téléchargez les modèles dans l’application macOS, dans Paramètres → Modèles locaux.')}
+        </p>
       )}
-      {firstProject && included}
+      {setup ? (
+        <>
+          <div className="setup-model-choices">
+            {setupGroups.map((group) => (
+              <Fragment key={group.id}>{groupTools(group)}</Fragment>
+            ))}
+            {included}
+          </div>
+          <button
+            type="button"
+            className="setup-examples"
+            aria-expanded={showExamples}
+            onClick={() => setShowExamples((shown) => !shown)}
+          >
+            {showExamples ? t('Masquer les exemples') : t('Voir les exemples')}
+          </button>
+        </>
+      ) : (
+        <>
+          {included}
+          <h3>{t('Outils à la demande')}</h3>
+          {groups.map((group) => {
+            const { id, title, hint, icon: Icon } = group;
+            return (
+              <details key={id} open={id === expandedTool || undefined} className="model-group">
+                <summary>
+                  <Icon size={19} strokeWidth={1.5} />
+                  <span>
+                    <strong>{t(title)}</strong>
+                    <small>{t(hint)}</small>
+                  </span>
+                  {id === 'reading' && native && (
+                    <span className="model-languages">
+                      {Object.values(voices)
+                        .filter((v) => catalog.status?.installed.includes(v.id))
+                        .map((v) => v.language)
+                        .join(' · ')}
+                    </span>
+                  )}
+                  <ChevronDown size={16} />
+                </summary>
+                <div className="model-group-body">{groupTools(group)}</div>
+              </details>
+            );
+          })}
+        </>
+      )}
       {catalog.error && (
         <div className="model-error" role="alert">
           {catalog.error}{' '}

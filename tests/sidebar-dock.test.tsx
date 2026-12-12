@@ -125,6 +125,42 @@ it('ignores touch hover and cancels a pending reveal when the dock becomes busy'
   }
 });
 
+it('keeps the theme toggle usable without opening shortcuts in focus', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.useFakeTimers();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const toggleTheme = vi.fn();
+  const render = (themeOnly: boolean) => (
+    <SidebarDock expanded={false} dark={false} themeOnly={themeOnly} onToggleTheme={toggleTheme}>
+      <button>Action</button>
+    </SidebarDock>
+  );
+  try {
+    await act(async () => root.render(render(false)));
+    const theme = host.querySelector<HTMLButtonElement>('.theme-switcher')!;
+    const hover = () => theme.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    await act(async () => hover());
+    await act(async () => root.render(render(true)));
+    await act(async () => {
+      hover();
+      vi.advanceTimersByTime(700);
+      theme.focus();
+      theme.click();
+    });
+
+    expect(host.querySelector('.theme-switcher')).toBe(theme);
+    expect(host.querySelector('.binder-footer')?.getAttribute('data-expanded')).toBe('false');
+    expect(host.querySelector('.binder-footer-project, .binder-footer-liquid')).toBeNull();
+    expect(toggleTheme).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.useRealTimers();
+  }
+});
+
 it('keeps the same theme control available as the sidebar opens and closes', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.useFakeTimers();
@@ -178,7 +214,6 @@ it('keeps the same theme control available as the sidebar opens and closes', asy
       [...dock.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
     ).toEqual([
       'Thème sombre',
-      'Boîte de réception',
       'Smart-tags',
       'Versions',
       'Corbeille',
@@ -210,7 +245,7 @@ it('keeps the same theme control available as the sidebar opens and closes', asy
     expect(dock.querySelector('[role="switch"]')).toBe(theme);
     expect(theme.getAttribute('aria-checked')).toBe('true');
     expect(actions.hasAttribute('inert')).toBe(false);
-    expect(dock.querySelectorAll('button')).toHaveLength(7);
+    expect(dock.querySelectorAll('button')).toHaveLength(6);
     await act(async () => theme.click());
     expect(theme.getAttribute('aria-checked')).toBe('false');
   } finally {

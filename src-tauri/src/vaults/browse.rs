@@ -75,6 +75,7 @@ mod tests {
                 text: "Passage lune".into(),
                 page: None,
                 matched: None,
+                via: None,
                 score: 0.,
                 fingerprint: String::new(),
                 enrichment: None,

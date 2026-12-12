@@ -3,7 +3,7 @@ import type { Project } from '../contracts/project';
 import type { SmartTag, TagOperation } from '../contracts/smartTags';
 import { WorkspaceScreen } from '../components/WorkspaceScreen';
 import { t, localizeMessage, useLocale } from '../i18n';
-import { nextTagColor, tagUsages } from './model';
+import { nextTagColor, tagUsageCounts } from './model';
 import { TagPropertyEditor } from './TagPropertyEditor';
 export function TagManager({
   project,
@@ -27,9 +27,18 @@ export function TagManager({
     [target, setTarget] = useState(''),
     [assignSection, setAssignSection] = useState('');
   const [removal, setRemoval] = useState(false);
-  const tags = project.smartTags ?? [],
-    all = [...project.sections, ...(project.trash ?? [])];
-  const usage = draft ? tagUsages(all, draft.id) : 0;
+  const tags = project.smartTags ?? [];
+  const all = useMemo(() => [...project.sections, ...(project.trash ?? [])], [project]);
+  const usageCounts = useMemo(() => tagUsageCounts(all), [all]);
+  const categories = [...new Set(tags.map((tag) => tag.category).filter(Boolean))].sort();
+  const activeCategory = categories.includes(category) ? category : '';
+  const search = query.trim().toLowerCase();
+  const visibleTags = tags
+    .filter((tag) =>
+      (!activeCategory || tag.category === activeCategory) &&
+      (tag.name + ' ' + tag.category).toLowerCase().includes(search),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
   const references = useMemo(
     () =>
       draft
@@ -52,7 +61,7 @@ export function TagManager({
             ) ?? []),
           ])
         : [],
-    [project, draft?.id],
+    [all, draft?.id],
   );
   const run = async (operation: TagOperation) => {
     setBusy(true);
@@ -102,52 +111,52 @@ export function TagManager({
               {t('Nouveau tag')}
             </button>
           </div>
-          <input
-            aria-label={t('Rechercher un smart-tag')}
-            placeholder={t('Rechercher un smart-tag')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <select
-            aria-label={t('Catégorie')}
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-          >
-            <option value="">{t('Toutes les catégories')}</option>
-            {[...new Set(tags.map((t) => t.category).filter(Boolean))].sort().map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          {(tags.length > 0 || query) && (
+            <input
+              aria-label={t('Rechercher un smart-tag')}
+              placeholder={t('Rechercher un smart-tag')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          )}
+          {categories.length > 0 && (
+            <select
+              aria-label={t('Catégorie')}
+              value={activeCategory}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <option value="">{t('Toutes les catégories')}</option>
+              {categories.map((name) => <option key={name}>{name}</option>)}
+            </select>
+          )}
           <div className="tag-admin-list">
-            {tags
-              .filter(
-                (tag) =>
-                  (!category || tag.category === category) &&
-                  (tag.name + ' ' + tag.category).toLowerCase().includes(query.toLowerCase()),
-              )
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((tag) => (
-                <button
-                  key={tag.id}
-                  disabled={busy}
-                  aria-current={draft?.id === tag.id ? 'true' : undefined}
-                  onClick={() => {
-                    setDraft({ ...tag });
-                    setRemoval(false);
-                    setTarget('');
-                  }}
+            {(search || activeCategory) && !visibleTags.length && (
+              <p className="tag-list-empty" role="status">
+                {t('Aucun résultat')}
+              </p>
+            )}
+            {visibleTags.map((tag) => (
+              <button
+                key={tag.id}
+                disabled={busy}
+                aria-current={draft?.id === tag.id ? 'true' : undefined}
+                onClick={() => {
+                  setDraft({ ...tag });
+                  setRemoval(false);
+                  setTarget('');
+                }}
+              >
+                <span
+                  className="smart-tag"
+                  style={{ '--tag-color': tag.color } as React.CSSProperties}
                 >
-                  <span
-                    className="smart-tag"
-                    style={{ '--tag-color': tag.color } as React.CSSProperties}
-                  >
-                    #{tag.name}
-                  </span>
-                  <small>
-                    {tag.category || t('Sans catégorie')} · {tagUsages(all, tag.id)}
-                  </small>
-                </button>
-              ))}
+                  #{tag.name}
+                </span>
+                <small>
+                  {tag.category || t('Sans catégorie')} · {usageCounts.get(tag.id) ?? 0}
+                </small>
+              </button>
+            ))}
           </div>
           <p className="hint">
             {t(
@@ -158,12 +167,7 @@ export function TagManager({
         <section className="tag-details" aria-label={t('Administration du smart-tag')}>
           {!draft ? (
             <div className="tag-manager-empty">
-              <h2>{t('Des repères pour votre écriture')}</h2>
-              <p>
-                {t(
-                  'Sélectionnez un tag pour modifier son nom, sa couleur, sa catégorie et ses affectations.',
-                )}
-              </p>
+              <h2>{tags.length ? t('Sélectionnez un smart-tag') : t('Aucun smart-tag')}</h2>
               <p className="hint">
                 {t(
                   'Les tags organisent les textes sans apparaître dans les exports. Les tags des sources restent distincts.',
@@ -181,6 +185,7 @@ export function TagManager({
                 )}
               </div>
               <form
+                key={draft.id}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void run({ action: 'save', tag: draft });
@@ -190,6 +195,7 @@ export function TagManager({
                   {t('Nom du smart-tag')}
                   <input
                     required
+                    autoFocus={!tags.some((tag) => tag.id === draft.id)}
                     maxLength={80}
                     disabled={busy}
                     value={draft.name}
@@ -207,7 +213,7 @@ export function TagManager({
                       onChange={(e) => setDraft({ ...draft, category: e.target.value })}
                     />
                     <datalist id="smart-tag-categories">
-                      {[...new Set(tags.map((t) => t.category))].filter(Boolean).map((category) => (
+                      {categories.map((category) => (
                         <option key={category} value={category} />
                       ))}
                     </datalist>
@@ -237,7 +243,7 @@ export function TagManager({
               {tags.some((tag) => tag.id === draft.id) && (
                 <>
                   <h3>
-                    {t('Affectations')} <small>{usage}</small>
+                    {t('Affectations')} <small>{references.length}</small>
                   </h3>
                   <p className="hint">
                     {t(
@@ -325,7 +331,7 @@ export function TagManager({
                     ) : (
                       <>
                         <p>
-                          {t('{0} affectations directes', { 0: usage })} · #{draft.name}
+                          {t('{0} affectations directes', { 0: references.length })} · #{draft.name}
                         </p>
                         <label>
                           {t('Fusionner vers')}

@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useExitPresence } from './useExitPresence';
 
 export const EXIT_DURATION = 160;
+const PresenceExiting = createContext(false);
+export const usePresenceExiting = () => useContext(PresenceExiting);
 
 // Retain the last visible content only for its non-interactive closing transition.
 export function usePresenceValue<T>(value: T | null, retain = true) {
@@ -20,17 +22,27 @@ export function Presence({
   children: ReactNode;
   kind?: 'panel' | 'sidebar' | 'anchored' | 'notice' | 'content';
 }) {
+  const parentExiting = usePresenceExiting();
   const { value, exiting } = usePresenceValue(children ? children : null);
+  const inactive = exiting || parentExiting;
+  const container = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (inactive && focused instanceof HTMLElement && container.current?.contains(focused)) {
+      focused.blur();
+    }
+  }, [inactive]);
   if (!value) return null;
   return (
     <div
+      ref={container}
       className="motion-presence"
       data-motion={kind}
       data-phase={exiting ? 'exit' : 'open'}
-      inert={exiting}
-      aria-hidden={exiting || undefined}
+      inert={inactive}
+      aria-hidden={inactive || undefined}
     >
-      {value}
+      <PresenceExiting.Provider value={inactive}>{value}</PresenceExiting.Provider>
     </div>
   );
 }

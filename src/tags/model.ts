@@ -63,6 +63,7 @@ export function effectiveTags(
   sectionId: string,
   nodeId?: string | null,
 ): EffectiveTag[] {
+  if (!tags.length) return [];
   const definitions = new Map(tags.map((tag) => [tag.id, tag]));
   const result = new Map<string, EffectiveTag>();
   const byId = new Map(sections.map((s) => [s.id, s]));
@@ -76,21 +77,23 @@ export function effectiveTags(
           tag,
           section,
           node,
-          origin: sections.find((s) => s.id === section)?.title,
+          origin: byId.get(section)?.title,
           inherited: section !== sectionId || node !== (nodeId ?? null),
         });
     }
   };
-  const nodes = new Map(selected.outline?.nodes.map((n) => [n.id, n]) ?? []);
-  let node = nodeId ? nodes.get(nodeId) : undefined;
   const visited = new Set<string>();
-  while (node && !visited.has(node.id)) {
-    visited.add(node.id);
-    add(node.tagIds, sectionId, node.id);
-    node = node.parent ? nodes.get(node.parent) : undefined;
+  if (nodeId && selected.outline) {
+    const nodes = new Map(selected.outline.nodes.map((n) => [n.id, n]));
+    let node = nodes.get(nodeId);
+    while (node && !visited.has(node.id)) {
+      visited.add(node.id);
+      add(node.tagIds, sectionId, node.id);
+      node = node.parent ? nodes.get(node.parent) : undefined;
+    }
+    visited.clear();
   }
   let section: Section | undefined = selected;
-  visited.clear();
   while (section && !visited.has(section.id)) {
     visited.add(section.id);
     add(section.tagIds, section.id, null);
@@ -98,14 +101,17 @@ export function effectiveTags(
   }
   return [...result.values()];
 }
-export function tagUsages(sections: Section[], id: string) {
-  return sections.reduce(
-    (count, s) =>
-      count +
-      Number(s.tagIds?.includes(id) ?? false) +
-      (s.outline?.nodes.filter((n) => n.tagIds?.includes(id)).length ?? 0),
-    0,
-  );
+export function tagUsageCounts(sections: Section[]) {
+  const counts = new Map<string, number>();
+  const count = (ids?: string[]) => {
+    if (!ids?.length) return;
+    for (const id of new Set(ids)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  };
+  for (const section of sections) {
+    count(section.tagIds);
+    for (const node of section.outline?.nodes ?? []) count(node.tagIds);
+  }
+  return counts;
 }
 export function validateTag(tag: SmartTag, tags: SmartTag[]) {
   const fields = tag.properties ?? [];
@@ -150,6 +156,20 @@ export function validateTagIds(ids: string[] | undefined, tags: SmartTag[]) {
 /** Browser persistence implements the same metadata-only operations as SQLite. */
 export function applyTagOperation(project: Project, operation: TagOperation) {
   const tags = project.smartTags ?? [];
+  if (operation.action === 'sectionProperty') {
+    const section = project.sections.find((s) => s.id === operation.section && !s.trashed);
+    if (!section) throw new Error('Section introuvable.');
+    const field = effectiveTags(tags, project.sections, section.id)
+      .flatMap(({ tag }) => tag.properties ?? [])
+      .find(({ id }) => id === operation.field);
+    if (!field || (!operation.reset && !validPropertyValue(field, operation.value)))
+      throw new Error('Propriété de tag invalide.');
+    const properties = { ...section.properties };
+    if (operation.reset) delete properties[field.id];
+    else properties[field.id] = operation.value;
+    section.properties = properties;
+    return;
+  }
   if (operation.action === 'assign') {
     validateTagIds(operation.tagIds, tags);
     const section = [...project.sections, ...(project.trash ?? [])].find(

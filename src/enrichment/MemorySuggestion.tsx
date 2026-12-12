@@ -2,7 +2,7 @@ import type { OpenMenu } from '../components/ContextMenu';
 import type { Surface } from '../app/workspace/types';
 import type { RefObject } from 'react';
 import type { EditorHandle } from '../editor/Editor';
-import { entityTint } from './entityTypes';
+import { entityKind, entityTint } from './entityTypes';
 import { t } from '../i18n';
 import { plainExcerpt } from './excerpts';
 import { panelOrigin } from '../components/useSharedPanel';
@@ -21,6 +21,7 @@ interface Props {
   suggestionTitle: string;
   fail: (e: unknown) => void;
   editor: RefObject<EditorHandle | null>;
+  onHighlight?: (group: string, terms: string[]) => void;
 }
 export function MemorySuggestion({
   contextTop,
@@ -34,6 +35,7 @@ export function MemorySuggestion({
   suggestionTitle,
   fail,
   editor,
+  onHighlight,
 }: Props) {
   return (
     <div
@@ -41,6 +43,11 @@ export function MemorySuggestion({
       style={{ top: contextTop!, left: railLeft, width: railWidth }}
     >
       <button
+        onPointerEnter={() => {
+          if (memory.suggestion?.kind === 'entity' && memory.anchor)
+            onHighlight?.(`${memory.anchor.section}\u001f${memory.anchor.node ?? ''}`, [suggestionTitle]);
+        }}
+        onPointerLeave={() => onHighlight?.('', [])}
         onContextMenu={(event) => {
           const suggestion = memory.suggestion!;
           openMenu(event, {
@@ -82,10 +89,16 @@ export function MemorySuggestion({
         <span>{suggestionTitle}</span>
         <small>
           {memory.suggestion!.kind === 'entity'
-            ? t('Depuis votre texte')
+            ? t(entityKind(memory.result?.entities[0]?.kind ?? 'Note'))
             : memory.suggestion!.kind === 'evidence'
               ? t('Passage à confronter')
-              : t('Dans votre manuscrit')}
+              : t('Passage suggéré')}
+          {memory.suggestion!.kind !== 'evidence' && (
+            <span className="suggestion-reason">
+              {' · '}
+              {memory.suggestion!.kind === 'entity' ? t('Depuis votre texte') : t('Dans votre manuscrit')}
+            </span>
+          )}
         </small>
         {suggestionExcerpt && (
           <span className="suggestion-excerpt">{plainExcerpt(suggestionExcerpt)}</span>

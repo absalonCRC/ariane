@@ -3,6 +3,7 @@ import { editorAids, writingAids } from '../writingAids';
 import { pointAt, positionOf } from '../sessionPoints';
 import type { Settings } from '../../contracts/settings';
 import { nearbyRepetitions } from '../nearbyRepetitions';
+import { immersiveWriting } from '../focus';
 import { writingWordDelta } from '../writingDelta';
 import type { OutlineEditor } from '../outline/state';
 import type { RefObject } from 'react';
@@ -10,30 +11,34 @@ import type { OpenMenu } from '../../components/ContextMenu';
 import type { VisibleText, EditorProps as Props } from '../types';
 import { noteCommands } from '../noteCommands';
 import { smartTags } from '../smartTags';
-import { effectiveTags } from '../../tags/model';
 import { noteLinks } from '../noteLinks';
-import { entityMarks, entityInteractions } from '../entities';
+import { entityMarks, entityInteractions, marginMatches } from '../entities';
 import { EditorState, Compartment } from '@codemirror/state';
 import { EditorView, keymap, drawSelection } from '@codemirror/view';
-import { history, defaultKeymap, historyKeymap } from '@codemirror/commands';
+import { history, defaultKeymap, historyKeymap, isolateHistory } from '@codemirror/commands';
 import { searchKeymap } from '@codemirror/search';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { footnoteScenes } from '../footnoteReading';
 import { liveMarkdown } from '../markdown';
+import { formatMarkdown } from '../formatMarkdown';
 import {speechMarks} from '../spokenSelection';
-import { compose, sectionMapping, type Span } from '../composite';
+import { compose, editedSpans, sectionMapping, type Span } from '../composite';
 import type { Outline } from '../../contracts/project';
 import { outlineEditor } from '../outline/state';
 import { outlinePresentation } from '../outline/view';
-import type { SelectionAnchor } from '../../components/SelectionToolbar';
+import { selectionAnchor } from '../selectionAnchor';
+import { passageMarkers, type MarkerRange } from '../passageMarkers';
+import type { SelectionAnchor } from '../../components/selectionPopover';
 import { editorContext } from '../contextMenu';
 import { documentScroller, documentBounds, MANUSCRIPT_CHROME_INSET } from '../scrolling';
 import { sceneHeadings } from '../sceneHeadings';
 import { smoothCaret } from '../smoothCaret';
 import { sectionDraft, type SectionDraft } from '../../project/draft';
 import { DocumentCounts } from '../counts';
-import { findTextMatch, highlightTextMatch, textSearchHighlight } from '../textSearch';
+import { highlightTextMatch, textSearchHighlight } from '../textSearch';
+import { matchContours } from '../matchContours';
 import { prepareCitationInsertion } from '../citationInsertion';
+import { captureDrop } from '../captureDrop';
 import { nextWord, type PredictionConfiguration } from '../nextWord';
 interface RuntimeRefs {
   host: RefObject<HTMLDivElement | null>;
@@ -48,6 +53,9 @@ interface RuntimeRefs {
   focusPreviewScroll: RefObject<{ scroller: HTMLElement; top: number; left: number } | null>;
   prediction: RefObject<PredictionConfiguration | null>;
   onAidUpdate: () => void;
+  writingAidOpen: RefObject<boolean>;
+  onSelection: (anchor: SelectionAnchor | null) => void;
+  onMarker: (kind: 'trials' | 'annotations', range: MarkerRange, trigger: HTMLButtonElement) => void;
 }
 export function mountEditor({
   host,
@@ -62,6 +70,9 @@ export function mountEditor({
   focusPreviewScroll,
   prediction,
   onAidUpdate,
+  writingAidOpen,
+  onSelection,
+  onMarker,
 }: RuntimeRefs) {
   if (!host.current) return;
   if (!latest.current.sections.length) {
@@ -88,6 +99,7 @@ export function mountEditor({
   const tags = smartTags(outline, {
     tags: () => latest.current.smartTags ?? [],
     onTag: (id) => latest.current.onSmartTag?.(id),
+    onAssigned: (section, node, tag) => latest.current.onTagProperties?.(section, node, tag),
     onPending: (task) => latest.current.onTagWork?.(task),
     sections: () => latest.current.tagSections ?? latest.current.sections,
     hidden: () => !!latest.current.immersiveFocus,
@@ -107,11 +119,13 @@ export function mountEditor({
     if (!v) return;
     v.requestMeasure({
       key: selectionMeasureKey,
-      read: (): SelectionAnchor | null => {
+      read: () => {
         const selection = v.state.selection.main;
         const active = document.activeElement;
         if (
           selection.empty ||
+          v.state.facet(immersiveWriting) ||
+          writingAidOpen.current ||
           v.state.readOnly ||
           v.composing ||
           (!v.hasFocus &&
@@ -119,20 +133,14 @@ export function mountEditor({
           !spans.current.some((span) => selection.from >= span.from && selection.to <= span.to)
         )
           return null;
-        const first = v.coordsAtPos(selection.from),
-          last = v.coordsAtPos(selection.to, -1);
-        const box = documentBounds(v);
-        if (!first || first.top < box.top || first.top >= box.bottom - 30) return null;
-        return {
-          top: first.top,
-          bottom: first.bottom,
-          left:
-            last && Math.abs(first.top - last.top) < 2
-              ? (first.left + last.right) / 2
-              : (box.left + box.right) / 2,
-        };
+        return selectionAnchor(v, selection.from, selection.to);
       },
-      write: (anchor) => latest.current.onSelection?.(anchor),
+      write: (anchor) => {
+        // Reading a margin anchor can flush CodeMirror's measure during React render.
+        queueMicrotask(() => {
+          if (view.current === v) onSelection(anchor);
+        });
+      },
     });
   };
   const bounds = (v: EditorView) => {
@@ -169,7 +177,7 @@ export function mountEditor({
     const sampleTo = Math.min(v.visibleRanges.at(-1)?.to ?? to, sampleFrom + 8000);
     const first = v.state.doc.lineAt(sampleFrom),
       last = v.state.doc.lineAt(sampleTo);
-    const paragraphs = [];
+    const paragraphs: VisibleText['paragraphs'] = [];
     for (let n = first.number; n <= Math.min(last.number, first.number + 80); n++) {
       const line = v.state.doc.line(n);
       if (!line.text.trim()) continue;
@@ -180,8 +188,15 @@ export function mountEditor({
         coords &&
         coords.top >= viewportBounds.top - 10 &&
         coords.top < viewportBounds.bottom - 10
-      )
-        paragraphs.push({ line: n, text, top: coords.top, from: start });
+      ) {
+        const span = latest.current.selectionTools?.annotations && start === line.from
+          ? spans.current.find((s) => start >= s.from && line.to <= s.to)
+          : undefined;
+        paragraphs.push({
+          line: n, text, top: coords.top, from: start,
+          marginAnchor: span ? { section: span.id, from: start - span.from, to: line.to - span.from } : undefined,
+        });
+      }
     }
     sampled = {
       bounds: bounds(v),
@@ -242,44 +257,60 @@ export function mountEditor({
         if (current && span)
           latest.current.onOutlineDetails?.(section, node, outline.serialize(current.state, span));
       }),
-      ...(data.spans.length > 1 || (data.spans.length === 1 && latest.current.settings.continuous)
-        ? [
-            sceneHeadings(
-              mapping.field,
-              (section) =>
-                latest.current.immersiveFocus
-                  ? []
-                  : effectiveTags(
-                      latest.current.smartTags ?? [],
-                      latest.current.tagSections ?? latest.current.sections,
-                      section,
-                    ),
-              (id) => latest.current.onSmartTag?.(id),
-              (assignment) => {
-                void Promise.resolve(
-                  latest.current.onRemoveSmartTag?.(
-                    assignment.section,
-                    assignment.node,
-                    assignment.tag.id,
-                  ),
-                ).catch((error) => latest.current.onNoteError?.(error));
-              },
+      sceneHeadings(
+        mapping.field,
+        () =>
+          latest.current.settings.continuous || latest.current.sections.length > 1
+            ? latest.current.sections
+            : null,
+        tags.tagsForSection,
+        (id) => latest.current.onSmartTag?.(id),
+        (assignment) => {
+          void Promise.resolve(
+            latest.current.onRemoveSmartTag?.(
+              assignment.section,
+              assignment.node,
+              assignment.tag.id,
             ),
-          ]
-        : []),
+          ).catch((error) => latest.current.onNoteError?.(error));
+        },
+      ),
       nearbyRepetitions(mapping.field),
       writingAids(latest.current.sections, mapping.field),
+      passageMarkers(mapping.field, onMarker),
       textSearchHighlight,
       entityMarks,
-      entityInteractions((mention) => {
-        const span = spans.current.find((s) => s.id === mention.section);
-        if (span)
-          latest.current.onEntity?.({
-            ...mention,
-            from: mention.from - span.from,
-            to: mention.to - span.from,
+      marginMatches,
+      matchContours,
+      entityInteractions(
+        (mention) => {
+          const span = spans.current.find((s) => s.id === mention.section);
+          if (span)
+            latest.current.onEntity?.({
+              ...mention,
+              from: mention.from - span.from,
+              to: mention.to - span.from,
+            });
+        },
+        (mention, editor) => {
+          const hover = latest.current.onEntityHover;
+          if (!hover) return;
+          if (!mention?.sourceId) return hover(null);
+          const point = pointAt(
+            mention.from,
+            editor.state.field(mapping.field),
+            editor.state.field(outline.field).nodes,
+          );
+          if (!point) return hover(null);
+          const section = latest.current.sections.find((s) => s.id === point.section);
+          hover({
+            sourceId: mention.sourceId,
+            section: point.section,
+            node: section?.outline?.nodes.length ? point.node : null,
+            from: point.position,
           });
-      }),
+        },
+      ),
       keymap.of(
         ['ArrowDown', 'ArrowUp'].map((key) => ({
           key,
@@ -287,12 +318,20 @@ export function mountEditor({
             const query = latest.current.searchQuery;
             if (!query?.trim() || v.composing) return false;
             const direction = key === 'ArrowUp' ? 'previous' : 'next';
-            const match = findTextMatch(v.state, query, direction);
-            const node = match
-              ? [...v.state.field(outline.field).nodes].reverse().find((n) => n.from <= match.from)
-              : null;
-            if (node) outline.reveal(v, node.id, false);
-            highlightTextMatch(v, query, direction, false, match);
+            highlightTextMatch(v, query, direction, false, (match) => outline.unfoldAt(v, match.from));
+            return true;
+          },
+        })),
+      ),
+      keymap.of(
+        ([['Mod-b', 'bold'], ['Mod-i', 'italic']] as const).map(([key, format]) => ({
+          key,
+          run: (editor: EditorView) => {
+            if (editor.state.readOnly || editor.composing) return false;
+            editor.dispatch({
+              ...formatMarkdown(editor.state, format, editor.state.field(mapping.field)),
+              annotations: isolateHistory.of('full'),
+            });
             return true;
           },
         })),
@@ -308,10 +347,28 @@ export function mountEditor({
         spellcheck: 'true',
         lang: latest.current.settings.language,
       }),
-      options.current.of([]),
+      captureDrop(() => ({
+        spans: spans.current,
+        projectPath: latest.current.projectPath,
+        branch: latest.current.writingBranch ?? 'main',
+        readOnly: latest.current.readOnly,
+      }), () => latest.current.onCaptureDrop?.()),
+      options.current.of(immersiveWriting.of(!!latest.current.immersiveFocus)),
       EditorView.updateListener.of((u) => {
+        const search = u.state.field(textSearchHighlight);
+        if (search !== u.startState.field(textSearchHighlight)) {
+          latest.current.onSearchPosition?.(search?.text === undefined ? null : {
+            query: search.text,
+            index: search.index,
+            total: search.matches.length,
+            singleScene: u.state.field(mapping.field).length === 1,
+          });
+        }
         if (u.docChanged && latest.current.onWritingEdit) {
-          latest.current.onWritingEdit(writingWordDelta(u.startState.doc, u.state.doc, u.changes));
+          latest.current.onWritingEdit(
+            writingWordDelta(u.startState.doc, u.state.doc, u.changes),
+            editedSpans(u.startState.field(mapping.field), u.changes),
+          );
         }
         const before = u.startState.field(outline.field).nodes;
         const after = u.state.field(outline.field).nodes;
@@ -420,7 +477,10 @@ export function mountEditor({
           schedule();
         }
         if (u.geometryChanged && !u.docChanged) geometry();
-        if (u.selectionSet || u.docChanged || u.geometryChanged || u.focusChanged)
+        if (
+          u.selectionSet || u.docChanged || u.geometryChanged || u.focusChanged ||
+          u.startState.facet(immersiveWriting) !== u.state.facet(immersiveWriting)
+        )
           selectionGeometry();
         if (u.selectionSet) latest.current.onCursor(u.state.selection.main.head);
       }),
@@ -610,7 +670,7 @@ export function mountEditor({
     unregisterTags?.();
     if (notifyTimer.current) clearTimeout(notifyTimer.current);
     if (wordTimer.current) clearTimeout(wordTimer.current);
-    latest.current.onSelection?.(null);
+    onSelection(null);
     counter.destroy();
     observer?.disconnect();
     scroller.removeEventListener('scroll', scrolled);

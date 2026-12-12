@@ -8,6 +8,7 @@ import { SidebarDock } from '../components/SidebarDock';
 import { BinderActions } from './BinderActions';
 import { trackSidebarPointer } from './sidebarPointer';
 import { Dialog } from '../components/Dialog';
+import { Presence } from '../components/Presence';
 import { SourceBrowser } from '../sources/Browser';
 import { ProjectCatalog } from './ProjectCatalog';
 import { descendants, sectionPath, canMoveToParent } from './tree';
@@ -31,6 +32,7 @@ export function Binder(p: BinderProps) {
     setCollapsed,
     drag,
     drop,
+    dropPrefix,
     setDrop,
     picked,
     setPicked,
@@ -61,7 +63,12 @@ export function Binder(p: BinderProps) {
     focusRow,
   } = controller;
 
-  const preview = useBinderPreview(p.project.path, view, p.busy || !!p.historyMode);
+  const inboxActive = !!p.inbox?.active;
+  const preview = useBinderPreview(p.project.path, view, inboxActive || p.busy || !!p.historyMode);
+  const selectView = (next: 'texts' | 'sources') => {
+    if (inboxActive) p.inbox?.close();
+    changeView(next);
+  };
   const footerActions = (
     <BinderActions
       historyMode={p.historyMode}
@@ -79,8 +86,15 @@ export function Binder(p: BinderProps) {
       aria-busy={p.busy}
       className="binder"
       aria-label={t('Projet')}
+      onKeyDown={(event) => {
+        if (p.drawer && event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault();
+          p.onClose();
+        }
+      }}
       onContextMenu={(event) => {
         if (
+          inboxActive ||
           trash ||
           view === 'sources' ||
           (event.target as HTMLElement).closest('button, input, select, .tree-row')
@@ -136,18 +150,37 @@ export function Binder(p: BinderProps) {
       )}
       <div className="library-tabs binder-toolbar" aria-label={t('Contenu du projet')}>
         <button
-          aria-pressed={view === 'texts'}
-          onClick={() => changeView('texts')}
+          aria-pressed={!inboxActive && view === 'texts'}
+          onClick={() => selectView('texts')}
           onDragOver={(e) => {
-            if (drag.length) e.preventDefault();
+            if (!inboxActive && drag.length) e.preventDefault();
           }}
-          onDrop={(e) => dropAtRoot(e, 'manuscript')}
+          onDrop={(e) => {
+            if (!inboxActive) dropAtRoot(e, 'manuscript');
+          }}
         >
           {t('Textes')}
         </button>
-        <button aria-pressed={view === 'sources'} onClick={() => changeView('sources')}>
+        <button
+          aria-pressed={!inboxActive && view === 'sources'}
+          onClick={() => selectView('sources')}
+        >
           {t('Sources')}
         </button>
+        {p.inbox && (
+          <button aria-pressed={inboxActive} onClick={p.inbox.open}>
+            {t('Capture')}
+          </button>
+        )}
+      </div>
+      {inboxActive && <div className="library-scroll inbox-sidebar" ref={p.inbox?.listHost} />}
+      <div className="library-view-actions" hidden={inboxActive}>
+        {view === 'texts' && (
+          <button className="binder-manuscript" onClick={p.onContinuous}>
+            <BookOpen size={15} strokeWidth={1.5} aria-hidden="true" />
+            {t('Lire le manuscrit')}
+          </button>
+        )}
         <div className="library-actions" role="group" aria-label={t('Actions de la bibliothèque')}>
           {view === 'texts' && (
             <button
@@ -197,7 +230,7 @@ export function Binder(p: BinderProps) {
         </div>
       </div>
       {view === 'sources' ? (
-        <div className="library-scroll">
+        <div className="library-scroll" hidden={inboxActive}>
           <SourceBrowser
             version={p.sourceVersion}
             onRead={(source) => p.onReadSource?.(source)}
@@ -206,19 +239,13 @@ export function Binder(p: BinderProps) {
         </div>
       ) : (
         <>
-          {view === 'texts' && (
-            <button className="binder-manuscript" onClick={p.onContinuous}>
-              <BookOpen size={15} strokeWidth={1.5} aria-hidden="true" />
-              {t('Lire le manuscrit')}
-            </button>
-          )}
-          {trash && (
-            <p className="hint">
+          {trash && rows.length > 0 && (
+            <p className="hint" hidden={inboxActive}>
               {t('Restaurez un document pour le retrouver à son emplacement.')}
             </p>
           )}
           {(picked.length > 1 || (trash && picked.length > 0)) && p.onOperation && (
-            <div className="library-selection" aria-label={t('Actions de sélection')}>
+            <div className="library-selection" hidden={inboxActive} aria-label={t('Actions de sélection')}>
               <span role="status">
                 {t('{0} sélectionné{1}', { 0: picked.length, 1: picked.length > 1 ? 's' : '' })}
               </span>
@@ -260,6 +287,7 @@ export function Binder(p: BinderProps) {
           )}
           <nav
             className="tree"
+            hidden={inboxActive}
             ref={nav}
             aria-label={trash ? t('Documents supprimés') : t('Textes du projet')}
             onDragOver={(e) => {
@@ -294,10 +322,7 @@ export function Binder(p: BinderProps) {
               if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
                 event.preventDefault();
                 setPicked(
-                  rows
-                    .filter((r) => r.section.id !== draftId)
-                    .map((r) => r.section.id)
-                    .filter((id) => id !== draftId),
+                  rows.map((r) => r.section.id).filter((id) => id !== draftId),
                 );
                 return;
               }
@@ -389,6 +414,11 @@ export function Binder(p: BinderProps) {
               }
             }}
           >
+            {!rows.length && (
+              <p className="hint">
+                {trash ? t('La corbeille est vide.') : t('Vos textes apparaîtront ici.')}
+              </p>
+            )}
             <div style={{ height: rows.length * rowHeight, position: 'relative' }}>
               {[...indices]
                 .sort((a, b) => a - b)
@@ -403,14 +433,10 @@ export function Binder(p: BinderProps) {
                 ))}
             </div>
           </nav>
-          {!rows.length && (
-            <p className="hint">
-              {trash ? t('La corbeille est vide.') : t('Vos textes apparaîtront ici.')}
-            </p>
-          )}
           {!trash && (
             <div
               className="library-root-drop"
+              hidden={inboxActive}
               role="status"
               onDragOver={(e) => {
                 if (drag.length) {
@@ -425,7 +451,7 @@ export function Binder(p: BinderProps) {
               {drag.length
                 ? dropError ||
                   (drop
-                    ? `${drop.placement === 'inside' ? t('Dans') : drop.placement === 'before' ? t('Avant') : t('Après')} ${p.project.sections.find((s) => s.id === drop.id)?.title || t('Sans titre')}`
+                    ? <span className="sr-only">{dropPrefix} {p.project.sections.find((s) => s.id === drop.id)?.title || t('Sans titre')}</span>
                     : t('Déposer à la racine'))
                 : ''}
             </div>
@@ -439,7 +465,7 @@ export function Binder(p: BinderProps) {
       ) : (
         p.footerTarget && createPortal(footerActions, p.footerTarget)
       )}
-      {destination && (
+      <Presence>{destination && (
         <Dialog title={t('Déplacer la sélection')} onClose={() => setDestination(null)}>
           <label>
             {t('Destination')}
@@ -490,7 +516,7 @@ export function Binder(p: BinderProps) {
             </button>
           </div>
         </Dialog>
-      )}
+      )}</Presence>
       {preview.current && <BinderPreview project={p.project} preview={preview} />}
     </aside>
   );

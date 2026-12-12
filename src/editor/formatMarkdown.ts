@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { EditorState, type ChangeSpec, type TransactionSpec } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
+import { selectionFormats, visitFormattedText } from './selectionFormats';
 import type { Span } from './composite';
 
 export type MarkdownFormat =
@@ -150,6 +151,49 @@ function inline(state: EditorState, prefix: string, suffix = prefix): Transactio
   };
 }
 
+function toggleEmphasis(state: EditorState, format: 'bold' | 'italic' | 'strike'): TransactionSpec {
+  const marker = { bold: '**', italic: '*', strike: '~~' }[format];
+  const active = selectionFormats(state)?.[format];
+  if (!active) return inline(state, marker);
+  const { from, to } = state.selection.main;
+  const kind = { bold: 'StrongEmphasis', italic: 'Emphasis', strike: 'Strikethrough' }[format];
+  const edits: ChangeSpec[] = [];
+  function wrap(start: number, end: number) {
+    const text = state.sliceDoc(start, end);
+    if (!text.trim()) return;
+    edits.push({ from: end - text.trimStart().length, insert: marker });
+    edits.push({ from: start + text.trimEnd().length, insert: marker });
+  }
+  if (active === 'mixed') {
+    visitFormattedText(state, (start, end, styles) => {
+      if (!styles.has(format)) wrap(start, end);
+    });
+  } else {
+    syntaxTree(state).iterate({
+      from,
+      to,
+      enter(ref) {
+        if (ref.name !== kind || ref.to <= from || ref.from >= to) return;
+        const open = ref.node.firstChild,
+          close = ref.node.lastChild;
+        if (!open || !close || open.to > close.from) return;
+        // Keep the style on either side, inside any nested emphasis or link label.
+        // Inline code is atomic: splitting its delimiters would edit the literal.
+        const keep = (start: number, end: number) => {
+          if (end <= from || start >= to) wrap(start, end);
+        };
+        edits.push({ from: open.from, to: open.to });
+        visitFormattedText(state, keep, open.to, Math.min(from, close.from));
+        visitFormattedText(state, keep, Math.max(to, open.to), close.from);
+        edits.push({ from: close.from, to: close.to });
+        return false;
+      },
+    });
+  }
+  const changes = state.changes(edits);
+  return { changes, selection: state.selection.map(changes), userEvent: 'input.format' };
+}
+
 function link(state: EditorState, image: boolean): TransactionSpec {
   const selection = state.selection.main;
   const raw = state.sliceDoc(selection.from, selection.to);
@@ -160,6 +204,12 @@ function link(state: EditorState, image: boolean): TransactionSpec {
   const text = state.sliceDoc(from, to);
   const prefix = image ? '![' : '[';
   const destination = 'https://';
+  if (!image && !selection.empty) {
+    let node = syntaxTree(state).resolveInner(from, 1);
+    while (node.parent && node.name !== 'Link') node = node.parent;
+    const url = node.name === 'Link' && to <= node.to && node.getChild('URL');
+    if (url) return { selection: { anchor: url.from, head: url.to }, userEvent: 'select' };
+  }
   if (!text) {
     const placeholder = image ? t('description de l’image') : t('texte du lien');
     const insert = `${prefix}${placeholder}](${destination})`;
@@ -342,9 +392,8 @@ export function formatMarkdown(
 ): TransactionSpec {
   if (['bold', 'italic', 'strike', 'inline-code', 'link', 'image'].includes(format))
     state = normalizeInlineSelection(state);
-  if (format === 'bold') return inline(state, '**');
-  if (format === 'italic') return inline(state, '*');
-  if (format === 'strike') return inline(state, '~~');
+  if (format === 'bold' || format === 'italic' || format === 'strike')
+    return toggleEmphasis(state, format);
   if (format === 'inline-code') {
     const { from, to } = state.selection.main;
     const text = state.sliceDoc(from, to);

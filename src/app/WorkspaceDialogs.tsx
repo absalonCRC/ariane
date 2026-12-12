@@ -30,12 +30,18 @@ export function WorkspaceDialogs({
   onLoading,
   onNotice,
   onTagFilter,
+  onCloseManuscriptFilter,
+  onTagProperties,
+  goalProgress,
 }: {
   workspace: Workspace;
   onLoading?: (loading: boolean) => void;
   onNotice?: (message: string, tone?: 'info' | 'success' | 'error') => void;
   onMemory?: () => void;
   onTagFilter?: (id: string) => void;
+  onCloseManuscriptFilter: () => void;
+  onTagProperties: (section: string, node: null, tag: string) => void;
+  goalProgress: string;
 }) {
   useLocale();
   const {
@@ -57,9 +63,15 @@ export function WorkspaceDialogs({
       {surface === 'profile' && (
         <WriterProfile
           activity={workspace.writingActivity}
+          goalProgress={goalProgress}
           project={p}
           selected={selected}
           onClose={close}
+          onResume={() => {
+            close();
+            workspace.setHistoryMode(false);
+            onCloseManuscriptFilter();
+          }}
           onError={fail}
           onNavigate={workspace.setSurface}
         />
@@ -71,7 +83,22 @@ export function WorkspaceDialogs({
           onOperation={async (operation) => {
             const context = workspace.editor.current?.context(),
               path = p.path;
+            const previous = operation.action === 'assign' && !operation.node
+              ? doc.ref.current?.sections.find((section) => section.id === operation.section)?.tagIds
+              : undefined;
             await doc.tagOperation(operation);
+            if (operation.action === 'assign' && !operation.node && doc.ref.current?.path === path) {
+              const tag = doc.ref.current.smartTags?.find(
+                (tag) => tag.properties?.length && operation.tagIds.includes(tag.id) && !previous?.includes(tag.id),
+              );
+              if (tag) {
+                close();
+                workspace.setHistoryMode(false);
+                onCloseManuscriptFilter();
+                onTagProperties(operation.section, null, tag.id);
+                return;
+              }
+            }
             if (context && doc.ref.current?.path === path)
               requestAnimationFrame(() => {
                 if (doc.ref.current?.path === path)
@@ -82,22 +109,27 @@ export function WorkspaceDialogs({
           onFilter={onTagFilter}
         />
       )}
-      {surface === 'import' && (
-        <ImportProject
-          projectPath={p.path}
-          onClose={close}
-          onOpen={workspace.activate}
-          beforeImport={doc.flush}
-        />
-      )}
-      {surface === 'manuscript' && workspace.manuscriptSelection && (
-        <ManuscriptDialog workspace={workspace} />
-      )}
+      <Presence>
+        {surface === 'import' && (
+          <ImportProject
+            projectPath={p.path}
+            onClose={close}
+            onOpen={workspace.activate}
+            beforeImport={doc.flush}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {surface === 'manuscript' && workspace.manuscriptSelection && (
+          <ManuscriptDialog workspace={workspace} />
+        )}
+      </Presence>
       {surface === 'preferences' && (
         <Preferences
           project={p}
           flush={doc.flush}
           onError={fail}
+          onNotice={onNotice}
           theme={workspace.appearance.theme}
           onTheme={workspace.appearance.change}
           onExport={() => workspace.setSurface('export')}
@@ -156,7 +188,8 @@ export function WorkspaceDialogs({
         {surface === 'prepare' && selected && (
           <Preparation
             onNoteActivity={workspace.activity.record}
-            key={selected.id}
+            key={JSON.stringify([p.path, selected.id])}
+            projectPath={p.path}
             section={selected}
             onClose={close}
             onSave={update}
@@ -176,11 +209,11 @@ export function WorkspaceDialogs({
       </Presence>
       <Presence>
         {surface === 'projects' && (
-          <Dialog title={t('Vos projets')} onClose={close}>
+          <Dialog key={p.path} title={t('Vos projets')} onClose={close}>
             <button
               onClick={() => {
                 close();
-                void doc.flush().then(() => setNewProject(true));
+                void doc.flush().then(() => setNewProject(true)).catch(fail);
               }}
             >
               {t('Créer un projet')}
@@ -201,7 +234,7 @@ export function WorkspaceDialogs({
                 {t('Ouvrir un dossier…')}
               </button>
             )}
-            <ProjectCatalog onOpen={workspace.openProject} onError={fail} />
+            <ProjectCatalog currentPath={p.path} onOpen={workspace.openProject} onError={fail} />
           </Dialog>
         )}
       </Presence>

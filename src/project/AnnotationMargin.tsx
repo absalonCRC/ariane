@@ -8,7 +8,7 @@ import { SourceBrowser } from '../sources/Browser';
 import type { Source } from '../contracts/sources';
 import type { AnnotationTarget } from './annotations';
 import type { Dispatch, SetStateAction } from 'react';
-import type { ManuscriptMatch } from '../app/projectSearch';
+import type { ManuscriptLocation } from '../sources/occurrences';
 import type { ProjectController } from './useProject';
 import { localizeMessage, t, useLocale } from '../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -26,7 +26,7 @@ export interface AnnotationInput {
   doc: ProjectController;
   setAnnotationTarget: Dispatch<SetStateAction<AnnotationTarget | null>>;
   setAnnotationsOpen: Dispatch<SetStateAction<boolean>>;
-  locateSourceMatch: (hit: ManuscriptMatch, matched: string) => Promise<void>;
+  locateSourceMatch: (hit: ManuscriptLocation, matched: string) => Promise<void>;
 }
 export function Annotations({
   workspace: w,
@@ -36,6 +36,7 @@ export function Annotations({
   onManage,
   branch,
   recorder,
+  onChange,
 }: {
   workspace: AnnotationInput;
   recorder: React.RefObject<AnnotationRecorder | null>;
@@ -44,6 +45,7 @@ export function Annotations({
   width: number;
   onDocument: (source: Source, annotation: Annotation, replacing: boolean) => void;
   onManage: () => void;
+  onChange?: () => void;
 }) {
   const locale = useLocale();
   const [front, setFront] = useState<string | null>(null);
@@ -116,8 +118,10 @@ export function Annotations({
     };
   }, [path, branch, retry]);
   function received(value: Annotation) {
-    if (current.current === path)
+    if (current.current === path) {
       setItems((old) => [...old.filter((a) => a.id !== value.id), value]);
+      onChange?.();
+    }
   }
   async function save(value?: Annotation, edit = false) {
     setBusy(true);
@@ -135,6 +139,7 @@ export function Annotations({
         if (current.current === path) {
           setItems((items) => items.map((i) => (i.id === updated.id ? updated : i)));
           setEditing(null);
+          onChange?.();
         }
       } else if (target) {
         await w.doc.flush();
@@ -156,6 +161,7 @@ export function Annotations({
           setItems((items) => [...items, added]);
           setNote('');
           w.setAnnotationTarget(null);
+          onChange?.();
         }
       }
     } catch (e) {
@@ -278,12 +284,8 @@ export function Annotations({
                                 anchor &&
                                 w.locateSourceMatch(
                                   {
-                                    key: a.id,
                                     section: anchor.section,
-                                    title: '',
                                     from: anchor.from,
-                                    to: anchor.from + end.quote.length,
-                                    excerpt: end.quote,
                                   },
                                   end.quote,
                                 )

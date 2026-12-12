@@ -10,9 +10,18 @@ export interface CountResult {
   words: number;
   characters: number;
 }
-export function measureText(job: CountJob): CountResult {
+export function countWords(text: string) {
   let words = 0;
   const pattern = /\S+/gu;
-  while (pattern.exec(job.text)) words++;
-  return { id: job.id, version: job.version, words, characters: countCharacters(job.text) };
+  while (pattern.test(text)) words++;
+  return words;
+}
+
+export function measureText(job: CountJob): CountResult {
+  return {
+    id: job.id,
+    version: job.version,
+    words: countWords(job.text),
+    characters: countCharacters(job.text),
+  };
 }

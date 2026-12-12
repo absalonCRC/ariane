@@ -14,13 +14,10 @@ import {
   PenLine,
 } from 'lucide-react';
 import type { MarkdownFormat } from '../editor/formatMarkdown';
+import type { SelectionFormats } from '../editor/selectionFormats';
 import { useContextMenuOpen } from './ContextMenu';
+import { placeSelectionPopover, type SelectionAnchor } from './selectionPopover';
 
-export interface SelectionAnchor {
-  left: number;
-  top: number;
-  bottom: number;
-}
 const actions = [
   ['bold', 'Gras', Bold],
   ['italic', 'Italique', Italic],
@@ -31,45 +28,57 @@ const actions = [
 
 export function SelectionToolbar({
   anchor,
-  onFormat,
-  onListen,
-  reading,
-  needsVoice,
-  onAnnotate,
-  onTry,
-}: {
-  anchor: SelectionAnchor | null;
-  onListen?: () => void;
-  reading?: boolean;
-  needsVoice?: boolean;
-  onFormat: (format: MarkdownFormat) => void;
-  onAnnotate?: () => void;
-  onTry?: () => void;
-}) {
+  ...actions
+}: SelectionActionsProps & { anchor: SelectionAnchor | null }) {
   useLocale();
   const menuOpen = useContextMenuOpen();
   const ref = useRef<HTMLDivElement>(null);
   const visible = !!anchor && !menuOpen;
   const shown = usePresenceValue(visible ? anchor : null, !menuOpen);
   useLayoutEffect(() => {
-    if (!anchor || !visible || !ref.current) return;
-    const panel = ref.current,
-      rect = panel.getBoundingClientRect();
-    panel.style.left = `${Math.max(8, Math.min(anchor.left - rect.width / 2, innerWidth - rect.width - 8))}px`;
-    const above = anchor.top - rect.height - 9;
-    panel.style.top = `${above >= 40 ? above : Math.min(anchor.bottom + 9, innerHeight - rect.height - 8)}px`;
+    if (anchor && visible && ref.current) placeSelectionPopover(ref.current, anchor);
   }, [anchor, visible]);
   if (!shown.value) return null;
   return createPortal(
     <div
       ref={ref}
-      role="toolbar"
-      aria-label={t('Mettre en forme la sélection')}
       className="selection-toolbar"
       data-phase={shown.exiting ? 'exit' : 'open'}
       inert={shown.exiting}
       aria-hidden={shown.exiting || undefined}
       style={{ left: shown.value.left, top: shown.value.top }}
+    >
+      <SelectionActions {...actions} />
+    </div>,
+    document.body,
+  );
+}
+
+export interface SelectionActionsProps {
+  formats?: SelectionFormats;
+  onListen?: () => void;
+  reading?: boolean;
+  needsVoice?: boolean;
+  onFormat: (format: MarkdownFormat) => void;
+  onAnnotate?: () => void;
+  onTry?: () => void;
+}
+
+export function SelectionActions({
+  formats,
+  onFormat,
+  onListen,
+  reading,
+  needsVoice,
+  onAnnotate,
+  onTry,
+}: SelectionActionsProps) {
+  useLocale();
+  return (
+    <div
+      role="toolbar"
+      aria-label={t('Mettre en forme la sélection')}
+      className="selection-actions"
       onMouseDown={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         const buttons = [...event.currentTarget.querySelectorAll('button')];
@@ -99,7 +108,13 @@ export function SelectionToolbar({
       {onListen && (
         <button
           type="button"
-          aria-label={reading ? t('Arrêter la lecture') : needsVoice ? t('Choisir une voix de lecture') : t('Écouter la sélection')}
+          aria-label={
+            reading
+              ? t('Arrêter la lecture')
+              : needsVoice
+                ? t('Choisir une voix de lecture')
+                : t('Écouter la sélection')
+          }
           onClick={onListen}
         >
           {reading ? <Square size={15} /> : <Volume2 size={15} />}
@@ -111,18 +126,16 @@ export function SelectionToolbar({
         </button>
       )}
       {actions.map(([format, label, Icon]) => (
-        <button
-          key={format}
-          type="button"
-          aria-label={t(label)}
-          onClick={() => {
-            if (!shown.exiting) onFormat(format);
-          }}
-        >
+        <button key={format} type="button" aria-label={t(label)}
+          data-format-state={formats?.[format]}
+          aria-pressed={format === 'link' ? undefined : formats?.[format]}
+          aria-description={format === 'link' && formats?.link
+            ? t(formats.link === 'mixed' ? 'Sur une partie de la sélection' : 'Sur toute la sélection') : undefined}
+          title={formats?.[format] === 'mixed' ? t('{0} · sélection mixte', { 0: t(label) }) : t(label)}
+          onClick={() => onFormat(format)}>
           <Icon size={15} strokeWidth={1.6} />
         </button>
       ))}
-    </div>,
-    document.body,
+    </div>
   );
 }

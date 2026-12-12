@@ -1,5 +1,6 @@
 use crate::{
     api::AppState,
+    capture_source::{self, Sessions},
     error::{AppResult, Result},
     inbox::{model::Preferences, storage},
 };
@@ -15,6 +16,7 @@ pub struct CaptureWindow {
     registered: Mutex<Option<String>>,
     pub recording: AtomicBool,
     pub error: Mutex<Option<String>>,
+    pub sources: Mutex<Sessions>,
 }
 fn native_key(value: &str) -> String {
     value.replace("Mod+", "CommandOrControl+")
@@ -136,20 +138,10 @@ pub fn toggle(app: &tauri::AppHandle) -> Result<()> {
     if window.is_visible().app()? && window.is_focused().app()? {
         return crate::app_lifecycle::begin(app, "hide-capture", None).map(|_| ());
     }
-    #[cfg(target_os = "macos")]
-    unsafe {
-        let workspace: *mut objc2::runtime::AnyObject =
-            objc2::msg_send![objc2::class!(NSWorkspace), sharedWorkspace];
-        let front: *mut objc2::runtime::AnyObject =
-            objc2::msg_send![workspace, frontmostApplication];
-        if !front.is_null() {
-            let pid: i32 = objc2::msg_send![front, processIdentifier];
-            app.state::<AppState>()
-                .capture_window
-                .previous
-                .store(pid, Ordering::SeqCst);
-        }
-    }
+    let (pid, source) = capture_source::snapshot();
+    let state = app.state::<AppState>();
+    state.capture_window.previous.store(pid, Ordering::SeqCst);
+    let session = state.capture_window.sources.lock().map_err(|e| e.to_string())?.begin(source);
     let pointer = app.cursor_position().app()?;
     if let Some(monitor) = app
         .monitor_from_point(pointer.x, pointer.y)
@@ -172,21 +164,21 @@ pub fn toggle(app: &tauri::AppHandle) -> Result<()> {
     }
     window.show().app()?;
     window.set_focus().app()?;
-    window.emit("capture-shown", ()).app()?;
+    window.emit("capture-shown", session).app()?;
     Ok(())
 }
-pub fn hide(app: &tauri::AppHandle) -> Result<()> {
+pub fn hide(app: &tauri::AppHandle, restore_previous: bool) -> Result<()> {
     if let Some(window) = app.get_webview_window("capture") {
         window.hide().app()?;
     }
-    #[cfg(target_os = "macos")]
-    unsafe {
-        let pid = app
-            .state::<AppState>()
-            .capture_window
-            .previous
-            .swap(0, Ordering::SeqCst);
-        if pid != 0 {
+    let pid = app
+        .state::<AppState>()
+        .capture_window
+        .previous
+        .swap(0, Ordering::SeqCst);
+    if restore_previous && pid != 0 {
+        #[cfg(target_os = "macos")]
+        unsafe {
             let previous: *mut objc2::runtime::AnyObject = objc2::msg_send![objc2::class!(NSRunningApplication),runningApplicationWithProcessIdentifier:pid];
             if !previous.is_null() {
                 let _: bool = objc2::msg_send![previous,activateWithOptions:2usize];
@@ -211,12 +203,10 @@ pub fn command(app: &tauri::AppHandle, action: &str) -> Result<()> {
     app.run_on_main_thread(move || {
         let result = match action.as_str() {
             "toggle" => toggle(&app2),
-            "main" | "inbox" => show_main(&app2).and_then(|()| {
-                if action == "inbox" {
-                    app2.emit_to("main", "app-command", "inbox-open").app()
-                } else {
-                    Ok(())
-                }
+            "main" => show_main(&app2),
+            "inbox" => show_main(&app2).and_then(|()| {
+                hide(&app2, false)?;
+                app2.emit_to("main", "app-command", "inbox-open").app()
             }),
             _ => Err("Action de capture invalide.".into()),
         };

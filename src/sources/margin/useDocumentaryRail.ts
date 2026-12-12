@@ -1,17 +1,21 @@
-import { useEffect, useLayoutEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ComponentProps } from 'react';
 import type { Project } from '../../contracts/project';
 import type { Source } from '../../contracts/sources';
+import type { EntityHover } from '../../editor/types';
 import type { MemoryController } from '../../enrichment/useMemory';
 import { usePresenceValue } from '../../components/Presence';
 import type { NoteActivityController } from '../../notes/useNoteActivity';
 import { request } from '../../platform/client';
 import { t } from '../../i18n';
-import { marginLayout } from '../marginLayout';
 import { useMarginPins } from '../useMarginPins';
 import type { DocumentaryMargin } from './DocumentaryMargin';
+import { mergeDetectedSources } from '../marginGroups';
+import type { EntityBatch } from '../../contracts/entities';
+import type { Section } from '../../contracts/project';
+import type { VisibleText } from '../../editor/types';
 
 type MarginProps = ComponentProps<typeof DocumentaryMargin>;
-interface RailInput extends Pick<MarginProps, 'card' | 'groupOpen' | 'setGroupOpen'> {
+interface RailInput extends Pick<MarginProps, 'card' | 'setGroupOpen'> {
   project: Project | null;
   active: string | null;
   continuous: boolean;
@@ -19,7 +23,11 @@ interface RailInput extends Pick<MarginProps, 'card' | 'groupOpen' | 'setGroupOp
   activity: Pick<NoteActivityController, 'record'>;
   bounds: MarginProps['workspaceMarginBounds'];
   groups: NonNullable<MarginProps['sourcePresence']['value']>;
-  annotationsOpen: boolean;
+  groupOpen: string | number | null;
+  sourceCatalog: readonly Source[];
+  batches?: EntityBatch[];
+  scenes?: Section[];
+  viewport?: VisibleText | null;
   memory: Pick<MemoryController, 'top' | 'suggestion' | 'result'>;
 }
 export function useDocumentaryRail({
@@ -33,10 +41,14 @@ export function useDocumentaryRail({
   activity,
   bounds,
   groups,
+  sourceCatalog,
+  batches = [],
+  scenes = [],
+  viewport = null,
   memory,
-  annotationsOpen,
 }: RailInput) {
   const [associated, setAssociated] = useState<Set<string>>(new Set());
+  const [entityHover, setEntityHover] = useState<EntityHover | null>(null);
   const [associationVersion, setAssociationVersion] = useState(0);
   const marginPins = useMarginPins(project?.path, pinSection, associationVersion, activity);
   const pinIds = new Set(marginPins.sources.map((s) => s.id));
@@ -51,13 +63,15 @@ export function useDocumentaryRail({
     error: marginPins.error,
     onPin: () => pinSource(source),
   });
+  const detectedGroups = useMemo(
+    () => mergeDetectedSources(groups, viewport, scenes, batches, sourceCatalog),
+    [groups, viewport, scenes, batches, sourceCatalog],
+  );
   const visibleGroups = [
     ...(marginPins.sources.length
       ? [{ id: 'pinned', top: bounds?.top ?? 55, sources: marginPins.sources }]
       : []),
-    ...groups
-      .map((g) => ({ ...g, sources: g.sources.filter((s) => !pinIds.has(s.id)) }))
-      .filter((g) => g.sources.length),
+    ...detectedGroups.filter((g) => g.sources.length),
   ];
   const sourcePresence = usePresenceValue(visibleGroups.length ? visibleGroups : null);
   const cardPresence = usePresenceValue(card);
@@ -74,19 +88,11 @@ export function useDocumentaryRail({
     observer?.observe(panel);
     return () => observer?.disconnect();
   }, [card?.source.id]);
-  const railGroups = marginLayout(
-    sourcePresence.value ?? [],
-    groupOpen,
-    cardPresence.value?.source.id,
-    expandedHeight,
-    groupHeights,
-  );
-
   useEffect(() => {
     let alive = true;
     setAssociated(new Set());
     if (project && active && !continuous) {
-      void request('links', { section: active })
+      void request('links', { projectPath: project.path, section: active })
         .then((links) => {
           if (alive) setAssociated(new Set(links.map((source) => source.id)));
         })
@@ -98,10 +104,6 @@ export function useDocumentaryRail({
       alive = false;
     };
   }, [project?.path, active, continuous, associationVersion]);
-  const contextTop =
-    memory.top === null
-      ? null
-      : Math.max(memory.top, ...railGroups.map((g) => g.top + g.height + 36)) - railScroll;
   const recallSection =
     memory.suggestion?.kind === 'recall' ? memory.suggestion.passage.section : null;
   const suggestionExcerpt =
@@ -120,14 +122,15 @@ export function useDocumentaryRail({
   const railLeft = bounds ? Math.max(bounds.right + 32, innerWidth - 215) : 0;
   const railWidth = Math.max(0, Math.min(190, innerWidth - railLeft - 25));
   const railVisible = !!bounds && railWidth >= 150;
-  const contextVisible =
-    !annotationsOpen &&
-    railVisible &&
-    contextTop !== null &&
-    contextTop + (suggestionExcerpt ? 125 : 80) < (bounds?.bottom ?? 0);
   return {
     railVisible,
-    contextVisible,
+    entityHover,
+    setEntityHover,
+    entitySource: entityHover
+      ? sourceCatalog.find((source) => source.id === entityHover.sourceId)
+      : undefined,
+    memoryTop: memory.top,
+    groupHeights,
     suggestionTitle,
     pinIds,
     pinSource,
@@ -138,7 +141,6 @@ export function useDocumentaryRail({
       workspaceMarginBounds: bounds,
       railLeft,
       railWidth,
-      railGroups,
       sourcePresence,
       cardPresence,
       groupOpen,
@@ -148,7 +150,6 @@ export function useDocumentaryRail({
       expandedHeight,
       associated,
       marginPins,
-      contextTop,
       railScroll,
       suggestionExcerpt,
     },

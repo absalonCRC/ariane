@@ -1,5 +1,10 @@
 export type SaveState = 'saved' | 'editing' | 'saving' | 'error';
 
+export interface ProjectSwitch {
+  path: string;
+  navigation: 'commands' | 'open-project' | null;
+}
+
 export type Surface =
   | 'none'
   | 'settings'

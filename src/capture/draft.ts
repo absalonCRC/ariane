@@ -13,6 +13,7 @@ export class CaptureDraft {
   private queue: Promise<void> = Promise.resolve();
   private pending: { request: Requests['inboxSave']; generation: number } | null = null;
   private finishing: Requests['inboxFinish'] | null = null;
+  private sourceSession?: string;
   constructor(
     public capture: InboxCapture,
     private transport: Transport,
@@ -26,8 +27,9 @@ export class CaptureDraft {
   get uncertainFinish() {
     return this.finishing !== null;
   }
-  edit(text: string, selection: CaptureSelection) {
+  edit(text: string, selection: CaptureSelection, session?: string) {
     if (this.finishing) throw new Error('La finalisation doit être confirmée avant de reprendre.');
+    if (!this.text.trim() && text.trim()) this.sourceSession ??= session;
     this.text = text;
     this.selection = selection;
     this.generation++;
@@ -42,6 +44,7 @@ export class CaptureDraft {
             operationId: crypto.randomUUID(),
             text: this.text,
             selection: { ...this.selection },
+            ...(this.sourceSession && { sourceSession: this.sourceSession }),
           },
           generation: this.generation,
         };

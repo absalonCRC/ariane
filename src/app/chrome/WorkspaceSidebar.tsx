@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { Presence } from '../../components/Presence';
 import { SidebarDock } from '../../components/SidebarDock';
 import type { ProjectController } from '../../project/useProject';
@@ -32,12 +33,16 @@ type Props = Pick<
   > & {
     pages: Pick<
       ReturnType<typeof useWorkspacePages>,
-      'inboxOpen' | 'setInboxOpen' | 'pageSurface' | 'closePage' | 'selectFromChrome'
+      'inboxOpen' | 'setInboxOpen' | 'openInbox' | 'setInboxListHost' | 'pageSurface' | 'closePage' | 'selectFromChrome' | 'captureDragging' | 'setCaptureDragging'
     >;
+    focusActive: boolean;
+    drawerOpen: boolean;
     doc: Pick<ProjectController, 'ref' | 'settings' | 'configure' | 'settingsRef' | 'flush'>;
   };
 export function WorkspaceSidebar({
   binder,
+  focusActive,
+  drawerOpen,
   setBinder,
   appearance,
   pages,
@@ -50,10 +55,35 @@ export function WorkspaceSidebar({
   ...tree
 }: Props) {
   const { closePage, setInboxOpen } = pages;
+  useLayoutEffect(() => {
+    if (drawerOpen && document.activeElement === document.body)
+      document.querySelector<HTMLElement>('.binder-edge-trigger')?.focus({ preventScroll: true });
+  }, [drawerOpen]);
+  const closeBinder = () => {
+    const focused = document.activeElement;
+    pages.setCaptureDragging(false);
+    setBinder(false);
+    if (
+      focused instanceof HTMLElement &&
+      (focused.matches('.binder-edge-trigger') || (drawerOpen && focused.closest('#project-sidebar')))
+    ) {
+      focused.blur();
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>('.edge-trigger[aria-controls="project-sidebar"]')
+          ?.focus({ preventScroll: true }),
+      );
+    }
+  };
   return (
     <>
+      {drawerOpen && (
+        <div className="binder-scrim" data-capture-drag={pages.captureDragging || undefined}
+          aria-hidden="true" onClick={closeBinder} />
+      )}
       <SidebarDock
         expanded={binder}
+        themeOnly={focusActive}
         dark={appearance.dark}
         busy={tree.busy}
         onToggleTheme={() => appearance.change(appearance.dark ? 'light' : 'dark')}
@@ -78,21 +108,29 @@ export function WorkspaceSidebar({
           <Binder
             key={tree.project.path}
             {...tree}
+            inbox={{
+              active: pages.inboxOpen,
+              open: pages.openInbox,
+              close: closePage,
+              listHost: pages.setInboxListHost,
+            }}
+            drawer={drawerOpen}
             footerTarget={null}
             onConfigure={doc.configure}
             onError={fail}
             onReadSource={(source) => {
               closePage();
+              if (drawerOpen) setBinder(false);
               void read(source);
             }}
-            onSelect={pages.selectFromChrome}
+            onSelect={(id) => void pages.selectFromChrome(id, { closeDrawer: drawerOpen })}
             onSurface={(s) => {
               setInboxOpen(false);
               setSurface(s);
               if (!['history', 'preferences', 'profile', 'tags', 'entities'].includes(s))
                 setBinder(false);
             }}
-            onClose={() => setBinder(false)}
+            onClose={closeBinder}
             onRename={async (id, title) => {
               try {
                 await doc.flush();
@@ -109,10 +147,9 @@ export function WorkspaceSidebar({
                 setBinder(false);
               }
             }}
-            onContinuous={() => {
-              closePage();
-              void select(tree.active || '', true);
-            }}
+            onContinuous={() =>
+              void pages.selectFromChrome(tree.active || '', { continuous: true, closeDrawer: drawerOpen })
+            }
           />
         )}
       </Presence>

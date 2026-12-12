@@ -1,8 +1,12 @@
 import { measureText, type CountJob, type CountResult } from './countMetrics';
 
-/** Exact counts off the UI thread; per-section versions reject stale replies. */
+// Small batches fit in the deferred main-thread counter without starting a worker VM.
+const workerThreshold = 8192;
+
+/** Per-section versions reject stale replies from the counter. */
 export class DocumentCounts {
   private worker: Worker | null = null;
+  private canStartWorker = typeof Worker !== 'undefined';
   private pending = new Map<string, CountJob>();
   private counts = new Map<string, CountResult>();
   private serial = 0;
@@ -12,28 +16,37 @@ export class DocumentCounts {
   private timer: ReturnType<typeof setTimeout> | undefined;
   constructor(
     private publish: (words: number, characters: number) => void,
-    createWorker = () =>
+    private createWorker = () =>
       new Worker(new URL('./counts.worker.ts', import.meta.url), { type: 'module' }),
-  ) {
-    if (typeof Worker !== 'undefined') {
-      try {
-        this.worker = createWorker();
-        this.worker.onmessage = (event) => this.receive(event.data as CountResult[]);
-        this.worker.onerror = () => {
-          this.worker?.terminate();
-          this.worker = null;
-          this.fallback();
-        };
-      } catch {
+  ) {}
+  private startWorker() {
+    this.canStartWorker = false;
+    try {
+      this.worker = this.createWorker();
+      this.worker.onmessage = (event) => this.receive(event.data as CountResult[]);
+      this.worker.onerror = () => {
+        this.worker?.terminate();
         this.worker = null;
-      }
+        this.fallback();
+      };
+    } catch {
+      this.worker = null;
     }
   }
   update(sections: { id: string; text: string }[]) {
+    if (this.destroyed || !sections.length) return;
     const jobs = sections.map((section) => ({ ...section, version: ++this.serial }));
     for (const job of jobs) this.pending.set(job.id, job);
-    if (this.worker) this.worker.postMessage(jobs);
-    else this.fallback();
+    const batch = this.worker ? jobs : Array.from(this.pending.values());
+    if (
+      this.canStartWorker &&
+      batch.reduce((sum, job) => sum + job.text.length, 0) >= workerThreshold
+    )
+      this.startWorker();
+    if (this.worker) {
+      clearTimeout(this.timer);
+      this.worker.postMessage(batch);
+    } else this.fallback();
   }
   private receive(results: CountResult[]) {
     if (this.destroyed) return;

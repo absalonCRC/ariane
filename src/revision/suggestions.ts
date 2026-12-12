@@ -2,7 +2,7 @@ import type { LanguageIssue } from '../contracts/revision';
 import { diffWordsWithSpace } from 'diff';
 import { t } from '../i18n';
 
-export interface ReviewSuggestion {
+interface ReviewSuggestion {
   from: number;
   to: number;
   original: string;
@@ -10,13 +10,13 @@ export interface ReviewSuggestion {
   message: string;
   source: 'language' | 'model';
 }
-export interface Range {
+interface Range {
   from: number;
   to: number;
 }
 
 // Protect Markdown links, wikilinks, URLs, HTML, and code as indivisible ranges.
-export function protectedRanges(text: string): Range[] {
+function protectedRanges(text: string): Range[] {
   const ranges: Range[] = [];
   const patterns = [
     /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)/gu,

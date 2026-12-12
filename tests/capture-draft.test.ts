@@ -29,12 +29,14 @@ it('retries a lost save response with the same identity, then preserves a newer 
     };
   });
   const draft = new CaptureDraft(capture(), transport);
-  draft.edit('Été 🌿', { anchor: 6, head: 6 });
+  draft.edit('Été 🌿', { anchor: 6, head: 6 }, 'première-ouverture');
   await expect(draft.flush()).rejects.toThrow('response lost');
-  draft.edit('Été 🌿 demain', { anchor: 13, head: 13 });
+  draft.edit('Été 🌿 demain', { anchor: 13, head: 13 }, 'autre-application');
   await draft.flush();
   expect(requests[1]).toEqual(requests[0]);
-  expect(requests[2]).toMatchObject({ text: 'Été 🌿 demain', expectedRevision: 1 });
+  expect(requests[2]).toMatchObject({
+    text: 'Été 🌿 demain', expectedRevision: 1, sourceSession: 'première-ouverture',
+  });
   expect(requests[2].operationId).not.toBe(requests[0].operationId);
   expect(draft.dirty).toBe(false);
   expect(draft.text).toBe('Été 🌿 demain');

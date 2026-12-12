@@ -51,6 +51,7 @@ function release(current: Session) {
 export function useVoiceSession({
   language,
   beforeRecording,
+  disabled,
   needsInstall,
   onInstall,
   prepareInsertion,
@@ -174,6 +175,7 @@ export function useVoiceSession({
       .catch(() => (available.current = false));
   }
   async function begin(mode: Mode = 'press', deliver?: Session['deliver']) {
+    if (disabled) return;
     if (session.current || finishing.current || pending) return;
     if (native && needsInstall && onInstall) {
       press.current = null;
@@ -444,6 +446,7 @@ export function useVoiceSession({
   }
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
+      if (disabled && !session.current) return;
       if ((event.target as HTMLElement)?.closest?.('.shortcut-settings input')) return;
       if (document.querySelector('.workspace-page, dialog[aria-modal="true"][open]') && !session.current) return;
       if (event.key.toLowerCase() !== 'm' || !(event.metaKey || event.ctrlKey) || !event.shiftKey)

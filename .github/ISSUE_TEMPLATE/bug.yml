@@ -1,5 +1,5 @@
 name: Signaler un bug
-description: Décrire un problème reproductible dans Ariane.
+description: Décrire un problème reproductible dans ariane sur Mac ou dans l’aperçu navigateur.
 title: "[Bug] "
 labels: []
 body:
@@ -23,15 +23,16 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version d’Ariane ou commit
-      placeholder: "0.1.0-alpha.1"
+      label: Version, branche ou commit d’ariane
+      placeholder: "Ex. codex/0.9.5, version affichée 0.9.0, ou identifiant du commit"
     validations:
       required: true
   - type: input
     id: system
     attributes:
-      label: Version de macOS et type de Mac
-      placeholder: "macOS 26, Mac Apple Silicon"
+      label: Environnement utilisé
+      description: Précise si tu utilises l’application installée ou l’aperçu dans un navigateur.
+      placeholder: "Ex. application macOS 26 sur Mac Apple Silicon, ou aperçu navigateur avec version de Chrome et système"
     validations:
       required: true
   - type: textarea

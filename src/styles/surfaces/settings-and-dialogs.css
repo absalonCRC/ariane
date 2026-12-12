@@ -31,12 +31,6 @@
   box-shadow: 0 1px 3px #0001;
   color: var(--theme-ink, #222);
 }
-.range-labels {
-  display: flex;
-  justify-content: space-between;
-  color: var(--theme-quiet, #aaa);
-  font-size: 10px;
-}
 .check-label {
   display: flex;
   align-items: center;
@@ -60,24 +54,6 @@
 .project-menu button {
   justify-content: flex-start;
 }
-.dialog {
-  border: 1px solid var(--theme-line, #e4e4e4);
-  border-radius: 8px;
-  box-shadow: 0 20px 100px #00000012;
-  background: var(--theme-paper, #fff);
-  width: 520px;
-  max-width: 92vw;
-  max-height: 86vh;
-  overflow: auto;
-  padding: 28px 32px;
-}
-.dialog.wide {
-  width: 1050px;
-}
-.dialog::backdrop {
-  background: var(--theme-glaze-soft, #ffffffbd);
-  backdrop-filter: blur(3px);
-}
 .dialog-head {
   display: flex;
   align-items: center;
@@ -98,34 +74,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 15px;
-}
-.command-search {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  border-bottom: 1px solid var(--theme-hover, #e8e8e8);
-  color: var(--theme-quiet, #999);
-}
-.command-search input {
-  border: 0 !important;
-  padding-left: 0 !important;
-}
-.command-list {
-  max-height: 45vh;
-  overflow: auto;
-  margin: 18px -8px;
-}
-.command-list button {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 10px;
-  font-size: 13px;
-}
-.command-list small {
-  color: var(--theme-quiet, #aaa);
-  font-size: 10px;
 }
 .source-card {
   position: fixed;

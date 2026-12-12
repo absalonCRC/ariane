@@ -20,18 +20,19 @@ import type { AnnotationTarget } from '../project/annotations';
 import type { Project, Section } from '../contracts/project';
 import type { DocumentPosition } from '../contracts/writingSession';
 import type { Source } from '../contracts/sources';
-import type { Surface } from './workspace/types';
+import type { ProjectSwitch, Surface } from './workspace/types';
+import { isWorkspaceNarrow } from './workspace/viewport';
 import { useProject } from '../project/useProject';
-import { manuscriptSections, scenesFor } from '../project/tree';
+import { manuscriptSections, scenesFor, sectionPath } from '../project/tree';
 import type { EditorHandle, VisibleText } from '../editor/Editor';
 import type { IndexProgress } from '../sources/Library';
 import { useNativeClose } from './useNativeClose';
 import { useExport } from '../export/useExport';
-import { useVaultSearch } from './useUnifiedSearch';
-import type { ManuscriptMatch } from './projectSearch';
+import { useVaultSearch } from '../sources/useVaultSearch';
+import type { ManuscriptLocation } from '../sources/occurrences';
 import { useEnrichment } from '../enrichment/useEnrichment';
 import { usePassageSuggestions } from '../enrichment/usePassageSuggestions';
-import { passageKey } from '../enrichment/passages';
+import { marginGroups } from '../sources/marginGroups';
 export function useWorkspace(beforeLeave?: () => Promise<void>) {
   useLocale();
   const exportJob = useExport();
@@ -40,10 +41,24 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   const fail = useCallback((e: unknown) => setError(String(e)), []);
   const doc = useProject(fail);
   const writingActivity = useWritingActivity(fail);
-  function recordWritingEdit(delta: number) {
+  function recordWritingEdit(delta: number, sectionIds: Set<string>) {
     writingActivity.record(delta);
-    const { sessionClosed, sessionWords } = doc.settingsRef.current;
-    if (delta && !sessionClosed) doc.stageSettings({ sessionWords: (sessionWords ?? 0) + delta });
+    const { sessionClosed, sessionWords, sessionWrittenChapters } = doc.settingsRef.current;
+    if (sessionClosed) return;
+    const sections = doc.ref.current?.sections ?? [];
+    const chapters = new Set(sessionWrittenChapters ?? []);
+    for (const id of sectionIds) {
+      const scene = sections.find((section) => section.id === id);
+      const chapter = sectionPath(sections, scene).find((section) => section.kind === 'chapter');
+      if (chapter) chapters.add(chapter.id);
+    }
+    if (delta || chapters.size !== (sessionWrittenChapters?.length ?? 0))
+      doc.stageSettings({
+        ...(delta ? { sessionWords: (sessionWords ?? 0) + delta } : {}),
+        ...(chapters.size !== (sessionWrittenChapters?.length ?? 0)
+          ? { sessionWrittenChapters: [...chapters] }
+          : {}),
+      });
   }
   const activity = useNoteActivity(doc.project?.path);
   const [annotationsOpen, setAnnotationsOpen] = useState(false);
@@ -63,16 +78,21 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   );
   const [revealInBinder, setRevealInBinder] = useState(0);
   const libraryLock = useRef(false);
+  const projectSwitch = useRef<ProjectSwitch | null>(null);
   const [binder, setBinder] = useState(false);
   const binderBeforeFocus = useRef<boolean | null>(null);
-  const [palette, setPalette] = useState<'text' | 'commands' | 'sections' | null>(null);
+  const [palette, storePalette] = useState<'text' | 'commands' | 'sections' | null>(null);
+  const writingOnly = doc.settings.immersiveFocus && surface === 'none' && !historyMode;
+  const setPalette: typeof storePalette = useCallback((value) => {
+    if (!writingOnly || value === null) storePalette(value);
+  }, [writingOnly]);
   useEffect(() => {
     if (!palette || palette === 'sections') setSplitPreview(null);
   }, [palette]);
   const [words, setWords] = useState(0);
   const [sources, setSources] = useState<Source[]>([]);
   const [sourceStatus, setSourceStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [card, setCard] = useState<{ source: Source; top: number; origin?: PanelOrigin } | null>(
+  const [card, setCard] = useState<{ source: Source; top: number; origin?: PanelOrigin; groupId?: string } | null>(
     null,
   );
   const [reader, storeReader] = useState<
@@ -110,9 +130,6 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     } else setSurface(value);
   }, []);
   useEffect(() => setHistoryMode(false), [doc.project?.path]);
-  useEffect(() => {
-    if (surface === 'preferences' && window.innerWidth <= 760) setBinder(false);
-  }, [surface]);
   const [searchQuery, setSearchQuery] = useState('');
   const [initialSearch, setInitialSearch] = useState('');
   const searching = palette === 'text' && !!searchQuery.trim();
@@ -122,6 +139,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
       setSearchQuery('');
       return;
     }
+    if (writingOnly) return;
     setInitialSearch(query);
     setSearchQuery(query);
     setPalette('text');
@@ -129,7 +147,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     if (!doc.settingsRef.current.immersiveFocus) {
       if (!historyModeRef.current) setBinder(false);
     }
-  }, []);
+  }, [setPalette, writingOnly]);
   const [progress, setProgress] = useState<IndexProgress | null>(null);
   const [groupOpen, setGroupOpen] = useState<string | number | null>(null);
   const [sourceVersion, setSourceVersion] = useState(0);
@@ -173,6 +191,9 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     if (entering) {
       binderBeforeFocus.current = binder;
       setBinder(false);
+      setAnnotationsOpen(false);
+      setCard(null);
+      setReader(null);
     } else if (binderBeforeFocus.current !== null) {
       setBinder(binderBeforeFocus.current);
       binderBeforeFocus.current = null;
@@ -183,7 +204,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     setMenu(false);
     setPalette(null);
     requestAnimationFrame(() => editor.current?.focus());
-  }, [binder, doc.configure]);
+  }, [binder, doc.configure, setPalette, setReader]);
   const activate = useCallback(
     (p: Project) => {
       binderBeforeFocus.current = null;
@@ -275,10 +296,12 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     let dispose: (() => void) | undefined;
     import('@tauri-apps/api/event')
       .then(({ listen }) =>
-        listen('index-finished', () => {
+        listen<{ project?: string; projectPath?: string; changed?: boolean }>('index-finished', (event) => {
           if (alive) {
             setProgress(null);
-            setSourceVersion((v) => v + 1);
+            const path = event.payload.project ?? event.payload.projectPath;
+            if (event.payload.changed !== false && (!path || path === doc.ref.current?.path))
+              setSourceVersion((v) => v + 1);
           }
         }),
       )
@@ -346,9 +369,6 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
         doc.configure({ active: id, continuous, cursor: 0, writingPosition: null, manuscriptScroll: undefined });
         serial.current++;
         if (!preserveSource) setCard(null);
-        setSources([]);
-        setSourceStatus('loading');
-        setSourceVersion((v) => v + 1);
         if (!preserveSource) setReader(null);
         setRevealInBinder((v) => v + 1);
         return true;
@@ -381,25 +401,18 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     });
     return () => cancelAnimationFrame(frame);
   }, [active, pendingPassage]);
-  const [pendingMatch, setPendingMatch] = useState<{ hit: ManuscriptMatch; query: string } | null>(
+  const [pendingMatch, setPendingMatch] = useState<{ hit: ManuscriptLocation; query: string; marker?: 'source' } | null>(
     null,
   );
-  async function locateMatch(hit: ManuscriptMatch) {
-    setHistoryMode(false);
-    const query = searchQuery.trim();
-    if (!(await select(hit.section))) return;
-    setPendingMatch({ hit, query });
-    if (!doc.settingsRef.current.immersiveFocus) setBinder(true);
-  }
-  async function locateSourceMatch(hit: ManuscriptMatch, matched: string) {
+  async function locateSourceMatch(hit: ManuscriptLocation, matched: string, marker?: 'source') {
     setHistoryMode(false);
     if (!(await select(hit.section, false, true))) return;
     if (card) {
       setReader(card.source);
       setCard(null);
     }
-    setPendingMatch({ hit, query: matched });
-    if (!doc.settingsRef.current.immersiveFocus) setBinder(true);
+    setPendingMatch({ hit, query: matched, marker });
+    if (!doc.settingsRef.current.immersiveFocus && !isWorkspaceNarrow()) setBinder(true);
   }
   useEffect(() => {
     if (!pendingMatch || active !== pendingMatch.hit.section) return;
@@ -408,6 +421,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
         pendingMatch.hit.section,
         pendingMatch.hit.from,
         pendingMatch.query,
+        pendingMatch.marker,
       );
       setPendingMatch(null);
     });
@@ -421,7 +435,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     doc.status,
     doc.settings.enrichment,
     doc.settings.depth,
-    `${sourceVersion}:${enrichmentVersion}:${doc.settings.depth}`,
+    String(sourceVersion),
     setSources,
     setSourceStatus,
   );
@@ -463,6 +477,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     update,
     apply,
   } = createProjectOperations({
+    projectSwitch,
     beforeSwitch: async () => {
       await beforeLeave?.();
       await activity.flush();
@@ -478,7 +493,6 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     setBinder,
     fail,
     setLibraryNotice,
-    setSourceVersion,
     setNewSection,
     setNewTitle,
     setSearch,
@@ -522,6 +536,8 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   }, [blankTarget]);
   const landmarkActions = useRef<{ lastEdit: () => void; tomorrow: () => void } | null>(null);
   const commands = useWorkspaceCommands({
+    projectSwitch,
+    libraryBusy,
     landmarkActions,
     p,
     doc,
@@ -602,7 +618,9 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     setAnnotationsOpen(true);
     setSearch(null);
   }
-  function openAnnotations() {
+  function openAnnotations(forceMargin = false) {
+    if (doc.settingsRef.current.immersiveFocus && surface === 'none' && !historyMode) return;
+    if (!forceMargin && !annotationsOpen && editor.current?.annotateSelection?.()) return;
     const passage = editor.current?.passage();
     const section = doc.ref.current?.sections.find((s) => s.id === passage?.section);
     setAnnotationTarget(passage?.text && section ? { ...passage, original: section.text } : null);
@@ -626,40 +644,10 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     }
   }
 
-  const groups = useMemo(() => {
-    if (!viewport) return [];
-    const map = new Map<string, { top: number; sources: Source[] }>();
-    for (const { block, sources: matches } of passageSources) {
-      const lines = viewport.paragraphs.filter(
-        (line) => line.from !== undefined && line.from >= block.from && line.from < block.to,
-      );
-      const first = matches.find((source) => !!source.matched);
-      const fallback = lines.find(
-        (line) =>
-          !first ||
-          line.text
-            .toLocaleLowerCase()
-            .normalize('NFD')
-            .replace(/\p{M}/gu, '')
-            .includes(first.matched!),
-      );
-      const top = editor.current?.contextTop(block.section, block.node) ?? fallback?.top;
-      if (top === undefined || !Number.isFinite(top) || !matches.length) continue;
-      map.set(passageKey(block), { top, sources: matches });
-    }
-    const arr = Array.from(map.entries()).sort((a, b) => a[1].top - b[1].top);
-    let bottom = -Infinity;
-    return arr.map(([id, g]) => {
-      const top = Math.max(bottom, g.top);
-      bottom =
-        top +
-        (groupOpen === id
-          ? Math.min(g.sources.length * 54, 250) + 34
-          : Math.min(g.sources.length, 2) * 54 + (g.sources.length > 2 ? 24 : 0)) +
-        12;
-      return { id, top, sources: g.sources };
-    });
-  }, [passageSources, viewport, groupOpen]);
+  const groups = useMemo(
+    () => marginGroups(viewport, passageSources, groupOpen),
+    [passageSources, viewport, groupOpen],
+  );
   return {
     writingActivity,
     recordWritingEdit,
@@ -725,7 +713,6 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     initialSearch,
     setSearchQuery,
     vaultSearch,
-    locateMatch,
     setSearch,
     progress,
     setProgress,

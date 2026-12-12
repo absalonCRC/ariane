@@ -162,7 +162,7 @@ it('navigates to an entity occurrence while keeping its source readable and requ
       excerpt: 'Élise arrive.',
     };
     await act(async () => {
-      await workspace.locateSourceMatch(hit, 'Élise');
+      await workspace.locateSourceMatch(hit, 'Élise', 'source');
     });
     await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
     expect(workspace.reader).toBe(source);
@@ -170,7 +170,7 @@ it('navigates to an entity occurrence while keeping its source readable and requ
     expect(workspace.active).toBe('target');
     expect(workspace.binder).toBe(true);
     expect(workspace.revealInBinder).toBeGreaterThan(0);
-    expect(reveal).toHaveBeenCalledWith('target', 9, 'Élise');
+    expect(reveal).toHaveBeenCalledWith('target', 9, 'Élise', 'source');
   } finally {
     await act(async () => root.unmount());
   }
@@ -251,14 +251,7 @@ it('keeps versions as an editor mode while settings open and returns to writing 
     await act(async () => workspace.close());
     expect(workspace.historyMode).toBe(true);
     await act(async () =>
-      workspace.locateMatch({
-        section: 'old',
-        title: 'Le retour',
-        from: 3,
-        to: 7,
-        key: 'old:3',
-        excerpt: original.text,
-      }),
+      workspace.locateSourceMatch({ section: 'old', from: 3 }, 'lune', 'source'),
     );
     expect(workspace.historyMode).toBe(false);
     expect(workspace.selected?.id).toBe('old');

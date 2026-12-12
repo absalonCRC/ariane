@@ -22,6 +22,7 @@ export interface Source {
   text: string;
   page: number | null;
   matched: string | null;
+  via?: string;
   score: number;
   enrichment?: Enrichment;
   selectedExcerpt?: string;

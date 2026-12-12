@@ -4,15 +4,16 @@ import { CaptureDraft } from './draft';
 import type { CaptureSelection } from '../contracts/inbox';
 export function useCaptureDraft(onError: (e: unknown) => void) {
   const [draft, setDraft] = useState<CaptureDraft | null>(null),
-    [status, setStatus] = useState(''),
-    [busy, setBusy] = useState(false);
+    [status, setStatus] = useState('');
   const current = useRef(draft),
+    session = useRef<string | undefined>(undefined),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     error = useRef(onError);
   error.current = onError;
   current.current = draft;
   const reload = async () => {
     const value = await request('inboxDraft');
+    session.current ??= value.sourceSession;
     const next = new CaptureDraft(value, request);
     current.current = next;
     setDraft(next);
@@ -23,6 +24,7 @@ export function useCaptureDraft(onError: (e: unknown) => void) {
     void request('inboxDraft')
       .then((value) => {
         if (!disposed) {
+          session.current ??= value.sourceSession;
           const next = new CaptureDraft(value, request);
           current.current = next;
           setDraft(next);
@@ -51,7 +53,7 @@ export function useCaptureDraft(onError: (e: unknown) => void) {
     }
   };
   const change = (text: string, selection: CaptureSelection) => {
-    current.current?.edit(text, selection);
+    current.current?.edit(text, selection, session.current);
     setStatus('Enregistrement…');
     // A fixed timer, rather than a reset-on-every-keystroke debounce, bounds the delay.
     timer.current ??= setTimeout(() => void flush().catch((e) => error.current(e)), 200);
@@ -59,9 +61,8 @@ export function useCaptureDraft(onError: (e: unknown) => void) {
   const finish = async () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    setBusy(true);
     try {
-      if (!current.current) return;
+      if (!current.current) throw Error('Ouverture de la capture en cours. Réessayez.');
       const next = await current.current.finish();
       const buffer = new CaptureDraft(next, request);
       current.current = buffer;
@@ -70,8 +71,6 @@ export function useCaptureDraft(onError: (e: unknown) => void) {
     } catch (e) {
       setStatus('Enregistrement impossible');
       throw e;
-    } finally {
-      setBusy(false);
     }
   };
   return {
@@ -80,8 +79,8 @@ export function useCaptureDraft(onError: (e: unknown) => void) {
     flush,
     finish,
     reload,
+    setSourceSession: (value: string) => { session.current = value; },
     status,
-    busy,
-    locked: busy || !!draft?.uncertainFinish,
+    locked: !!draft?.uncertainFinish,
   };
 }

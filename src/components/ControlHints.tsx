@@ -23,7 +23,12 @@ function hintTarget(node: EventTarget | null): { element: HTMLElement; text: str
   const element = node.closest<HTMLElement>(
     '[data-hint], [data-tooltip], button[aria-label], [role="button"][aria-label]',
   );
-  if (!element || element.closest('[inert], [aria-hidden="true"]') || menuIsOpen(element))
+  if (
+    !element ||
+    element.hasAttribute('data-no-hint') ||
+    element.closest('[inert], [aria-hidden="true"]') ||
+    menuIsOpen(element)
+  )
     return null;
   const explicit = element.dataset.hint || element.dataset.tooltip;
   if (explicit) return { element, text: explicit };

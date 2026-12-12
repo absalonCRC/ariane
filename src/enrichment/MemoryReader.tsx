@@ -190,7 +190,9 @@ export function MemoryReader({
         </div>
       )}
       <div className="panel-top">
-        <span>{view.kind === 'resume' ? t('HISTORIQUE') : t('DEPUIS VOTRE TEXTE')}</span>
+        {view.kind === 'resume'
+          ? <h2>{t('Historique')}</h2>
+          : <span>{t('DEPUIS VOTRE TEXTE')}</span>}
         <button
           className="icon-button"
           aria-label={view.kind === 'resume' ? t('Fermer l’historique') : t('Fermer la mémoire')}
@@ -311,7 +313,6 @@ export function MemoryReader({
       )}
       {view.kind === 'resume' && (
         <div className="resume-content">
-          <h2 aria-hidden={projectMenuOpen || writingMenuOpen}>{t('Historique')}</h2>
           {workspace.activity && (
             <NoteActivity
               activity={workspace.activity}

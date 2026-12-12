@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Source } from '../contracts/sources';
 import type { EntityBatch } from '../contracts/entities';
 import type { MemoryResult } from '../contracts/memory';
+import { passageIndexAt } from '../enrichment/passages';
 import type { NoteActivityController } from './useNoteActivity';
 export function useNoteObservations({
   path,
@@ -31,9 +32,11 @@ export function useNoteObservations({
   const detections = JSON.stringify(
     batches.flatMap((batch) =>
       batch.mentions.map((mention) => {
+        const nodes = batch.outline?.nodes;
         const paragraph =
-          [...(batch.outline?.nodes ?? [])].reverse().find((node) => node.start <= mention.from)
-            ?.id ?? '';
+          nodes?.length && nodes[0].start <= mention.from
+            ? nodes[passageIndexAt(nodes, mention.from)].id
+            : '';
         return {
           kind: 'detected' as const,
           title: mention.title,

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { NotebookPen } from 'lucide-react';
 import { Dialog } from '../../components/Dialog';
+import { Presence } from '../../components/Presence';
 import type { WritingPoint } from '../../contracts/writingSession';
 import type { useWritingBranches } from '../../history/useWritingBranches';
 import { t } from '../../i18n';
@@ -82,7 +83,7 @@ export function WritingLandmarks({
           <span>{saved.text}</span>
         </button>
       )}
-      {draft && (
+      <Presence>{draft && (
         <Dialog modal title={t('Mot pour demain')} onClose={() => setDraft(null)}>
           <form
             onSubmit={(event) => {
@@ -142,7 +143,7 @@ export function WritingLandmarks({
             </div>
           </form>
         </Dialog>
-      )}
+      )}</Presence>
     </>
   );
 }

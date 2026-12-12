@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { localeTag, t } from '../i18n';
 import { manuscriptSections } from './tree';
+import { countWords } from '../editor/countMetrics';
 import type { ProjectController } from './useProject';
 
 export function useGoalProgress({ project, settings, subscribeEdits }: ProjectController) {
@@ -20,7 +21,7 @@ export function useGoalProgress({ project, settings, subscribeEdits }: ProjectCo
     const update = () => {
       timer = undefined;
       for (const id of pending) {
-        const count = scenes.get(id)!.text.match(/\S+/gu)?.length ?? 0;
+        const count = countWords(scenes.get(id)!.text);
         sum += count - (counts.get(id) ?? 0);
         counts.set(id, count);
       }

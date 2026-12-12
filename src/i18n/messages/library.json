@@ -343,6 +343,42 @@
     "Word goal",
     "Objetivo de palabras"
   ],
+  "Objectif": [
+    "Goal",
+    "Objetivo"
+  ],
+  "Modifier l’objectif": [
+    "Edit goal",
+    "Modificar el objetivo"
+  ],
+  "Définir un objectif": [
+    "Set a goal",
+    "Definir un objetivo"
+  ],
+  "Unité de l’objectif": [
+    "Goal unit",
+    "Unidad del objetivo"
+  ],
+  "phrases": [
+    "sentences",
+    "frases"
+  ],
+  "chapitres": [
+    "chapters",
+    "capítulos"
+  ],
+  "phrase": [
+    "sentence",
+    "frase"
+  ],
+  "chapitre": [
+    "chapter",
+    "capítulo"
+  ],
+  "Chapitres modifiés pendant cette séance": [
+    "Chapters edited during this session",
+    "Capítulos editados durante esta sesión"
+  ],
   "Fiches du projet": [
     "Project entries",
     "Fichas del proyecto"
@@ -419,13 +455,17 @@
     "Archive ",
     "Archivar "
   ],
-  "Les projets archivés restent sur ce Mac.": [
-    "Archived projects stay on this Mac.",
-    "Los proyectos archivados permanecen en este Mac."
+  "Vous pouvez désarchiver un projet pour le retrouver dans les récents.": [
+    "Unarchive a project to show it in Recents again.",
+    "Desarchiva un proyecto para que vuelva a aparecer en Recientes."
   ],
   "Aucune opération à annuler.": [
     "No operation to undo.",
     "No hay ninguna operación que deshacer."
+  ],
+  "Ordre de sections invalide.": [
+    "Invalid section order.",
+    "Orden de secciones no válido."
   ],
   "Sélection introuvable.": [
     "Selection not found.",
@@ -494,9 +534,5 @@
   "{0} déplacé{1} {2}.": [
     "{0} moved {2}.",
     "{0} movido{1} {2}."
-  ],
-  "Place le curseur dans un passage ou sélectionne du texte dans une seule scène.": [
-    "Place the cursor in a passage or select text within a single scene.",
-    "Coloca el cursor en un pasaje o selecciona texto dentro de una sola escena."
   ]
 }

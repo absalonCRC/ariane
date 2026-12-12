@@ -1,6 +1,6 @@
 use crate::{
     error::{AppResult, Result},
-    model::{Project, SmartTag},
+    model::{Project, SmartTag, TagProperty},
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
@@ -20,6 +20,13 @@ pub enum Operation {
         section: String,
         node: Option<String>,
         tag_ids: Vec<String>,
+    },
+    SectionProperty {
+        section: String,
+        field: String,
+        value: serde_json::Value,
+        #[serde(default)]
+        reset: bool,
     },
     Delete {
         id: String,
@@ -63,21 +70,7 @@ pub fn validate_tag(tag: &SmartTag, tags: &[SmartTag]) -> Result<()> {
             return Err("Propriété de tag invalide.".into());
         }
         if let Some(value) = &field.default_value {
-            validate_property_value(value)?;
-            let valid = value.is_null()
-                || match field.r#type.as_str() {
-                    "text" => value.is_string(),
-                    "number" => value.is_number(),
-                    "checkbox" => value.is_boolean(),
-                    "date" => value
-                        .as_str()
-                        .is_some_and(|v| chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").is_ok()),
-                    "relation" => value.is_array(),
-                    _ => false,
-                };
-            if !valid {
-                return Err("Valeur de propriété incompatible avec son type.".into());
-            }
+            validate_field_value(field, value)?;
         }
     }
     if tag.id.trim().is_empty()
@@ -129,12 +122,58 @@ pub fn validate_property_value(value: &serde_json::Value) -> Result<()> {
         Err("Valeur de propriété invalide.".into())
     }
 }
+fn validate_field_value(field: &TagProperty, value: &serde_json::Value) -> Result<()> {
+    validate_property_value(value)?;
+    let valid = value.is_null()
+        || match field.r#type.as_str() {
+            "text" => value.is_string(),
+            "number" => value.is_number(),
+            "checkbox" => value.is_boolean(),
+            "date" => value
+                .as_str()
+                .is_some_and(|v| chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").is_ok()),
+            "relation" => value.is_array(),
+            _ => false,
+        };
+    if !valid {
+        return Err("Valeur de propriété incompatible avec son type.".into());
+    }
+    Ok(())
+}
 pub fn apply(root: &Path, operation: Operation) -> Result<Project> {
     super::with_lock(root, || {
         let mut c = super::database(root)?;
         let mut tags = definitions(&c)?;
+        if let Operation::SectionProperty { section, field, value, reset } = operation {
+            let tx = c.transaction().app()?;
+            let sections = super::sections(&tx)?;
+            let selected = sections.iter().find(|s| s.id == section).ok_or("Section introuvable.")?;
+            let mut ancestor = Some(selected);
+            let mut seen = HashSet::new();
+            let mut definition = None;
+            while let Some(current) = ancestor.filter(|s| seen.insert(s.id.as_str())) {
+                definition = current.tag_ids.iter().find_map(|id| {
+                    tags.iter().find(|tag| tag.id == *id)?
+                        .properties.iter().find(|property| property.id == field)
+                });
+                if definition.is_some() { break; }
+                ancestor = current.parent.as_ref().and_then(|id| sections.iter().find(|s| s.id == *id));
+            }
+            let definition = definition.ok_or("Propriété de tag invalide.")?;
+            let mut properties = selected.properties.clone();
+            if reset {
+                properties.remove(&field);
+            } else {
+                validate_field_value(definition, &value)?;
+                properties.insert(field, value);
+            }
+            tx.execute("UPDATE sections SET properties=? WHERE id=?", params![serde_json::to_string(&properties).app()?, section]).app()?;
+            tx.commit().app()?;
+            return super::load_unlocked(root);
+        }
         match &operation {
             Operation::Save { tag } => validate_tag(tag, &tags)?,
+            Operation::SectionProperty { .. } => unreachable!(),
             Operation::Assign {
                 section,
                 node,
@@ -217,7 +256,7 @@ pub fn apply(root: &Path, operation: Operation) -> Result<Project> {
                 let (id, target) = match removal {
                     Operation::Delete { id } => (id, None),
                     Operation::Merge { id, target } => (id, Some(target)),
-                    Operation::Save { .. } | Operation::Assign { .. } => unreachable!(),
+                    Operation::Save { .. } | Operation::Assign { .. } | Operation::SectionProperty { .. } => unreachable!(),
                 };
                 if let Some(target) = &target {
                     let fields = tags
@@ -298,6 +337,43 @@ mod tests {
             color: "#72816a".into(),
             category: "Intrigue".into(),
         }
+    }
+    #[test]
+    fn section_properties_round_trip_and_restore_from_a_scoped_version() {
+        let project_dir = tempfile::tempdir().unwrap();
+        let root = project_dir.path();
+        project::create(root, "Propriétés").unwrap();
+        let chapter = project::add(root, None, "Chapitre", "chapter")
+            .unwrap().into_iter().find(|s| s.kind == "chapter").unwrap();
+        {
+            let old = project::database(root).unwrap();
+            old.execute_batch("ALTER TABLE sections DROP COLUMN properties; PRAGMA user_version=9;").unwrap();
+        }
+        let mut template = tag("enquete");
+        template.properties.push(TagProperty {
+            id: "question".into(), name: "Question".into(), r#type: "text".into(),
+            default_value: Some(serde_json::json!("À préciser")), entity_type: None, inherit: None,
+        });
+        apply(root, Operation::Save { tag: template }).unwrap();
+        assert!(std::fs::read_dir(root.join("recuperation")).unwrap().any(|entry| {
+            entry.unwrap().file_name().to_string_lossy().starts_with("avant-proprietes-sections-")
+        }));
+        let write = |value, reset| apply(root, Operation::SectionProperty {
+            section: chapter.id.clone(), field: "question".into(), value, reset,
+        });
+        assert!(write(serde_json::json!("Sans tag"), false).is_err());
+        apply(root, Operation::Assign {
+            section: chapter.id.clone(), node: None, tag_ids: vec!["enquete".into()],
+        }).unwrap();
+        assert!(write(serde_json::json!(42), false).is_err());
+        write(serde_json::json!("Qui revient ?"), false).unwrap();
+        let version = history::capture(root, "Chapitre", Some(chapter.id.clone())).unwrap();
+        write(serde_json::Value::Null, true).unwrap();
+        let restored = history::restore(root, &version.id).unwrap();
+        let restored = restored.sections.iter().find(|s| s.id == chapter.id).unwrap();
+        assert_eq!(restored.properties["question"], serde_json::json!("Qui revient ?"));
+        assert_eq!(restored.text, "");
+        assert_eq!(restored.outline, None);
     }
     fn node(id: &str, parent: Option<&str>, start: usize, tags: &[&str]) -> OutlineNode {
         OutlineNode {
