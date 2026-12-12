@@ -77,6 +77,18 @@ it('expands the project catalog before the tabs while retaining the title and cu
       (host.querySelector('[aria-label="Contenu du projet"] button') as HTMLButtonElement).click(),
     );
     expect(host.querySelector('#sidebar-projects')).not.toBeNull();
+    const other = catalog.querySelector<HTMLButtonElement>('.catalog-open')!;
+    await act(async () => {
+      other.focus();
+      other.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(host.querySelector('#sidebar-projects')).toBeNull();
+    expect(document.activeElement).toBe(disclosure);
+    expect(open).not.toHaveBeenCalled();
+    await act(async () =>
+      disclosure.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })),
+    );
+    expect(document.activeElement).toBe(host.querySelector('#sidebar-projects button'));
     await act(async () => host.querySelector<HTMLButtonElement>('.catalog-open')!.click());
     expect(open).toHaveBeenCalledWith('other');
     expect(host.querySelector('#sidebar-projects')).toBeNull();

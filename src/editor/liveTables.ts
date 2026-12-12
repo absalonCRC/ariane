@@ -134,7 +134,7 @@ class TableWidget extends WidgetType {
     super();
   }
 
-  eq(other: TableWidget) {
+  override eq(other: TableWidget) {
     if (other === this) return true;
     return (
       other.locale === this.locale &&
@@ -431,7 +431,7 @@ class TableWidget extends WidgetType {
     return wrapper;
   }
 
-  updateDOM(wrapper: HTMLElement, view: EditorView) {
+  override updateDOM(wrapper: HTMLElement, view: EditorView) {
     const controller = controllers.get(wrapper);
     const current = wrapper.querySelector('table');
     const next = tableMarkup(this.source);

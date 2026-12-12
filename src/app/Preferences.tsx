@@ -1,3 +1,7 @@
+import {
+  ArchiveRestore, BookOpen, DatabaseBackup, Feather, Folder, GitBranch, Keyboard,
+  Monitor, PackageOpen, Share, Tags,
+} from 'lucide-react';
 import { MarginTextSize } from '../components/MarginTextSize';
 import { WritingGoals } from '../components/WritingGoals';
 import { useRuntimeModels } from './runtimeModels';
@@ -21,12 +25,12 @@ import { choosePath } from './choosePath';
 import type { Theme } from './useTheme';
 import { WorkspaceScreen } from '../components/WorkspaceScreen';
 const pages = [
-  ['appearance', 'Apparence'],
-  ['writing', 'Écriture'],
-  ['sources', 'Sources et références'],
-  ['project', 'Projet et données'],
-  ['models', 'Modèles locaux'],
-  ['shortcuts', 'Raccourcis'],
+  ['appearance', 'Apparence', Monitor],
+  ['writing', 'Écriture', Feather],
+  ['sources', 'Sources et références', BookOpen],
+  ['project', 'Projet et données', Folder],
+  ['models', 'Modèles locaux', PackageOpen],
+  ['shortcuts', 'Raccourcis', Keyboard],
 ] as const;
 type PreferencePage = (typeof pages)[number][0];
 type PreferenceLocation = { page: PreferencePage; control?: string; inner: number; outer: number };
@@ -204,13 +208,14 @@ export function Preferences({
     >
       <div className="settings-workspace">
         <nav aria-label={t('Catégories de paramètres')}>
-          {pages.map(([id, label]) => (
+          {pages.map(([id, label, Icon]) => (
             <button
               key={id}
               aria-current={page === id ? 'page' : undefined}
               disabled={backupBusy}
               onClick={() => setPage(id)}
             >
+              <Icon size={15} strokeWidth={1.6} aria-hidden="true" />
               {t(label)}
             </button>
           ))}
@@ -368,10 +373,15 @@ export function Preferences({
               </div>
             </>
           )}
-          {page === 'writing' && native && <section className="settings-group">
+          {page === 'writing' && native && <section className="settings-group application-settings">
             <h3>{t('Application')}</h3>
-            <CapturePreferences onError={onError} />
-            <PredictionSettings projectPath={project.path} onError={onError} />
+            <div className="settings-columns">
+              <div>
+                <h3>{t('Capture rapide')}</h3>
+                <CapturePreferences onError={onError} />
+              </div>
+              <PredictionSettings projectPath={project.path} onError={onError} />
+            </div>
           </section>}
           {page === 'sources' && (
             <>
@@ -379,8 +389,7 @@ export function Preferences({
               <div className="settings-columns">
                 <section className="settings-group">
                   <label>
-                    {t('Profondeur ·')}
-                    {depthLevel(value.depth).label}
+                    <span>{t('Profondeur ·')} {depthLevel(value.depth).label}</span>
                     <input
                       aria-label={t('Profondeur des sources')}
                       aria-valuetext={t('Niveau {0} : {1}', {
@@ -443,8 +452,9 @@ export function Preferences({
               <h2>{t('Projet et données')}</h2>
               <div className="settings-columns">
                 <section className="settings-group">
+                  <h3>{t('Projet')}</h3>
                   <dl className="project-information">
-                    <dt>{t('Projet')}</dt>
+                    <dt>{t('Nom du projet')}</dt>
                     <dd>{project.name}</dd>
                     <dt>{t('Emplacement')}</dt>
                     <dd>{native ? project.path : t('Aperçu local de ce navigateur')}</dd>
@@ -465,23 +475,27 @@ export function Preferences({
                     )}
                   </p>
                   <div className="settings-actions">
-                    <button onClick={onHistory}>{t('Ouvrir les versions')}</button>
-                    {onTags && <button onClick={onTags}>{t('Gérer les smart-tags')}</button>}
-                    <button onClick={onExport}>{t('Exporter le manuscrit')}</button>
+                    <button onClick={onHistory}><GitBranch size={15} aria-hidden="true" />{t('Ouvrir les versions')}</button>
+                    {onTags && <button onClick={onTags}><Tags size={15} aria-hidden="true" />{t('Gérer les smart-tags')}</button>}
+                    <button onClick={onExport}><Share size={15} aria-hidden="true" />{t('Exporter le manuscrit')}</button>
                   </div>
                   {native && (
                     <>
-                      <div className="settings-actions">
+                      <div className="settings-actions backup-actions">
                         <button disabled={backupBusy} onClick={() => void backup(false)}>
+                          <DatabaseBackup size={15} aria-hidden="true" />
                           {t('Sauvegarder le projet')}
                         </button>
                         <button disabled={backupBusy} onClick={() => void backup(true)}>
+                          <ArchiveRestore size={15} aria-hidden="true" />
                           {t('Restaurer une copie du projet')}
                         </button>
                         <button disabled={backupBusy} onClick={() => void backupCaptures(false)}>
+                          <DatabaseBackup size={15} aria-hidden="true" />
                           {t('Sauvegarder les captures')}
                         </button>
                         <button disabled={backupBusy} onClick={() => void backupCaptures(true)}>
+                          <ArchiveRestore size={15} aria-hidden="true" />
                           {t('Restaurer les captures')}
                         </button>
                       </div>

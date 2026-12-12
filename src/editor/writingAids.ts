@@ -200,7 +200,7 @@ class TrialPreview extends WidgetType {
   ) {
     super();
   }
-  eq(other: TrialPreview) {
+  override eq(other: TrialPreview) {
     return this.text === other.text && this.color === other.color;
   }
   toDOM() {

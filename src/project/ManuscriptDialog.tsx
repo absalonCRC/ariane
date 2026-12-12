@@ -21,8 +21,9 @@ export function ManuscriptDialog({ workspace: w }: { workspace: ManuscriptInput 
   );
   const next = siblings[siblings.indexOf(source) + 1];
   const [action, setAction] = useState<ManuscriptOperation['action']>('split');
-  const [title, setTitle] = useState(`${source.title} — suite`);
+  const [title, setTitle] = useState(t('{0} — suite', { 0: source.title }));
   const destination = next;
+  const invalidSplit = selected.from <= 0 || selected.from >= source.text.length;
   return (
     <Dialog
       title={t('Réorganiser le texte')}
@@ -31,7 +32,7 @@ export function ManuscriptDialog({ workspace: w }: { workspace: ManuscriptInput 
         if (!w.libraryBusy) w.close();
       }}
     >
-      <p>{source.title}</p>
+      <p className="move-selection">{source.title || t('Sans titre')}</p>
       <label>
         {t('Opération')}
         <select
@@ -48,8 +49,13 @@ export function ManuscriptDialog({ workspace: w }: { workspace: ManuscriptInput 
           <input value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
       )}
+      {action === 'split' && invalidSplit && (
+        <p className="hint" role="status">
+          {t('Placez le curseur entre deux passages de la scène pour la séparer.')}
+        </p>
+      )}
       {action === 'join' && (
-        <p>
+        <p className="hint" role="status">
           {next
             ? t('« {0} » sera ajoutée à la fin. Sa scène d’origine restera dans la corbeille.', {
                 0: next.title,
@@ -63,12 +69,7 @@ export function ManuscriptDialog({ workspace: w }: { workspace: ManuscriptInput 
         </button>
         <button
           className="primary"
-          disabled={
-            w.libraryBusy ||
-            (action === 'split'
-              ? selected.from <= 0 || selected.from >= source.text.length
-              : !destination)
-          }
+          disabled={w.libraryBusy || (action === 'split' ? invalidSplit : !destination)}
           onClick={() =>
             void w.manuscriptOperation({
               action,

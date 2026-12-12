@@ -1,4 +1,4 @@
-import { StateEffect, type StateField } from '@codemirror/state';
+import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
 import { t } from '../i18n';
 import { immersiveWriting } from './focus';
@@ -14,6 +14,17 @@ export interface MarkerRange {
 }
 
 export const updateAnnotationMarkers = StateEffect.define<MarkerRange[]>();
+// Applying localized phrases rebuilds CodeMirror's view plugins, even for an
+// unchanged document. Keep resolved ranges with the scene's editor state.
+const annotationRanges = StateField.define<MarkerRange[]>({
+  create: () => [],
+  update(ranges, transaction) {
+    for (const effect of transaction.effects)
+      if (effect.is(updateAnnotationMarkers)) ranges = effect.value;
+    return ranges;
+  },
+});
+
 type Kind = 'trials' | 'annotations';
 type Open = (kind: Kind, range: MarkerRange, trigger: HTMLButtonElement) => void;
 
@@ -25,7 +36,7 @@ class Chevron extends WidgetType {
   ) {
     super();
   }
-  eq(other: Chevron) {
+  override eq(other: Chevron) {
     return (
       this.kind === other.kind &&
       this.range.section === other.range.section &&
@@ -55,22 +66,13 @@ class Chevron extends WidgetType {
 export function passageMarkers(spans: StateField<Span[]>, open: Open) {
   return ViewPlugin.fromClass(
     class {
-      annotations: MarkerRange[] = [];
       decorations = Decoration.none;
       constructor(view: EditorView) {
         this.paint(view);
       }
       update(update: import('@codemirror/view').ViewUpdate) {
-        let refreshed = false;
-        for (const tr of update.transactions)
-          for (const effect of tr.effects) {
-            if (effect.is(updateAnnotationMarkers)) {
-              this.annotations = effect.value;
-              refreshed = true;
-            }
-          }
         if (
-          refreshed ||
+          update.startState.field(annotationRanges) !== update.state.field(annotationRanges) ||
           update.docChanged ||
           update.viewportChanged ||
           update.startState.readOnly !== update.state.readOnly ||
@@ -126,7 +128,7 @@ export function passageMarkers(spans: StateField<Span[]>, open: Open) {
             );
           }
         }
-        for (const annotation of this.annotations) add('annotations', annotation);
+        for (const annotation of view.state.field(annotationRanges)) add('annotations', annotation);
         this.decorations = Decoration.set(
           [...markers.values()].flatMap(({ kind, range, end, alternatives }) => {
             const marker = Decoration.widget({
@@ -145,6 +147,6 @@ export function passageMarkers(spans: StateField<Span[]>, open: Open) {
         );
       }
     },
-    { decorations: (plugin) => plugin.decorations },
+    { provide: () => annotationRanges, decorations: (plugin) => plugin.decorations },
   );
 }

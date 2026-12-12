@@ -3,30 +3,31 @@ import { usePhraseAlignment } from './usePhraseAlignment';
 import { ComparisonRows } from './ComparisonRows';
 import { ComparisonFormulations } from './ComparisonFormulations';
 import { WorkspacePageHeading } from '../components/WorkspacePageHeading';
-import { localizeMessage, t, localeTag } from '../i18n';
+import { localizeMessage, t } from '../i18n';
 import { createPortal } from 'react-dom';
 import { request } from '../platform/client';
 import type { Version } from '../contracts/history';
 import type { HistoryProps } from './types';
 import { useHistory } from './useHistory';
 import { HistoryTools } from './HistoryTools';
-import { Plus, ArrowDown, ArrowUp } from 'lucide-react';
-import { VersionTimeline } from './VersionTimeline';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Columns2,
+  GitBranch,
+  History as HistoryIcon,
+  Plus,
+} from 'lucide-react';
+import { VersionTimeline, versionDate } from './VersionTimeline';
 import { Variants } from './Variants';
 import '../styles/history-refinements.css';
 
-function versionLabel(version: Version) {
-  const created = new Date(version.created);
-  const date = Number.isNaN(created.getTime())
-    ? version.created
-    : new Intl.DateTimeFormat(localeTag(), {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(created);
-  return `${version.name === 'Sauvegarde automatique' ? t('Sauvegarde automatique') : version.name} · ${date}`;
+function versionLabel(version: Version, titles: ReadonlyMap<string, string>) {
+  const date = versionDate(version.created, version.automatic);
+  const title = version.automatic && version.scope && titles.get(version.scope);
+  const name = version.automatic ? t('Sauvegarde automatique') : version.name;
+  return title ? `${title} · ${date} · ${name}` : `${name} · ${date}`;
 }
 export function History(p: HistoryProps) {
   const {
@@ -87,6 +88,11 @@ export function History(p: HistoryProps) {
     switchBranch,
     nextChange,
   } = useHistory(p);
+  // The version index only carries the scope ID. Resolve its current title without loading snapshots.
+  const scopeTitles = useMemo(
+    () => new Map(p.project.sections.map((section) => [section.id, section.title])),
+    [p.project.sections],
+  );
   const alignmentContext = useMemo(
     () => ({}),
     [p.project.path, leftId, rightId, selected?.id, rows, view, tab],
@@ -95,6 +101,11 @@ export function History(p: HistoryProps) {
     showComparison &&
     !!selected?.left && !!selected.right && !loading && !error && !incompatible && !busy;
   const alignment = usePhraseAlignment(diffRef, alignmentContext, canAlign);
+  const tabs = [
+    { value: 'changes', icon: Columns2, label: t('Modifications') },
+    { value: 'history', icon: HistoryIcon, label: t('Historique') },
+    { value: 'variants', icon: GitBranch, label: t('Variantes') },
+  ] as const;
   return (
     <section className="history-editor" aria-label={t('Versions du texte')} data-view={view}>
       {p.toolsHost &&
@@ -130,18 +141,15 @@ export function History(p: HistoryProps) {
         }
       />
       <nav className="history-tabs" aria-label={t('Parcourir les versions')}>
-        {(['changes', 'history', 'variants'] as const).map((value) => (
+        {tabs.map(({ value, icon: Icon, label }) => (
           <button
             key={value}
             aria-current={tab === value ? 'page' : undefined}
             disabled={busy}
             onClick={() => setTab(value)}
           >
-            {value === 'changes'
-              ? t('Modifications')
-              : value === 'history'
-                ? t('Historique')
-                : t('Variantes')}
+            <Icon size={14} aria-hidden="true" />
+            {label}
           </button>
         ))}
       </nav>
@@ -200,6 +208,7 @@ export function History(p: HistoryProps) {
       {tab === 'history' && (
         <VersionTimeline
           versions={versions}
+          scopeTitles={scopeTitles}
           busy={busy}
           onCompare={(v) => {
             setLeftId(v.id);
@@ -293,7 +302,7 @@ export function History(p: HistoryProps) {
             <>
               <div className="history-controls">
                 <label>
-                  {t('Version de référence')}
+                  <span>{t('Version de référence')}</span>
                   <select
                     aria-label={t('Version de référence')}
                     value={leftId}
@@ -303,13 +312,13 @@ export function History(p: HistoryProps) {
                     <option value="current">{t('Texte actuel')}</option>
                     {comparisonVersions.map((v) => (
                       <option key={v.id} value={v.id}>
-                        {versionLabel(v)}
+                        {versionLabel(v, scopeTitles)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  {t('Comparer avec')}
+                  <span>{t('Comparer avec')}</span>
                   <select
                     aria-label={t('Version comparée')}
                     value={rightId}
@@ -319,7 +328,7 @@ export function History(p: HistoryProps) {
                     <option value="current">{t('Texte actuel')}</option>
                     {comparisonVersions.map((v) => (
                       <option key={v.id} value={v.id}>
-                        {versionLabel(v)}
+                        {versionLabel(v, scopeTitles)}
                       </option>
                     ))}
                   </select>
@@ -490,6 +499,7 @@ export function History(p: HistoryProps) {
                   {identicalText && (
                     <div className="history-identical">
                       <p role="status">
+                        <CheckCircle2 size={19} aria-hidden="true" />
                         {metadata.length
                           ? t('Aucune différence dans le texte')
                           : t('Aucune différence')}
@@ -499,6 +509,7 @@ export function History(p: HistoryProps) {
                         aria-expanded={showComparison}
                         onClick={() => setShowIdentical(!showComparison)}
                       >
+                        <Columns2 size={15} aria-hidden="true" />
                         {showComparison
                           ? t('Masquer les deux textes')
                           : t('Voir les textes côte à côte')}

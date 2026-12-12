@@ -87,7 +87,6 @@ class ContourMarker implements LayerMarker {
     readonly width: number,
     readonly height: number,
     readonly color: string,
-    readonly secondary: boolean,
     readonly delay: number,
     readonly stroke: Stroke,
   ) {}
@@ -99,7 +98,6 @@ class ContourMarker implements LayerMarker {
       this.width === other.width &&
       this.height === other.height &&
       this.color === other.color &&
-      this.secondary === other.secondary &&
       this.delay === other.delay &&
       this.stroke === other.stroke
     );
@@ -131,7 +129,6 @@ class ContourMarker implements LayerMarker {
     element.style.width = this.width + 'px';
     element.style.height = this.height + 'px';
     element.style.color = this.color;
-    element.style.opacity = this.secondary ? '0.48' : '0.85';
     element.style.setProperty('--match-contour-delay', this.delay + 'ms');
     element.firstElementChild!.firstElementChild!.setAttribute(
       'd',
@@ -145,7 +142,7 @@ export const matchContours = layer({
   class: 'cm-match-contours',
   update: () => false,
   markers(view) {
-    const groups = new Map<string, { rects: Rect[]; color: string; secondary: boolean }>();
+    const groups = new Map<string, { rects: Rect[]; color: string }>();
     const window = view.dom.ownerDocument.defaultView!;
     for (const mark of view.contentDOM.querySelectorAll<HTMLElement>('[data-match-contour]')) {
       const key = mark.dataset.matchContour!;
@@ -153,8 +150,9 @@ export const matchContours = layer({
       if (!group) {
         group = {
           rects: [],
-          color: window.getComputedStyle(mark).color,
-          secondary: mark.matches('.cm-text-search-match:not(.current)'),
+          color: mark.classList.contains('cm-text-search-match')
+            ? 'var(--theme-accent)'
+            : window.getComputedStyle(mark).color,
         };
         groups.set(key, group);
       }
@@ -177,7 +175,7 @@ export const matchContours = layer({
         : bounds.right - scroller.clientWidth * view.scaleX) -
       scroller.scrollLeft * view.scaleX;
     const top = bounds.top - scroller.scrollTop * view.scaleY;
-    return [...groups].flatMap(([key, { rects, color, secondary }]) =>
+    return [...groups].flatMap(([key, { rects, color }]) =>
       mergeMatchRects(rects).map((rect, index) => {
         const fragment = `${key}:${index}`;
         const stroke = previous?.get(fragment) ?? newStroke();
@@ -193,7 +191,6 @@ export const matchContours = layer({
           pixel(rect.right - rect.left + padX * 2),
           pixel(h + padY * 2),
           color,
-          secondary,
           Math.min(index * 30, 90),
           stroke,
         );

@@ -1,3 +1,5 @@
+import { ArrowLeft, Check, CircleAlert, Inbox, PenLine } from 'lucide-react';
+import { ArianeSymbol } from '../components/ArianeWordmark';
 import { useTheme } from '../app/useTheme';
 import type { InboxChange } from '../contracts/inbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,10 +17,14 @@ export function CaptureApp() {
   return (
     <main className="welcome">
       <div className="welcome-intro">
+        <ArianeSymbol draw />
         <h1>{t('Capture rapide')}</h1>
         <p>{t('La capture globale est disponible dans l’application macOS.')}</p>
         <div className="welcome-actions">
-          <a href="./">{t('Accueil')}</a>
+          <a className="capture-return" href="./">
+            <ArrowLeft size={16} aria-hidden="true" />
+            {t('Accueil')}
+          </a>
         </div>
       </div>
     </main>
@@ -130,7 +136,8 @@ function NativeCapture() {
         <span className="capture-capsule" role={error ? 'alert' : 'status'}>
           {error ? (
             <>
-              {error}
+              <CircleAlert size={15} aria-hidden="true" />
+              <span>{error}</span>
               <button
                 disabled={acting || suspended}
                 onClick={() => run(finishStage.current ? 'finish' : 'flush')}
@@ -139,16 +146,27 @@ function NativeCapture() {
               </button>
             </>
           ) : (
-            t(buffer.status || 'Capture rapide')
+            <>
+              {buffer.status === 'Enregistré' ? (
+                <Check size={15} aria-hidden="true" />
+              ) : (
+                <PenLine size={15} aria-hidden="true" />
+              )}
+              {t(buffer.status || 'Capture rapide')}
+            </>
           )}
         </span>
         <button
+          aria-label={t('Boîte de réception')}
+          data-tooltip={t('Boîte de réception')}
           disabled={!buffer.draft || suspended || acting || buffer.locked}
           onClick={() => run('inbox')}
         >
-          {t('Boîte de réception')}
+          <Inbox size={15} aria-hidden="true" />
+          <span>{t('Boîte de réception')}</span>
         </button>
         <button
+          className="primary"
           disabled={!buffer.draft || acting || suspended}
           onClick={() => run('finish')}
         >

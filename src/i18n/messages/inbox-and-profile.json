@@ -487,7 +487,11 @@
     "More",
     "Más"
   ],
-  "Suivi local depuis le {0}, dans tous vos projets sur cet appareil. Les suppressions et annulations corrigent le total du jour ; les jours de réécriture restent actifs.": [
+  "Comment l’activité est-elle calculée ?": [
+    "How is writing activity calculated?",
+    "¿Cómo se calcula la actividad?"
+  ],
+  "Suivi local depuis le {0} pour tous vos projets sur cet appareil. Les suppressions et les annulations ajustent le total du jour. Les jours de réécriture comptent aussi.": [
     "Tracked locally since {0}, across all your projects on this device. Deletions and undo adjust the day’s total; rewriting days still count as active.",
     "Seguimiento local desde el {0}, en todos tus proyectos en este dispositivo. Las eliminaciones y deshacer corrigen el total del día; los días de reescritura siguen contando como activos."
   ],

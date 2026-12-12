@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import { Minus, Plus } from 'lucide-react';
 import type { TagProperty } from '../contracts/lineProperties';
 import type { Project } from '../contracts/project';
 import { PropertyInput } from './PropertyInput';
@@ -13,6 +15,7 @@ export function TagPropertyEditor({
   project: Project;
   disabled: boolean;
 }) {
+  const pending = useRef<string | undefined>(undefined);
   const update = (id: string, patch: Partial<TagProperty>) =>
     onChange(fields.map((field) => (field.id === id ? { ...field, ...patch } : field)));
   return (
@@ -29,6 +32,12 @@ export function TagPropertyEditor({
             <label>
               {t('Nom de la propriété')}
               <input
+                ref={(input) => {
+                  if (input && pending.current === field.id) {
+                    pending.current = undefined;
+                    input.focus();
+                  }
+                }}
                 required
                 maxLength={80}
                 disabled={disabled}
@@ -57,16 +66,17 @@ export function TagPropertyEditor({
               </select>
             </label>
           </div>
-          <label>
-            {t('Valeur par défaut')}
+          <div className="property-default">
+            <span>{t('Valeur par défaut')}</span>
             <PropertyInput
+              label={t('Valeur par défaut')}
               project={project}
               field={field}
               value={field.defaultValue ?? null}
               disabled={disabled}
               onChange={(value) => update(field.id, { defaultValue: value })}
             />
-          </label>
+          </div>
           <label className="property-inherit">
             <input
               type="checkbox"
@@ -107,6 +117,7 @@ export function TagPropertyEditor({
             disabled={disabled}
             onClick={() => onChange(fields.filter((f) => f.id !== field.id))}
           >
+            <Minus size={14} aria-hidden="true" />
             {t('Retirer cette propriété')}
           </button>
         </div>
@@ -114,10 +125,13 @@ export function TagPropertyEditor({
       <button
         type="button"
         disabled={disabled || fields.length >= 64}
-        onClick={() =>
-          onChange([...fields, { id: crypto.randomUUID(), name: '', type: 'text', inherit: true }])
-        }
+        onClick={() => {
+          const id = crypto.randomUUID();
+          pending.current = id;
+          onChange([...fields, { id, name: '', type: 'text', inherit: true }]);
+        }}
       >
+        <Plus size={14} aria-hidden="true" />
         {t('Ajouter une propriété')}
       </button>
     </section>

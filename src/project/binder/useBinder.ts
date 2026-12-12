@@ -1,3 +1,4 @@
+import { BookOpen, FileText, Folder } from 'lucide-react';
 const draftId = '__ariane_new_section__';
 import { t, useLocale } from '../../i18n';
 import type { MouseEvent, DragEvent } from 'react';
@@ -68,6 +69,7 @@ export function useBinder(p: BinderProps) {
         (kind) => kind !== 'chapter' || !hasChapterAncestor(p.project.sections, parent?.id ?? null),
       )
       .map((kind) => ({
+        icon: { folder: Folder, chapter: BookOpen, scene: FileText }[kind],
         label: {
           folder: t('Nouvelle section'),
           chapter: t('Nouveau chapitre'),

@@ -36,7 +36,7 @@ class GhostWord extends WidgetType {
   ) {
     super();
   }
-  eq(other: GhostWord) {
+  override eq(other: GhostWord) {
     return this.word === other.word && this.distinct === other.distinct;
   }
   toDOM() {

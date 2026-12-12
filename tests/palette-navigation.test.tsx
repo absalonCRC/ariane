@@ -68,6 +68,7 @@ it('moves between editor occurrences immediately without displaying a result lis
           open
           textSearch
           initialQuery="lune"
+          position={{ query: 'lune', index: 1, total: 3, singleScene: true }}
           onOpen={() => {}}
           onClose={onClose}
           searchScope="project"
@@ -90,6 +91,17 @@ it('moves between editor occurrences immediately without displaying a result lis
     );
     expect(onNextMatch).toHaveBeenLastCalledWith('lune', true);
     expect(document.activeElement).toBe(input);
+    for (const [label, backwards] of [
+      ['Occurrence suivante', false],
+      ['Occurrence précédente', true],
+    ] as const) {
+      const arrow = panel.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+      arrow.focus();
+      await act(async () => arrow.click());
+      expect(onNextMatch).toHaveBeenLastCalledWith('lune', backwards);
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe('lune');
+    }
     expect(onClose).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());
@@ -108,4 +120,42 @@ it('disambiguates repeated section titles with the shortest ancestry after a ren
   const contexts = titleContexts(sections, 'Livre', 'Sans titre');
   expect([contexts.get('a'), contexts.get('b'), contexts.get('c')]).toEqual(['Nord › Veille', 'Sud › Veille', undefined]);
   expect(titleContexts(sections.map(s => s.id === 'n' ? { ...s, title: 'Ouest' } : s), 'Livre', 'Sans titre').get('a')).toBe('Ouest › Veille');
+});
+
+it('matches accents and ligatures, preserves the displayed title and keeps focus after clearing', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement('div'), panel = document.createElement('div');
+  document.body.append(host, panel);
+  const root = createRoot(host), action = vi.fn(), onClose = vi.fn();
+  try {
+    await act(async () => root.render(
+      <Palette
+        commands={[
+          { id: 'one', label: 'Au cœur de l’été', action },
+          { id: 'two', label: 'Scène', context: 'Cœur de l’été', action },
+        ]}
+        open textSearch initialQuery="/coeur de l'ete"
+        onOpen={() => {}} onClose={onClose} searchScope="project"
+        onTextSearch={() => {}} onNextMatch={() => {}} panel={panel}
+      />,
+    ));
+    const input = panel.querySelector('input')!;
+    expect([...panel.querySelectorAll('[role=option] mark')].map(m => m.textContent))
+      .toEqual(['cœur de l’été', 'Cœur de l’été']);
+    await act(async () => input.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, isComposing: true, key: 'Enter' }),
+    ));
+    expect(action).not.toHaveBeenCalled();
+    const clear = panel.querySelector<HTMLButtonElement>('[aria-label="Effacer la recherche"]')!;
+    clear.focus();
+    await act(async () => clear.click());
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(panel.querySelector('[role=listbox]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    panel.remove();
+  }
 });

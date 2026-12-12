@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Merge, Plus, Trash2 } from 'lucide-react';
 import type { Project } from '../contracts/project';
 import type { SmartTag, TagOperation } from '../contracts/smartTags';
-import { WorkspaceScreen } from '../components/WorkspaceScreen';
+import { WorkspaceScreen, useWorkspaceDetail } from '../components/WorkspaceScreen';
 import { t, localizeMessage, useLocale } from '../i18n';
 import { nextTagColor, tagUsageCounts } from './model';
 import { TagPropertyEditor } from './TagPropertyEditor';
@@ -27,6 +28,20 @@ export function TagManager({
     [target, setTarget] = useState(''),
     [assignSection, setAssignSection] = useState('');
   const [removal, setRemoval] = useState(false);
+  const details = useWorkspaceDetail<HTMLElement>(draft?.id);
+  const maintenanceButton = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  const cancelRemoval = () => {
+    returning.current = true;
+    setTarget('');
+    setRemoval(false);
+  };
+  useLayoutEffect(() => {
+    if (returning.current) {
+      returning.current = false;
+      maintenanceButton.current?.focus();
+    }
+  }, [removal]);
   const tags = project.smartTags ?? [];
   const all = useMemo(() => [...project.sections, ...(project.trash ?? [])], [project]);
   const usageCounts = useMemo(() => tagUsageCounts(all), [all]);
@@ -108,6 +123,7 @@ export function TagManager({
                 setRemoval(false);
               }}
             >
+              <Plus size={15} aria-hidden="true" />
               {t('Nouveau tag')}
             </button>
           </div>
@@ -164,7 +180,7 @@ export function TagManager({
             )}
           </p>
         </aside>
-        <section className="tag-details" aria-label={t('Administration du smart-tag')}>
+        <section ref={details} className="tag-details" aria-label={t('Administration du smart-tag')}>
           {!draft ? (
             <div className="tag-manager-empty">
               <h2>{tags.length ? t('Sélectionnez un smart-tag') : t('Aucun smart-tag')}</h2>
@@ -177,10 +193,11 @@ export function TagManager({
           ) : (
             <>
               <div className="tag-detail-heading">
-                <h2 style={{ color: draft.color }}>#{draft.name || t('Nouveau tag')}</h2>
+                <h2 style={{ '--tag-color': draft.color } as React.CSSProperties}>#{draft.name || t('Nouveau tag')}</h2>
                 {tags.some((tag) => tag.id === draft.id) && onFilter && (
                   <button disabled={busy} onClick={() => onFilter(draft.id)}>
                     {t('Voir les passages dans le texte')}
+                    <ArrowRight size={14} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -220,12 +237,15 @@ export function TagManager({
                   </label>
                   <label>
                     {t('Couleur')}
-                    <input
-                      type="color"
-                      disabled={busy}
-                      value={draft.color}
-                      onChange={(e) => setDraft({ ...draft, color: e.target.value })}
-                    />
+                    <span className="tag-swatch">
+                      <input
+                        type="color"
+                        disabled={busy}
+                        value={draft.color}
+                        onChange={(e) => setDraft({ ...draft, color: e.target.value })}
+                      />
+                      <span aria-hidden="true">{draft.color.toUpperCase()}</span>
+                    </span>
                   </label>
                 </div>
                 <TagPropertyEditor
@@ -314,10 +334,20 @@ export function TagManager({
                           });
                       }}
                     >
+                      <Plus size={14} aria-hidden="true" />
                       {t('Affecter')}
                     </button>
                   </div>
-                  <section className="tag-maintenance">
+                  <section
+                    className="tag-maintenance"
+                    onKeyDown={(event) => {
+                      if (!removal || busy || event.key !== 'Escape' || event.defaultPrevented ||
+                        event.nativeEvent.isComposing || event.target instanceof HTMLSelectElement) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      cancelRemoval();
+                    }}
+                  >
                     <h3>{t('Fusion et suppression')}</h3>
                     <p className="hint">
                       {t(
@@ -325,13 +355,16 @@ export function TagManager({
                       )}
                     </p>
                     {!removal ? (
-                      <button disabled={busy} onClick={() => setRemoval(true)}>
+                      <button ref={maintenanceButton} disabled={busy} onClick={() => setRemoval(true)}>
+                        <Merge size={14} aria-hidden="true" />
                         {t('Fusionner ou supprimer ce tag')}
                       </button>
                     ) : (
                       <>
                         <p>
-                          {t('{0} affectations directes', { 0: references.length })} · #{draft.name}
+                          {references.length === 1
+                            ? t('1 affectation directe')
+                            : t('{0} affectations directes', { 0: references.length })} · #{draft.name}
                         </p>
                         <label>
                           {t('Fusionner vers')}
@@ -351,13 +384,15 @@ export function TagManager({
                           </select>
                         </label>
                         <div className="dialog-actions">
-                          <button disabled={busy} onClick={() => setRemoval(false)}>
+                          <button autoFocus disabled={busy} onClick={cancelRemoval}>
                             {t('Annuler')}
                           </button>
                           <button
                             disabled={busy}
+                            className="tag-delete"
                             onClick={() => void run({ action: 'delete', id: draft.id })}
                           >
+                            <Trash2 size={14} aria-hidden="true" />
                             {t('Supprimer ce smart-tag')}
                           </button>
                           <button

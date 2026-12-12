@@ -3,6 +3,18 @@
     "With this option off, each name has a thin underline in its type’s color.",
     "Al desactivar esta opción, cada nombre se subraya con una línea fina del color de su tipo."
   ],
+  "Effacer la recherche": [
+    "Clear search",
+    "Borrar búsqueda"
+  ],
+  "Occurrence précédente": [
+    "Previous match",
+    "Coincidencia anterior"
+  ],
+  "Occurrence suivante": [
+    "Next match",
+    "Coincidencia siguiente"
+  ],
   "{0} sur {1} dans cette scène": [
     "{0} of {1} in this scene",
     "{0} de {1} en esta escena"
@@ -250,6 +262,10 @@
   "Référence de recherche invalide.": [
     "Invalid search reference.",
     "Referencia de búsqueda inválida."
+  ],
+  "Espace": [
+    "Space",
+    "Espacio"
   ],
   "Raccourci : {0}": [
     "Shortcut: {0}",

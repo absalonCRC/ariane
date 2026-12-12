@@ -1,5 +1,5 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--ui);
   color: var(--theme-ink, #262626);
   background: var(--theme-paper, #fff);
   font-synthesis: none;
@@ -12,9 +12,10 @@
   --writing-serif: var(--literary);
   --writing-sans: 'Figtree', sans-serif;
   --writing-mono: 'Source Code Pro', monospace;
-  --ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ui: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --writing-size: 23px;
   --window-title-top: 12px;
+  --window-control-height: 32px;
   --sidebar-width: 285px;
   --sidebar-panel-inset: 12px;
   --sidebar-panel-width: calc(var(--sidebar-width) - 2 * var(--sidebar-panel-inset));
@@ -85,7 +86,8 @@ button {
   padding: 8px 11px;
   transition: background 0.16s;
   color: var(--theme-secondary, #555);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -191,10 +193,15 @@ svg {
   stroke-width: 1.45;
   flex-shrink: 0;
 }
+svg.lucide {
+  stroke-width: 1.6;
+}
 .primary {
   background: var(--theme-ink, #2c2c2c) !important;
   color: var(--theme-paper, white) !important;
   padding: 10px 17px;
+  font-weight: 600;
+  box-shadow: var(--control-shadow);
 }
 .primary:hover:enabled {
   background: color-mix(in srgb, var(--theme-ink) 86%, var(--theme-paper)) !important;
@@ -219,8 +226,8 @@ svg {
 .floating {
   background: var(--theme-paper, #fff);
   border: 1px solid var(--theme-hover, #e9e9e9);
-  box-shadow: 0 8px 35px #00000008;
-  border-radius: 7px;
+  box-shadow: var(--panel-shadow);
+  border-radius: var(--suggestion-card-radius);
 }
 .panel-top {
   display: flex;

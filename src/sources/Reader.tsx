@@ -4,8 +4,9 @@ import { SourceOccurrences } from './SourceOccurrences';
 import type { SourceOccurrence } from './occurrences';
 import type { Section } from '../contracts/project';
 import { useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
+import { BookOpen, X } from 'lucide-react';
 import { ProgressiveMarkdown } from './ProgressiveMarkdown';
+import { sourceFields } from './sourceFields';
 import type { Source } from '../contracts/sources';
 import type { DocumentPosition } from '../contracts/writingSession';
 import { DocumentViewer } from './DocumentViewer';
@@ -56,13 +57,8 @@ export function Reader({
   const openMenu = useContextMenu();
   const panel = useRef<HTMLElement>(null);
   usePanelFocus(panel, true);
-  const fields = Object.entries(s.fields || {}).filter(
-    ([key, value]) =>
-      !['nom', 'title', 'titre', 'type', 'alias', 'aliases'].includes(key.toLocaleLowerCase()) &&
-      value !== null &&
-      value !== '' &&
-      (!Array.isArray(value) || value.length > 0) &&
-      !s.enrichment?.fields.some((f) => f.field === key && f.status === 'derived'),
+  const fields = sourceFields(s).filter(
+    ([key]) => !s.enrichment?.fields.some((f) => f.field === key && f.status === 'derived'),
   );
   const excerpt = useRef<HTMLQuoteElement>(null);
   useEffect(() => {
@@ -79,7 +75,7 @@ export function Reader({
           onClose();
         }
       }}
-      className={binary ? 'reader document-reader' : 'reader'}
+      className={binary ? 'reader document-reader' : 'reader source-reader'}
       aria-label={t('Source complète')}
       onContextMenu={(event) => {
         if ((event.target as HTMLElement).closest('input, textarea, select, iframe, img')) return;
@@ -88,7 +84,10 @@ export function Reader({
       }}
     >
       <div className="panel-top">
-        <span>{t('Source complète')}</span>
+        <span>
+          {!binary && <BookOpen size={15} aria-hidden="true" />}
+          {t('Source complète')}
+        </span>
         <button className="icon-button" aria-label={t('Fermer la source')} onClick={onClose}>
           <X size={16} />
         </button>
@@ -115,7 +114,7 @@ export function Reader({
           />
         ) : (
           <div className="read-prose">
-            <ProgressiveMarkdown text={s.text} excerpt={s.selectedExcerpt} />
+            <ProgressiveMarkdown text={s.text} excerpt={s.selectedExcerpt} title={s.title} />
           </div>
         )}
         {fields.length > 0 && (

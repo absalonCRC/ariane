@@ -1,4 +1,8 @@
 {
+  "Commencez à écrire…": [
+    "Start writing…",
+    "Empieza a escribir…"
+  ],
   "{0} · sélection mixte": [
     "{0} · mixed selection",
     "{0} · selección mixta"
@@ -398,6 +402,10 @@
   "Lire la note de source": [
     "Read source note",
     "Leer la nota de la fuente"
+  ],
+  "Replier la note de source": [
+    "Collapse source note",
+    "Contraer la nota de la fuente"
   ],
   "Image": [
     "Image",

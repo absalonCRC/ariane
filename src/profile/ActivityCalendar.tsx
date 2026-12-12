@@ -2,7 +2,13 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { localeTag, t, useLocale } from '../i18n';
 import { calendarDays, localDay, type WritingActivityStore } from './writingActivity';
 
-export function ActivityCalendar({ activity, goalProgress }: { activity: WritingActivityStore; goalProgress?: string }) {
+export function ActivityCalendar({
+  activity,
+  goalProgress,
+}: {
+  activity: WritingActivityStore;
+  goalProgress?: string;
+}) {
   useLocale();
   const data = useSyncExternalStore(activity.subscribe, activity.snapshot, activity.snapshot);
   const today = localDay(new Date()),
@@ -132,6 +138,7 @@ export function ActivityCalendar({ activity, goalProgress }: { activity: Writing
                   data-untracked={day < data.startedOn || day > today || undefined}
                   title={`${dateLabel(day)} · ${description(day)}`}
                   aria-label={`${dateLabel(day)} · ${description(day)}`}
+                  aria-current={day === today ? 'date' : undefined}
                   aria-pressed={day === selected}
                   tabIndex={day === selected ? 0 : -1}
                   onFocus={() => setSelected(day)}
@@ -172,17 +179,20 @@ export function ActivityCalendar({ activity, goalProgress }: { activity: Writing
           <span>{t('Plus')}</span>
         </div>
       </div>
-      <p className="calendar-explanation">
-        {t(
-          'Suivi local depuis le {0}, dans tous vos projets sur cet appareil. Les suppressions et annulations corrigent le total du jour ; les jours de réécriture restent actifs.',
-          { 0: dateLabel(data.startedOn) },
-        )}
-      </p>
-      <p className="calendar-explanation">
-        {t(
-          'Les jours antérieurs ne sont pas mesurés. Les imports, restaurations et captures rapides ne sont pas comptés.',
-        )}
-      </p>
+      <details className="calendar-help">
+        <summary>{t('Comment l’activité est-elle calculée ?')}</summary>
+        <p className="calendar-explanation">
+          {t(
+            'Suivi local depuis le {0} pour tous vos projets sur cet appareil. Les suppressions et les annulations ajustent le total du jour. Les jours de réécriture comptent aussi.',
+            { 0: dateLabel(data.startedOn) },
+          )}
+        </p>
+        <p className="calendar-explanation">
+          {t(
+            'Les jours antérieurs ne sont pas mesurés. Les imports, restaurations et captures rapides ne sont pas comptés.',
+          )}
+        </p>
+      </details>
     </section>
   );
 }

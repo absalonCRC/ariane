@@ -129,7 +129,7 @@ it('keeps stored status values and note citation identifiers independent of the 
     save = vi.fn();
   try {
     await act(async () =>
-      root.render(<Preparation section={section} onSave={save} onClose={vi.fn()} />),
+      root.render(<Preparation projectPath="test" section={section} onSave={save} onClose={vi.fn()} />),
     );
     const select = host.querySelector('select')!;
     expect(select.value).toBe('Brouillon');

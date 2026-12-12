@@ -5,9 +5,15 @@ import type { CSSProperties } from 'react';
 import { descendants, hasChapterAncestor } from '../tree';
 import { type MenuAction } from '../../components/ContextMenu';
 import {
+  ArchiveRestore,
+  FolderInput,
+  Merge,
+  NotebookPen,
   ChevronRight,
   ChevronDown,
   FileText,
+  File,
+  Bookmark,
   Folder,
   BookOpen,
   Plus,
@@ -71,7 +77,10 @@ export function BinderRow({
   } = controller;
 
   const { section: s, depth } = rows[index];
+  const current = !p.continuous && !trash && p.active === s.id;
   const branch = branches[index];
+  // The disclosure is centered in the 24px gutter immediately before the icon.
+  const guideX = rowInset - 12;
   const count = inclusion.get(s.id) ?? { total: 0, included: 0 };
   const fullyIncluded = count.total > 0 && count.included === count.total;
   const mixed = count.included > 0 && !fullyIncluded;
@@ -84,22 +93,18 @@ export function BinderRow({
       {branch.guides.map(
         (continues, level) =>
           continues && (
-            <span
-              key={level}
-              className="tree-guide"
-              style={{ left: rowInset + 12 + level * indent }}
-            />
+            <span key={level} className="tree-guide" style={{ left: guideX + level * indent }} />
           ),
       )}
       {depth > 0 && (
         <span
           className="tree-connector"
           data-last={branch.isLast}
-          style={{ left: rowInset + 12 + (depth - 1) * indent, width: indent }}
+          style={{ left: guideX + (depth - 1) * indent, width: indent + 12 }}
         />
       )}
       {branch.hasChildren && (
-        <span className="tree-stem" style={{ left: rowInset + 12 + depth * indent }} />
+        <span className="tree-stem" style={{ left: guideX + depth * indent }} />
       )}
     </span>
   );
@@ -129,7 +134,6 @@ export function BinderRow({
         >
           <Eye size={14} />
         </span>
-        <span className="disclose-spacer" aria-hidden="true" />
         <span className="creation-marker" aria-hidden="true">
           {s.kind === 'scene' ? (
             <FileText size={12} />
@@ -206,7 +210,11 @@ export function BinderRow({
             run: () => beginRename(s),
           });
         if (p.onPrepare && !trash && ids.length === 1)
-          actions.push({ label: t('Préparer cette section'), run: () => p.onPrepare!(s.id) });
+          actions.push({
+            label: t('Préparer cette section'),
+            icon: NotebookPen,
+            run: () => p.onPrepare!(s.id),
+          });
         if (p.onManuscriptOperation && !trash && s.kind === 'scene' && ids.length === 1) {
           const siblings = p.project.sections.filter(
             (item) => item.kind === 'scene' && item.parent === s.parent && item.role === s.role,
@@ -215,6 +223,7 @@ export function BinderRow({
           if (next)
             actions.push({
               label: t('Réunir avec « {0} »', { 0: next.title || t('Sans titre') }),
+              icon: Merge,
               run: () =>
                 void p.onManuscriptOperation!({
                   action: 'join',
@@ -235,17 +244,31 @@ export function BinderRow({
                 return next;
               }),
           });
+        const scenes =
+          !trash && p.onOperation
+            ? ids
+                .flatMap((id) => descendants(p.project.sections, id))
+                .filter((item) => item.kind === 'scene')
+            : [];
+        const included = scenes.every((scene) => scene.included !== false);
         openMenu(event, {
-          title: s.title,
+          title: s.title || t('Sans titre'),
           detail: { scene: t('Scène'), chapter: t('Chapitre'), folder: t('Section') }[s.kind],
           groups: [
             actions,
             p.onOperation
               ? trash
-                ? [{ label: t('Restaurer'), run: () => run({ action: 'restore', ids }) }]
+                ? [
+                    {
+                      label: t('Restaurer'),
+                      icon: ArchiveRestore,
+                      run: () => run({ action: 'restore', ids }),
+                    },
+                  ]
                 : [
                     {
                       label: t('Déplacer vers…'),
+                      icon: FolderInput,
                       run: () => {
                         setDestination(ids);
                         setDestinationValue('root:' + role);
@@ -259,6 +282,7 @@ export function BinderRow({
                     {
                       label: t('Mettre à la corbeille'),
                       icon: Trash2,
+                      tone: 'danger',
                       run: () => run({ action: 'trash', ids }),
                     },
                   ]
@@ -274,32 +298,18 @@ export function BinderRow({
                     },
                   ]
               : [],
-            !trash &&
-            p.onOperation &&
-            ids.some((id) =>
-              descendants(p.project.sections, id).some((item) => item.kind === 'scene'),
-            )
+            scenes.length
               ? [
                   {
-                    label: ids
-                      .flatMap((id) => descendants(p.project.sections, id))
-                      .filter((item) => item.kind === 'scene')
-                      .every((item) => item.included !== false)
+                    icon: included ? EyeOff : Eye,
+                    label: included
                       ? s.kind === 'scene'
                         ? t('Exclure du manuscrit')
                         : t('Exclure les textes du manuscrit')
                       : s.kind === 'scene'
                         ? t('Inclure dans le manuscrit')
                         : t('Inclure les textes dans le manuscrit'),
-                    run: () =>
-                      run({
-                        action: 'include',
-                        ids,
-                        included: !ids
-                          .flatMap((id) => descendants(p.project.sections, id))
-                          .filter((item) => item.kind === 'scene')
-                          .every((item) => item.included !== false),
-                      }),
+                    run: () => run({ action: 'include', ids, included: !included }),
                   },
                 ]
               : [],
@@ -318,14 +328,16 @@ export function BinderRow({
       onFocus={() => setFocused(s.id)}
       className={
         'tree-row ' +
-        (picked.length > 1 && picked.includes(s.id) ? 'selected ' : '') +
+        ((trash || picked.length > 1) && picked.includes(s.id) ? 'selected ' : '') +
         (drop?.id === s.id ? 'drop-' + drop.placement : '')
       }
       data-selected={picked.includes(s.id)}
-      data-active={p.active === s.id && !trash}
-      data-active-within={collapsed.has(s.id) && activeAncestors.has(s.id) && !trash}
+      data-active={current}
+      data-active-within={
+        !p.continuous && collapsed.has(s.id) && activeAncestors.has(s.id) && !trash
+      }
       data-excluded={s.included === false}
-      title={s.title + (s.included === false ? ' · Hors manuscrit' : '')}
+      title={s.title + (s.included === false ? ' · ' + t('Hors manuscrit') : '')}
       style={
         {
           '--tree-indent': `${rowInset + depth * indent}px`,
@@ -398,35 +410,7 @@ export function BinderRow({
       }}
     >
       {guides}
-      {!trash && (
-        <button
-          className="tree-inclusion"
-          disabled={p.busy || !p.onOperation || !count.total}
-          aria-label={toggleLabel}
-          data-hint={
-            mixed
-              ? t('En partie dans le manuscrit')
-              : fullyIncluded
-                ? t('Inclus dans le manuscrit et l’export')
-                : t('Texte de travail · hors manuscrit')
-          }
-          aria-description={
-            mixed
-              ? t('En partie dans le manuscrit')
-              : fullyIncluded
-                ? t('Inclus dans le manuscrit et l’export')
-                : t('Texte de travail · hors manuscrit')
-          }
-          aria-pressed={mixed ? 'mixed' : fullyIncluded}
-          onClick={(event) => {
-            event.stopPropagation();
-            void run({ action: 'include', ids: [s.id], included: !fullyIncluded });
-          }}
-        >
-          {count.included ? <Eye size={14} /> : <EyeOff size={14} />}
-        </button>
-      )}
-      {s.kind !== 'scene' ? (
+      {s.kind !== 'scene' && (
         <button
           className="disclose"
           aria-label={
@@ -444,8 +428,6 @@ export function BinderRow({
         >
           <ChevronRight size={12} style={{ rotate: collapsed.has(s.id) ? '0deg' : '90deg' }} />
         </button>
-      ) : (
-        <span className="disclose-spacer" aria-hidden="true" />
       )}
       <span
         className="tree-type-icon"
@@ -456,8 +438,12 @@ export function BinderRow({
           <BookOpen size={14} />
         ) : s.kind === 'folder' ? (
           <Folder size={14} />
-        ) : (
+        ) : current ? (
+          <Bookmark size={15} fill="currentColor" />
+        ) : s.text ? (
           <FileText size={14} />
+        ) : (
+          <File size={14} />
         )}
       </span>
       {renaming === s.id ? (
@@ -485,14 +471,16 @@ export function BinderRow({
       ) : (
         <button
           className="tree-title"
+          title={trash ? undefined : ''}
           aria-describedby={preview.current?.id === s.id ? 'binder-page-preview' : undefined}
           onPointerEnter={(event) => {
             if (!trash && !drag.length && event.pointerType !== 'touch' && !event.buttons)
               preview.enter(s.id, event.currentTarget);
           }}
           onPointerLeave={preview.leave}
-          aria-current={p.active === s.id ? 'page' : undefined}
-          aria-label={`${{ folder: t('Section'), chapter: t('Chapitre'), scene: t('Scène') }[s.kind]} : ${s.title || t('Sans titre')}${s.included === false ? ' · Hors manuscrit' : ''}`}
+          aria-current={current ? 'page' : undefined}
+          aria-pressed={trash ? picked.includes(s.id) : undefined}
+          aria-label={`${{ folder: t('Section'), chapter: t('Chapitre'), scene: t('Scène') }[s.kind]} : ${s.title || t('Sans titre')}${s.included === false ? ' · ' + t('Hors manuscrit') : ''}`}
           onClick={(e) => choose(s.id, e)}
         >
           {drop?.id === s.id && <strong className="tree-drop-prefix">{dropPrefix} </strong>}
@@ -510,6 +498,34 @@ export function BinderRow({
           }
         >
           <Plus size={12} />
+        </button>
+      )}
+      {!trash && (
+        <button
+          className="tree-inclusion"
+          disabled={p.busy || !p.onOperation || !count.total}
+          aria-label={toggleLabel}
+          data-hint={
+            mixed
+              ? t('En partie dans le manuscrit')
+              : fullyIncluded
+                ? t('Inclus dans le manuscrit et l’export')
+                : t('Texte de travail · hors manuscrit')
+          }
+          aria-description={
+            mixed
+              ? t('En partie dans le manuscrit')
+              : fullyIncluded
+                ? t('Inclus dans le manuscrit et l’export')
+                : t('Texte de travail · hors manuscrit')
+          }
+          aria-pressed={mixed ? 'mixed' : fullyIncluded}
+          onClick={(event) => {
+            event.stopPropagation();
+            void run({ action: 'include', ids: [s.id], included: !fullyIncluded });
+          }}
+        >
+          {count.included ? <Eye size={14} /> : <EyeOff size={14} />}
         </button>
       )}
     </div>

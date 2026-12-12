@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, Link2, Minus, Plus, Scan } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { DocumentAnchor, Region } from '../contracts/annotations';
@@ -49,7 +50,9 @@ export function DocumentViewer({
     [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [ready, setReady] = useState(false),
-    [area, setArea] = useState(source.kind === 'Image');
+    [defaultArea, setDefaultArea] = useState(source.kind === 'Image');
+  const [areaChoice, setAreaChoice] = useState<boolean>();
+  const area = areaChoice ?? defaultArea;
   const [selection, setSelection] = useState<DocumentAnchor | undefined>(reveal);
   const [drag, setDrag] = useState<Region | null>(null);
   const start = useRef<[number, number] | null>(null);
@@ -97,7 +100,7 @@ export function DocumentViewer({
     setReady(false);
   }, []);
   const painted = useCallback((text: boolean) => {
-    setArea(!text);
+    setDefaultArea(!text);
     setReady(true);
   }, []);
   useEffect(() => {
@@ -195,6 +198,7 @@ export function DocumentViewer({
     pendingRestore.current = undefined;
     setReady(false);
     setSelection(undefined);
+    setAreaChoice(undefined);
     setPage(p);
   }
   function changeZoom(delta: number) {
@@ -212,7 +216,7 @@ export function DocumentViewer({
               aria-label={t('Page précédente')}
               onClick={() => navigate(page - 1)}
             >
-              ‹
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <span>
               {page} / {pdf.numPages}
@@ -222,7 +226,7 @@ export function DocumentViewer({
               aria-label={t('Page suivante')}
               onClick={() => navigate(page + 1)}
             >
-              ›
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </>
         )}
@@ -231,18 +235,19 @@ export function DocumentViewer({
           aria-label={t('Réduire le zoom')}
           onClick={() => changeZoom(-0.25)}
         >
-          −
+          <Minus size={15} aria-hidden="true" />
         </button>
-        <span>{Math.round(zoom * 100)} %</span>
+        <span className="document-scale">{Math.round(zoom * 100)} %</span>
         <button
           disabled={zoom >= 3}
           aria-label={t('Augmenter le zoom')}
           onClick={() => changeZoom(0.25)}
         >
-          +
+          <Plus size={15} aria-hidden="true" />
         </button>
         {pdf && (
-          <button aria-pressed={area} onClick={() => setArea((v) => !v)}>
+          <button aria-pressed={area} onClick={() => setAreaChoice(!area)}>
+            <Scan size={15} aria-hidden="true" />
             {t('Zone')}
           </button>
         )}
@@ -376,6 +381,7 @@ export function DocumentViewer({
           }
         }}
       >
+        <Link2 size={15} aria-hidden="true" />
         {replacing ? t('Confirmer le nouveau lien') : t('Relier au passage du manuscrit')}
       </button>
     </section>

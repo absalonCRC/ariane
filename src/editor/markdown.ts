@@ -30,7 +30,7 @@ class FootnoteMarker extends WidgetType {
   ) {
     super();
   }
-  eq(other: FootnoteMarker) {
+  override eq(other: FootnoteMarker) {
     return (
       other.pos === this.pos &&
       other.expanded === this.expanded &&
@@ -45,10 +45,10 @@ class FootnoteMarker extends WidgetType {
     marker.textContent = '†';
     marker.dataset.tooltip = this.definition
       ? t('Référence de la source')
-      : t('Lire la note de source');
+      : t(this.expanded ? 'Replier la note de source' : 'Lire la note de source');
     if (!this.definition) {
       marker.setAttribute('role', 'button');
-      marker.setAttribute('aria-label', t('Lire la note de source'));
+      marker.setAttribute('aria-label', marker.dataset.tooltip);
       marker.tabIndex = 0;
       marker.setAttribute('aria-expanded', String(this.expanded));
       marker.dataset.footnoteAt = String(this.pos);
@@ -153,6 +153,7 @@ const inlineMarkdown = ViewPlugin.fromClass(
                 value: Decoration.line({ class: 'md-heading md-h' + name.slice(-1) }),
               });
             }
+            return true;
           },
         });
       }

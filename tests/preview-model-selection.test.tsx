@@ -33,19 +33,39 @@ afterEach(async () => {
 const render = (page: ReactNode) =>
   act(async () => root.render(<RuntimeModelsProvider>{page}</RuntimeModelsProvider>));
 
+it('keeps the name when returning through the home screen and restores focus on re-entry', async () => {
+  await render(<Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />);
+  expect(host.querySelector('.project-setup')).toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>('.welcome-actions .primary')!.click());
+  const name = () => host.querySelector<HTMLInputElement>('.setup-name input')!;
+  expect(name()).toBeInstanceOf(HTMLInputElement);
+  expect(document.activeElement).toBe(name());
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name(), 'Le port');
+    name().dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => host.querySelector<HTMLButtonElement>('.workspace-return')!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>('.welcome-actions .primary')!.click());
+  expect(name().value).toBe('Le port');
+  expect(document.activeElement).toBe(name());
+  expect(host.querySelector<HTMLDetailsElement>('.setup-models')!.open).toBe(false);
+});
+
 it('shows which optional models are available on Mac when starting a first project in the browser', async () => {
   const request = vi.spyOn(platform, 'request');
   await render(<Welcome onOpen={vi.fn()} onOpenExisting={vi.fn()} onError={vi.fn()} />);
   await act(async () => host.querySelector<HTMLButtonElement>('.welcome-actions .primary')!.click());
 
   const disclosure = host.querySelector<HTMLDetailsElement>('.setup-models');
+  expect(disclosure?.open).toBe(false);
+  await act(async () => disclosure!.querySelector('summary')!.click());
   expect(disclosure?.open).toBe(true);
   expect(disclosure?.textContent).toContain('application macOS');
   expect(disclosure?.textContent).toContain('Parakeet');
   expect(disclosure?.textContent).toContain('LanguageTool');
   expect(disclosure?.querySelector('.model-demo')).toBeNull();
   expect(disclosure?.querySelector('.model-action')).toBeNull();
-  expect(request.mock.calls).toEqual([['projects']]);
+  expect(request).not.toHaveBeenCalled();
 });
 
 it('offers the same model catalogue in browser settings without sending an install request', async () => {

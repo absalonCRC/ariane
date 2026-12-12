@@ -64,7 +64,7 @@ export function sourceOccurrencePage(
       (names.length ? `|(?<![\\p{L}\\p{N}_])(?:${names.join('|')})(?![\\p{L}\\p{N}_])` : ''),
     'giu',
   );
-  const results: SourceOccurrence[] = [];
+  const results: (SourceOccurrence & { excerptOffset: number })[] = [];
   for (const section of ordered(sections)) {
     if (section.trashed) continue;
     for (const match of searchableText(section.text).matchAll(pattern)) {
@@ -73,6 +73,9 @@ export function sourceOccurrencePage(
       const kind = match[0].startsWith('[@') || match[0].startsWith('[^') ? 'reference' : 'mention';
       if (++counts[kind] > limits[kind]) continue;
       const matched = section.text.slice(from, to);
+      // Repeated names can share the same excerpt. Keep the offset of this match
+      // in the compact preview separate from its UTF-16 position in the editor.
+      const before = (from > 55 ? '…' : '') + section.text.slice(Math.max(0, from - 55), from);
       results.push({
         key: `${section.id}:${from}`,
         section: section.id,
@@ -81,9 +84,9 @@ export function sourceOccurrencePage(
         to,
         matched,
         kind,
+        excerptOffset: before.replace(/\s+/g, ' ').length,
         excerpt:
-          (from > 55 ? '…' : '') +
-          section.text.slice(Math.max(0, from - 55), to + 90).replace(/\s+/g, ' ') +
+          (before + section.text.slice(from, to + 90)).replace(/\s+/g, ' ') +
           (to + 90 < section.text.length ? '…' : ''),
       });
     }

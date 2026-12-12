@@ -218,7 +218,7 @@ export function Library({
           </button>
         )}
         {owned && (
-          <button disabled={busy} onClick={() => setAdding((v) => !v)}>
+          <button disabled={busy} aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
             <Plus size={14} /> {t('Nouvelle fiche')}
           </button>
         )}

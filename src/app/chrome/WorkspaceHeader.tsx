@@ -1,8 +1,12 @@
+import { projectMenuIcons } from '../commands/icons';
+import { ariaShortcut } from '../../i18n/shortcut';
 import type { Command } from '../Palette';
 import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { t } from '../../i18n';
-import { MoreHorizontal, Focus, Minimize2 } from 'lucide-react';
+import { Focus, Minimize2, MoreHorizontal } from 'lucide-react';
+import { useDisclosureKeys } from '../../components/useDisclosureKeys';
 import { ArianeWordmark } from '../../components/ArianeWordmark';
+
 interface Props {
   libraryBusy: boolean;
   binder: boolean;
@@ -25,7 +29,9 @@ export function WorkspaceHeader({
   setMenu,
   commands,
 }: Props) {
+  const focusCommand = commands.find((command) => command.id === 'focus');
   const menuTrigger = useRef<HTMLButtonElement>(null);
+  const navigate = useDisclosureKeys(menuTrigger, menu, setMenu);
   function closeMenu() {
     menuTrigger.current?.focus({ preventScroll: true });
     setMenu(false);
@@ -39,7 +45,7 @@ export function WorkspaceHeader({
             className="focus-mode-trigger"
             aria-label={immersiveFocus ? t('Quitter le mode focus') : t('Activer le mode focus')}
             aria-pressed={!!immersiveFocus}
-            aria-keyshortcuts="Meta+Shift+F"
+            aria-keyshortcuts={ariaShortcut(focusCommand?.shortcut)}
             onClick={onToggleFocus}
           >
             {immersiveFocus ? (
@@ -52,7 +58,12 @@ export function WorkspaceHeader({
         <div
           className="menu-control"
           data-open={menu}
+          onBlur={(event) => {
+            if (menu && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+              setMenu(false);
+          }}
           onKeyDown={(event) => {
+            navigate(event);
             if (menu && event.key === 'Escape') {
               event.preventDefault();
               event.stopPropagation();
@@ -77,23 +88,24 @@ export function WorkspaceHeader({
             aria-hidden={!menu}
             inert={!menu}
           >
-            {commands
-              .filter((c) =>
-                ['export', 'sources', 'history', 'new-project', 'open-project'].includes(
-                  c.id ?? '',
-                ),
-              )
-              .map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => {
-                    closeMenu();
-                    c.action();
-                  }}
-                >
-                  {c.label}
-                </button>
-              ))}
+            {commands.map((c) => {
+              const Icon = projectMenuIcons.get(c.id);
+              return (
+                Icon && (
+                  <button
+                    key={c.id}
+                    onClick={() => {
+                      closeMenu();
+                      c.action();
+                    }}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    {c.label}
+                    {c.shortcut && <kbd aria-hidden="true">{c.detail}</kbd>}
+                  </button>
+                )
+              );
+            })}
           </nav>
         </div>
       </div>

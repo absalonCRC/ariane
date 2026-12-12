@@ -1,4 +1,5 @@
 import type { WritingAidCommand } from '../../editor/WritingAidDialog';
+import { shortcutLabel } from '../../i18n/shortcut';
 import {
   availableCommands,
   useShortcuts,
@@ -254,7 +255,10 @@ export function useWorkspaceCommands({
     ...(p ? [{ id: 'commands', label: t('Commandes'), action: () => setPalette('commands') }] : []),
   );
   for (const c of commands)
-    if (Object.hasOwn(bindings, c.id)) c.detail = bindings[c.id] ?? undefined;
+    if (Object.hasOwn(bindings, c.id)) {
+      c.shortcut = bindings[c.id] ?? undefined;
+      c.detail = c.shortcut ? shortcutLabel(c.shortcut) : undefined;
+    }
   const keyboardCommands = useRef(commands);
   keyboardCommands.current = commands;
   useLayoutEffect(() => {

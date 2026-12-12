@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import type { Project } from '../src/contracts/project';
+import { taggedPassages } from '../src/tags/passages';
 import { TagFilterView } from '../src/tags/TagFilterView';
 it('shows all pages in text or table mode with inherited, default and linked properties', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -67,10 +68,10 @@ it('shows all pages in text or table mode with inherited, default and linked pro
     host = document.createElement('div'),
     root = createRoot(host);
   document.body.append(host);
-  const render = (mode: 'text' | 'table') => (
+  const render = (mode: 'text' | 'table', project = p) => (
     <TagFilterView
-      project={p}
-      tag={tag}
+      project={project}
+      filter={{ kind: 'tag', tag, passages: taggedPassages(project, tag.id) }}
       mode={mode}
       onClose={() => {}}
       onOpen={open}
@@ -86,6 +87,9 @@ it('shows all pages in text or table mode with inherited, default and linked pro
     await act(async () => root.render(render('table')));
     expect(host.querySelectorAll('tbody tr')).toHaveLength(3);
     expect(host.querySelector('thead')?.textContent).toContain('Résumé');
+    expect(host.querySelector('th')?.textContent).toBe('Passage');
+    expect(host.querySelector('tbody')?.textContent?.match(/Première page/g)).toHaveLength(1);
+    expect(host.querySelector('tbody')?.textContent).toContain('Deuxième page');
     expect(host.querySelector('tbody')?.textContent).toContain('Hérité');
     expect(host.querySelector('tbody tr:last-child')?.textContent).toContain('À préciser');
     await act(async () =>
@@ -98,7 +102,36 @@ it('shows all pages in text or table mode with inherited, default and linked pro
     expect(open).toHaveBeenCalledWith(
       expect.objectContaining({ section: 'Deuxième page', node: 'c' }),
     );
+    await act(async () =>
+      root.render(
+        <TagFilterView
+          project={p}
+          filter={{ kind: 'query', label: '#histoire', name: 'Mes extraits', passages: [] }}
+          onOpen={open}
+          onClose={() => {}}
+          onRelation={relation}
+          onTag={() => {}}
+        />,
+      ),
+    );
+    expect(host.querySelector('h1')?.textContent).toBe('Mes extraits');
+    expect(host.textContent).toContain('Aucun passage ne correspond à cette recherche.');
+    expect(host.querySelector('.smart-tag')).toBeNull();
     expect(p).toEqual(original);
+
+    const draft = structuredClone(p);
+    draft.sections[1].text = ' \t ';
+    draft.sections[1].outline!.nodes[0].tagIds = [tag.id];
+    for (const mode of ['text', 'table'] as const) {
+      await act(async () => root.render(render(mode, draft)));
+      const button = host.querySelector<HTMLElement>(
+        '[aria-label="Ouvrir le passage original dans Deuxième page"]',
+      )!;
+      expect(button.textContent).toBe('Passage vide');
+      expect(button.getAttribute('aria-description')).toBe('Passage vide');
+      await act(async () => button.click());
+      expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ node: 'c', text: ' \t ' }));
+    }
   } finally {
     await act(async () => root.unmount());
     host.remove();

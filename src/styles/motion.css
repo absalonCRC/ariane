@@ -44,16 +44,13 @@ dialog.workspace-screen[open],
 .source-margin[data-phase='exit'],
 .source-group[data-phase='exit'] { animation-name: ariane-fade-out; }
 .state-content,
-.state-label,
 .empty-state,
-.inline-confirm,
 .index-report,
 .new-vault-entity,
 .enrichment-fields,
 .enrichment-passage,
 .export-result,
 .error-text { animation: ariane-fade-in var(--motion-standard) var(--motion-ease) both; }
-.state-label { display: inline-block; }
 button, summary, a {
   transition: background-color var(--motion-fast) var(--motion-ease),
     color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease),
@@ -80,10 +77,7 @@ input:not([type='range']), textarea, select {
 .outline-handle,
 .outline-handle::before { transition: opacity var(--motion-fast) ease-out, color var(--motion-fast) ease-out, background-color var(--motion-fast) ease-out, border-radius var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out; }
 .segmented button,
-.counter-choice,
-.compare-row,
-.search-result,
-.project-list-item { transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out; }
+.search-result { transition: background-color var(--motion-fast) ease-out, color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out; }
 .reader.memory-reader[data-view='resume'] { transition: top 260ms var(--motion-ease), bottom 260ms var(--motion-ease); }
 .resume-content .search-result { transition: padding 260ms var(--motion-ease), background-color var(--motion-fast) ease; }
 .resume-content .search-result strong { transition: font-size 260ms var(--motion-ease); }
@@ -125,6 +119,23 @@ input:not([type='range']), textarea, select {
 }
 
 .welcome-intro { animation: ariane-fade-in 150ms var(--motion-ease) both; }
-.index-strip progress::-webkit-progress-value { transition: width var(--motion-standard) var(--motion-ease); }
-.boot::after { content: ''; position: absolute; left: calc(50% - 36px); top: 50%; width: 72px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--theme-hover, #eee), var(--theme-quiet, #999), var(--theme-hover, #eee)); background-size: 200% 100%; animation: progress 1800ms linear infinite; }
+.boot .app-symbol {
+  top: 50%;
+  left: 50%;
+  translate: -50% -70%;
+  width: 66px;
+  height: auto;
+}
+.boot::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 34px);
+  top: calc(50% + 40px);
+  width: 68px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--theme-hover), var(--theme-accent), var(--theme-hover));
+  background-size: 200% 100%;
+  animation: progress 1800ms linear infinite;
+}
 @media (prefers-reduced-motion: reduce) { .boot::after { animation: none; } }

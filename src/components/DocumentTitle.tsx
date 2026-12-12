@@ -30,7 +30,9 @@ export function DocumentTitle({
         <span className="document-title-measure" aria-hidden="true">
           {value || t('Titre de la page')}
         </span>
-        <input
+        <textarea
+          rows={1}
+          aria-multiline={false}
           ref={draft.input}
           className="document-title"
           aria-label={t('Titre de la section')}
@@ -60,7 +62,13 @@ export function DocumentTitle({
                       ]
                     : []),
                   ...(tagInput?.showProperties && !readOnly
-                    ? [{ label: t('Propriétés du texte'), icon: List, run: tagInput.showProperties }]
+                    ? [
+                        {
+                          label: t('Propriétés du texte'),
+                          icon: List,
+                          run: tagInput.showProperties,
+                        },
+                      ]
                     : []),
                   ...(typeof navigator.clipboard?.writeText === 'function'
                     ? [
@@ -75,11 +83,24 @@ export function DocumentTitle({
               ],
             });
           }}
-          onChange={(e) => draft.change(e.target.value)}
+          onChange={(event) => {
+            // Soft wrap is visual only. Keep the former single-line paste and caret semantics.
+            const field = event.currentTarget;
+            const value = field.value.replace(/[\r\n]/g, '');
+            if (value !== field.value) {
+              const caret = field.value
+                .slice(0, field.selectionStart)
+                .replace(/[\r\n]/g, '').length;
+              field.value = value;
+              field.setSelectionRange(caret, caret);
+            }
+            draft.change(value);
+          }}
           onCompositionStart={() => draft.composition(true)}
           onCompositionEnd={() => draft.composition(false)}
           onBlur={draft.blur}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if (e.key === 'Escape') draft.dismiss();
             if (e.key === 'Enter') {
               e.preventDefault();

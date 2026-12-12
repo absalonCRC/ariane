@@ -1,3 +1,4 @@
+import { FolderOpen, Plus } from 'lucide-react';
 import { t, useLocale } from '../i18n';
 import { ImportProject } from '../project/ImportProject';
 import { ManuscriptDialog } from '../project/ManuscriptDialog';
@@ -83,13 +84,22 @@ export function WorkspaceDialogs({
           onOperation={async (operation) => {
             const context = workspace.editor.current?.context(),
               path = p.path;
-            const previous = operation.action === 'assign' && !operation.node
-              ? doc.ref.current?.sections.find((section) => section.id === operation.section)?.tagIds
-              : undefined;
+            const previous =
+              operation.action === 'assign' && !operation.node
+                ? doc.ref.current?.sections.find((section) => section.id === operation.section)
+                    ?.tagIds
+                : undefined;
             await doc.tagOperation(operation);
-            if (operation.action === 'assign' && !operation.node && doc.ref.current?.path === path) {
+            if (
+              operation.action === 'assign' &&
+              !operation.node &&
+              doc.ref.current?.path === path
+            ) {
               const tag = doc.ref.current.smartTags?.find(
-                (tag) => tag.properties?.length && operation.tagIds.includes(tag.id) && !previous?.includes(tag.id),
+                (tag) =>
+                  tag.properties?.length &&
+                  operation.tagIds.includes(tag.id) &&
+                  !previous?.includes(tag.id),
               );
               if (tag) {
                 close();
@@ -188,7 +198,8 @@ export function WorkspaceDialogs({
         {surface === 'prepare' && selected && (
           <Preparation
             onNoteActivity={workspace.activity.record}
-            key={selected.id}
+            projectPath={p.path}
+            key={JSON.stringify([p.path, selected.id])}
             section={selected}
             onClose={close}
             onSave={update}
@@ -209,31 +220,35 @@ export function WorkspaceDialogs({
       <Presence>
         {surface === 'projects' && (
           <Dialog key={p.path} title={t('Vos projets')} onClose={close}>
-            <button
-              onClick={() => {
-                close();
-                void doc.flush().then(() => setNewProject(true));
-              }}
-            >
-              {t('Créer un projet')}
-            </button>
-            {native && (
+            <div className="library-toolbar">
               <button
-                onClick={async () => {
-                  try {
-                    const path = await choosePath('open', {
-                      title: t('Ouvrir un projet ariane'),
-                    });
-                    if (typeof path === 'string') await workspace.openProject(path);
-                  } catch (e) {
-                    fail(e);
-                  }
+                onClick={() => {
+                  close();
+                  void doc.flush().then(() => setNewProject(true));
                 }}
               >
-                {t('Ouvrir un dossier…')}
+                <Plus size={16} aria-hidden="true" />
+                {t('Créer un projet')}
               </button>
-            )}
-            <ProjectCatalog onOpen={workspace.openProject} onError={fail} />
+              {native && (
+                <button
+                  onClick={async () => {
+                    try {
+                      const path = await choosePath('open', {
+                        title: t('Ouvrir un projet ariane'),
+                      });
+                      if (typeof path === 'string') await workspace.openProject(path);
+                    } catch (e) {
+                      fail(e);
+                    }
+                  }}
+                >
+                  <FolderOpen size={16} aria-hidden="true" />
+                  {t('Ouvrir un dossier…')}
+                </button>
+              )}
+            </div>
+            <ProjectCatalog currentPath={p.path} onOpen={workspace.openProject} onError={fail} />
           </Dialog>
         )}
       </Presence>

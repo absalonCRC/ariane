@@ -12,7 +12,7 @@ import type { ManuscriptLocation } from '../sources/occurrences';
 import type { ProjectController } from './useProject';
 import { localizeMessage, t, useLocale } from '../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { CheckCircle2, Pencil, RotateCcw, X } from 'lucide-react';
 import { request } from '../platform/client';
 import { annotationGroups, inspectAnchor } from './annotations';
 import { type Annotation } from '../contracts/annotations';
@@ -221,7 +221,9 @@ export function Annotations({
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
-          <button disabled={busy || !note.trim()}>{t('Ajouter l’annotation')}</button>
+          <button className="primary" disabled={busy || !note.trim()}>
+            {t('Ajouter l’annotation')}
+          </button>
         </form>
       )}
       {error && (
@@ -241,7 +243,7 @@ export function Annotations({
         <input type="checkbox" checked={resolved} onChange={(e) => setResolved(e.target.checked)} />
         {t('Afficher les annotations résolues')}
       </label>
-      {!items.some((a) => resolved || !a.done) && (
+      {!target && !items.some((a) => resolved || !a.done) && (
         <p className="hint">
           {items.length
             ? t('Tout est résolu.')
@@ -261,7 +263,7 @@ export function Annotations({
               const stacked = group.length > 1;
               const expanded = !stacked || front === a.id;
               return (
-                <article key={a.id} data-expanded={expanded}>
+                <article key={a.id} data-expanded={expanded} data-resolved={a.done}>
                   {stacked && (
                     <button
                       className="annotation-tab"
@@ -394,7 +396,10 @@ export function Annotations({
                               onChange={(e) => setEditNote(e.target.value)}
                             />
                           </label>
-                          <button disabled={busy || (!a.peer && !editNote.trim())}>
+                          <button
+                            className="primary"
+                            disabled={busy || (!a.peer && !editNote.trim())}
+                          >
                             {t('Enregistrer')}
                           </button>
                           <button type="button" onClick={() => setEditing(null)}>
@@ -403,18 +408,29 @@ export function Annotations({
                         </form>
                       ) : (
                         <>
-                          <p>{a.note}</p>
+                          <p className="annotation-body">{a.note}</p>
                           <button
+                            className="annotation-edit"
                             onClick={() => {
                               setEditing(a.id);
                               setEditNote(a.note);
                             }}
                           >
+                            <Pencil size={13} aria-hidden="true" />
                             {t('Modifier')}
                           </button>
                         </>
                       )}
-                      <button disabled={busy} onClick={() => void save(a)}>
+                      <button
+                        className="annotation-resolve"
+                        disabled={busy}
+                        onClick={() => void save(a)}
+                      >
+                        {a.done ? (
+                          <RotateCcw size={14} aria-hidden="true" />
+                        ) : (
+                          <CheckCircle2 size={14} aria-hidden="true" />
+                        )}
                         {a.done ? t('Rouvrir') : t('Marquer comme résolu')}
                       </button>
                     </>

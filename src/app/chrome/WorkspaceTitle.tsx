@@ -73,15 +73,12 @@ export function workspaceTitleView(
     ReturnType<typeof useWorkspacePages>,
     'pageActive' | 'inboxOpen' | 'pageSurface' | 'closePage'
   >,
-  filters: Pick<
-    ManuscriptFilters,
-    'filteredTag' | 'structuredFilter' | 'queryLabelText' | 'closeTagFilter'
-  >,
+  filters: Pick<ManuscriptFilters, 'activeFilter' | 'closeFilter'>,
   historyMode: boolean,
   leaveHistory: () => void,
 ): TitleView | undefined {
   const { pageActive, inboxOpen, pageSurface, closePage } = pages;
-  const { filteredTag, structuredFilter, queryLabelText, closeTagFilter } = filters;
+  const { activeFilter, closeFilter } = filters;
   if (pageActive) {
     const pageTitle = inboxOpen
       ? t('Capture rapide')
@@ -94,11 +91,11 @@ export function workspaceTitleView(
         }[pageSurface];
     if (pageTitle) return { title: pageTitle, onBack: closePage };
   }
-  if (filteredTag)
+  if (activeFilter)
     return {
-      title: structuredFilter ? t('Recherche structurée') : t('Vue filtrée par smart-tag'),
-      trail: [structuredFilter ? queryLabelText : '#' + filteredTag.name],
-      onBack: closeTagFilter,
+      title: activeFilter.kind === 'query' ? t('Recherche structurée') : t('Vue filtrée par smart-tag'),
+      trail: [activeFilter.kind === 'query' ? activeFilter.label : '#' + activeFilter.tag.name],
+      onBack: closeFilter,
     };
-  if (historyMode) return { title: t('Versions'), keepBranch: true, onBack: leaveHistory };
+  return historyMode ? { title: t('Versions'), keepBranch: true, onBack: leaveHistory } : undefined;
 }

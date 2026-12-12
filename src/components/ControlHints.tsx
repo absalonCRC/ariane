@@ -84,7 +84,10 @@ export function ControlHints() {
       return;
     }
     const x = Math.max(left, Math.min(right - width, anchor.left + anchor.width / 2 - width / 2));
-    const above = anchor.top - height - 6 >= top;
+    const formAbove = hint.anchor.closest(
+      '.selection-extension[data-side="above"]:not([data-split]) > .selection-actions',
+    );
+    const above = !formAbove && anchor.top - height - 6 >= top;
     const y = Math.max(
       top,
       Math.min(bottom - height, above ? anchor.top - height - 6 : anchor.bottom + 6),

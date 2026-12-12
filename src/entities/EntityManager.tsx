@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import type { Project } from '../contracts/project';
 import type { EntityBatch } from '../contracts/entities';
 import type { EntityIdentity, EntityMergePreview } from '../contracts/entityIdentity';
-import { WorkspaceScreen } from '../components/WorkspaceScreen';
+import { WorkspaceScreen, useWorkspaceDetail } from '../components/WorkspaceScreen';
 import { request, native } from '../platform/client';
 import { t, localizeMessage, useLocale } from '../i18n';
 import type { EntityManagerController } from './useEntityManager';
@@ -51,6 +52,19 @@ export function EntityManager({
   const matches = (name: string) => name.toLocaleLowerCase().includes(search);
   const kinds = [...new Set(identities.map((entity) => entity.kind))].sort();
   const activeKind = kinds.includes(kind) ? kind : '';
+  const detail = useWorkspaceDetail<HTMLDivElement>(draft?.id);
+  const visible = identities.filter(
+    (e) =>
+      (!activeKind || e.kind === activeKind) &&
+      (!status || e.confirmed === (status === 'confirmed')) &&
+      [e.title, ...e.aliases].some(matches),
+  );
+  const names = new Set<string>();
+  const homonyms = new Set<string>();
+  for (const entity of identities) {
+    if (names.has(entity.title)) homonyms.add(entity.title);
+    names.add(entity.title);
+  }
   const merges = manager.merges.filter((merge) => !merge.undone);
   const candidates = manager.sources.filter(
     (s) => matches(s.title) && !identities.some((e) => e.sourceIds.includes(s.id)),
@@ -127,15 +141,14 @@ export function EntityManager({
               </label>
             </>
           )}
-          <button onClick={create}>{t('Créer une entité')}</button>
-          {identities
-            .filter(
-              (e) =>
-                (!activeKind || e.kind === activeKind) &&
-                (!status || e.confirmed === (status === 'confirmed')) &&
-                [e.title, ...e.aliases].some(matches),
-            )
-            .map((e) => (
+          <button className="entity-new" onClick={create}>
+            <Plus size={15} aria-hidden="true" />
+            {t('Créer une entité')}
+          </button>
+          {!visible.length && (search || status || activeKind) && (
+            <p className="hint" role="status">{t('Aucun résultat')}</p>
+          )}
+          {visible.map((e) => (
               <button
                 key={e.id}
                 aria-current={draft?.id === e.id ? 'true' : undefined}
@@ -143,7 +156,8 @@ export function EntityManager({
               >
                 <strong>{e.title}</strong>
                 <small>
-                  {e.kind} · {t(e.confirmed ? 'Confirmée' : 'Détectée')} · {e.id.slice(0, 8)}
+                  {e.kind} · {t(e.confirmed ? 'Confirmée' : 'Détectée')}
+                  {homonyms.has(e.title) && ' · ' + e.id.slice(0, 8)}
                 </small>
               </button>
             ))}
@@ -199,7 +213,7 @@ export function EntityManager({
             </details>
           )}
         </aside>
-        <div className="entity-detail">
+        <div ref={detail} className="entity-detail">
           {manager.error && (
             <p role="alert">
               {localizeMessage(manager.error)}{' '}
@@ -209,6 +223,7 @@ export function EntityManager({
           {draft ? (
             <>
               <form
+                className="entity-identity"
                 key={draft.id}
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -231,6 +246,7 @@ export function EntityManager({
                     .catch(() => {});
                 }}
               >
+                <h2>{draft.title || t('Créer une entité')}</h2>
                 <label>
                   {t('Nom')}
                   <input
@@ -263,7 +279,7 @@ export function EntityManager({
                   />
                   {t('Identité confirmée')}
                 </label>
-                <button disabled={manager.busy}>{t('Enregistrer')}</button>
+                <button className="primary" disabled={manager.busy}>{t('Enregistrer')}</button>
               </form>
               {selected && (
                 <>
@@ -449,7 +465,8 @@ export function EntityManager({
                       </button>
                     </form>
                   )}
-                  <h2>{t('Occurrences')}</h2>
+                  <h2>{t('Occurrences')} <small>{hits.length}</small></h2>
+                  {!hits.length && <p className="hint">{t('Aucune occurrence dans les textes actuels.')}</p>}
                   {hits.map((h) => (
                     <div key={h.key}>
                       <button onClick={() => onPassage(h.section, h.node, h.matched)}>
@@ -632,7 +649,7 @@ export function EntityManager({
               )}
             </>
           ) : (
-            <p>{t('Choisissez une entité ou créez-en une.')}</p>
+            <p className="entity-placeholder">{t('Choisissez une entité ou créez-en une.')}</p>
           )}
           {merges.length > 0 && (
             <details>

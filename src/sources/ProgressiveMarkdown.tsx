@@ -3,7 +3,15 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { t } from '../i18n';
 import { PAGE_SIZE, plainPages, type MarkdownPages } from './markdownPages';
-export function ProgressiveMarkdown({ text, excerpt }: { text: string; excerpt?: string }) {
+export function ProgressiveMarkdown({
+  text,
+  excerpt,
+  title,
+}: {
+  text: string;
+  excerpt?: string;
+  title?: string;
+}) {
   const [result, setResult] = useState<{ text: string; value: MarkdownPages } | null>(null);
   const [page, setPage] = useState(0);
   useEffect(() => {
@@ -70,6 +78,13 @@ export function ProgressiveMarkdown({ text, excerpt }: { text: string; excerpt?:
           components={{
             img: () => null,
             a: ({ children }) => <span className="source-link">{children}</span>,
+            h1: ({ node, children, ...props }) =>
+              title &&
+              active?.from === 0 &&
+              node?.position?.start.offset === 0 &&
+              children === title ? null : (
+                <h1 {...props}>{children}</h1>
+              ),
           }}
         >
           {content + (pages.pages.length > 1 ? '\n\n' + pages.definitions : '')}

@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { ViewTitleCapsule } from '../../components/ViewTitleCapsule';
 import { WindowDragRegion } from '../../components/WindowDragRegion';
 import { WorkspaceScreenHost } from '../../components/WorkspaceScreen';
@@ -36,8 +37,9 @@ export function WorkspaceHome({ pages, inbox, onReturn, ...welcome }: Props) {
       )}
       {inbox}
       {onReturn && !inbox && (
-        <button className="return-project" onClick={onReturn}>
-          {t('Revenir au projet')}
+        <button className="return-project" onClick={onReturn} aria-label={t('Revenir au projet')}>
+          <ArrowLeft size={15} aria-hidden="true" />
+          <span>{t('Revenir au projet')}</span>
         </button>
       )}
     </WorkspaceScreenHost>

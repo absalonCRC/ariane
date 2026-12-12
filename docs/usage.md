@@ -1,6 +1,6 @@
 # Utiliser ariane
 
-Ce guide accompagne la branche `codex/0.9.5`. Sur Mac, un projet est un dossier contenant le manuscrit, ses versions et ses sources. Dans l’aperçu Chrome, les projets sont conservés dans le stockage local du navigateur. Les deux environnements permettent d’essayer l’écriture, les smart-tags, les versions et l’export Markdown.
+Sur Mac, un projet est un dossier contenant le manuscrit, ses versions et ses sources. Dans l’aperçu Chrome, les projets sont conservés dans le stockage local du navigateur. Les deux environnements permettent d’essayer l’écriture, les smart-tags, les versions et l’export Markdown.
 
 [Créer ou rouvrir un projet](#créer-ou-rouvrir-un-projet) · [Écrire et reprendre une séance](#régler-la-page-et-reprendre-une-séance) · [Retrouver un passage](#rechercher-dans-le-texte) · [Consulter une source](#sources-et-vaults) · [Comparer des versions](#comparer-des-versions) · [Exporter](#import-et-export) · [Sauvegarder](#sauvegarder-et-restaurer)
 
@@ -8,7 +8,7 @@ Ce guide accompagne la branche `codex/0.9.5`. Sur Mac, un projet est un dossier 
 
 Sur l’accueil, choisissez **Créer un projet** et saisissez son nom. **Détails du projet** permet de nommer la première scène et de choisir la langue du manuscrit. Sur Mac, choisissez aussi le dossier parent. Si vous laissez le titre de la première scène vide, elle s’appellera **Sans titre**. Vous pourrez la renommer dans le classeur.
 
-Au premier projet, **Modèles locaux** affiche les sept outils et leur état. **Voir les exemples** ouvre leurs démonstrations. Vous pouvez créer le projet dès que son nom est renseigné, puis retrouver ces choix dans les paramètres.
+Vous pouvez commencer à écrire dès que le projet est créé. Dépliez **Modèles locaux** pour consulter les sept outils et leurs exemples. Ils restent accessibles dans **Paramètres**.
 
 ![Création du projet Le cahier des marées dans Chrome, avec les détails et la liste compacte des modèles](media/guide-creation.jpg)
 
@@ -102,7 +102,9 @@ Sources présente les entités indexées du Vault ariane et des vaults Obsidian 
 
 Dans la marge, le nom de chaque fiche prend la couleur de son type. Survolez une mention ou placez-y le focus avec Tab pour lire son type, la raison de sa présence et sa description ou un extrait. Un clic ou la touche Entrée ouvre la fiche complète.
 
-Une même fiche peut apparaître en marge de plusieurs lignes si son nom y revient. Dans **Paramètres → Sources et références**, la profondeur règle la recherche de sources liées autour du passage. Les fiches ajoutées volontairement à la marge restent associées au texte lorsque vous fermez la recherche.
+Une même fiche peut apparaître en marge de plusieurs lignes si son nom y revient. Dans **Paramètres → Sources et références**, la profondeur règle la recherche de sources liées autour du passage. **Ajouter à la marge** garde la fiche visible même quand la phrase quitte l’écran.
+
+**Associer à la préparation** crée une note propre à la section. Choisissez **Ouvrir la préparation** pour la modifier. Épingler la fiche ou retirer l’épingle conserve vos notes. Le document du vault reste intact.
 
 [Fiche de Mara Vale ouverte à côté du manuscrit sur Mac](media/current-sources.jpg)
 
@@ -139,7 +141,7 @@ Pour lire une note de bas de page, activez le signe † dans la phrase, au clic,
 
 ## Smart-tags et vues enregistrées
 
-Le catalogue **Smart-tags** rassemble les tags du projet. Donnez à un tag un nom et une couleur. Vous pouvez l’affecter à une scène ou à une ligne. Un tag sur un titre ou un passage parent se transmet aux lignes qu’il contient. Le détail de la ligne distingue les affectations directes de celles héritées. Un tag peut aussi définir des propriétés de texte, de date, de nombre, de relation ou de case à cocher. Renseignez-les dans le détail ou dans la vue en tableau.
+Le catalogue **Smart-tags** rassemble les tags du projet. Donnez à un tag un nom et une couleur. Vous pouvez l’affecter à une scène ou à une ligne. Un tag sur un titre ou un passage parent se transmet aux lignes qu’il contient. Le détail de la ligne distingue les affectations directes de celles héritées. Un tag peut aussi définir des propriétés de texte, de date, de nombre, de relation ou de case à cocher. Renseignez ces propriétés dans le détail de la ligne. Le tableau les affiche à côté du passage. Les lignes vides qui servent d’espacement restent dans le manuscrit. Une ligne vide portant son propre tag ou une propriété figure aussi dans les résultats.
 
 ![Catalogue des smart-tags dans Chrome avec les deux scènes auxquelles le tag Enquête est affecté](media/guide-tags.jpg)
 

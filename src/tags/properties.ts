@@ -45,69 +45,75 @@ export function lineMentions(
       })) ?? []
   );
 }
-export function lineProperties(
+export function lineDetails(
   project: Project,
   sectionId: string,
   nodeId: string | null,
   batches: EntityBatch[] = [],
-): LineProperty[] {
+) {
   const sectionById = (id: string) => project.sections.find((s) => s.id === id);
   const section = sectionById(sectionId),
     nodes = new Map(section?.outline?.nodes.map((n) => [n.id, n]) ?? []),
     node = nodeId === null ? undefined : nodes.get(nodeId);
-  if (!section || (nodeId !== null && !node)) return [];
+  if (!section || (nodeId !== null && !node)) return { tags: [], properties: [], mentions: [] };
   const mentions = nodeId === null ? [] : lineMentions(project, sectionId, nodeId, batches);
   const owner = node ?? section;
-  return effectiveTags(project.smartTags ?? [], project.sections, sectionId, nodeId).flatMap(
-    ({ tag }) =>
-      (tag.properties ?? []).map((field): LineProperty => {
-        if (Object.prototype.hasOwnProperty.call(owner.properties ?? {}, field.id))
-          return { field, tag: tag.id, value: owner.properties![field.id], origin: 'direct' };
-        if (field.type === 'relation' && field.entityType) {
-          const values = new Map(
-            mentions
-              .filter((m) => field.entityType === '*' || m.kind === entityKind(field.entityType!))
-              .map((m) => [(m.relation as { id: string }).id, m.relation]),
-          );
-          if (values.size)
-            return { field, tag: tag.id, value: [...values.values()], origin: 'detected' };
-        }
-        let parent: OutlineNode | undefined =
-          field.inherit === false || !node?.parent ? undefined : nodes.get(node.parent);
-        const seen = new Set<string>();
-        while (parent && !seen.has(parent.id)) {
-          seen.add(parent.id);
-          if (
-            Object.prototype.hasOwnProperty.call(parent.properties ?? {}, field.id) &&
-            effectiveTags(project.smartTags ?? [], project.sections, sectionId, parent.id).some(
-              (v) => v.tag.id === tag.id,
-            )
+  const tags = effectiveTags(project.smartTags ?? [], project.sections, sectionId, nodeId);
+  const properties = tags.flatMap(({ tag }) =>
+    (tag.properties ?? []).map((field): LineProperty => {
+      if (Object.prototype.hasOwnProperty.call(owner.properties ?? {}, field.id))
+        return { field, tag: tag.id, value: owner.properties![field.id], origin: 'direct' };
+      if (field.type === 'relation' && field.entityType) {
+        const values = new Map(
+          mentions
+            .filter((m) => field.entityType === '*' || m.kind === entityKind(field.entityType!))
+            .map((m) => [(m.relation as { id: string }).id, m.relation]),
+        );
+        if (values.size)
+          return { field, tag: tag.id, value: [...values.values()], origin: 'detected' };
+      }
+      let parent: OutlineNode | undefined =
+        field.inherit === false || !node?.parent ? undefined : nodes.get(node.parent);
+      const seen = new Set<string>();
+      while (parent && !seen.has(parent.id)) {
+        seen.add(parent.id);
+        if (
+          Object.prototype.hasOwnProperty.call(parent.properties ?? {}, field.id) &&
+          effectiveTags(project.smartTags ?? [], project.sections, sectionId, parent.id).some(
+            (v) => v.tag.id === tag.id,
           )
-            return {
-              field,
-              tag: tag.id,
-              value: parent.properties![field.id],
-              origin: 'inherited',
-              fromNode: parent.id,
-            };
-          parent = parent.parent ? nodes.get(parent.parent) : undefined;
-        }
-        const startingSection = node ? section.id : section.parent;
-        let enclosing: Section | undefined =
-          field.inherit === false || !startingSection ? undefined : sectionById(startingSection);
-        seen.clear();
-        while (enclosing && !seen.has(enclosing.id)) {
-          seen.add(enclosing.id);
-          if (
-            Object.prototype.hasOwnProperty.call(enclosing.properties ?? {}, field.id) &&
-            effectiveTags(project.smartTags ?? [], project.sections, enclosing.id).some(
-              (v) => v.tag.id === tag.id,
-            )
+        )
+          return {
+            field,
+            tag: tag.id,
+            value: parent.properties![field.id],
+            origin: 'inherited',
+            fromNode: parent.id,
+          };
+        parent = parent.parent ? nodes.get(parent.parent) : undefined;
+      }
+      const startingSection = node ? section.id : section.parent;
+      let enclosing: Section | undefined =
+        field.inherit === false || !startingSection ? undefined : sectionById(startingSection);
+      seen.clear();
+      while (enclosing && !seen.has(enclosing.id)) {
+        seen.add(enclosing.id);
+        if (
+          Object.prototype.hasOwnProperty.call(enclosing.properties ?? {}, field.id) &&
+          effectiveTags(project.smartTags ?? [], project.sections, enclosing.id).some(
+            (v) => v.tag.id === tag.id,
           )
-            return { field, tag: tag.id, value: enclosing.properties![field.id], origin: 'inherited' };
-          enclosing = enclosing.parent ? sectionById(enclosing.parent) : undefined;
-        }
-        return { field, tag: tag.id, value: field.defaultValue ?? null, origin: 'default' };
-      }),
+        )
+          return {
+            field,
+            tag: tag.id,
+            value: enclosing.properties![field.id],
+            origin: 'inherited',
+          };
+        enclosing = enclosing.parent ? sectionById(enclosing.parent) : undefined;
+      }
+      return { field, tag: tag.id, value: field.defaultValue ?? null, origin: 'default' };
+    }),
   );
+  return { tags, properties, mentions, conflicts: node?.propertyConflicts };
 }

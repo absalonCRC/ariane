@@ -20,7 +20,6 @@ const documentLanguages = [
 ] as const;
 
 export function ProjectSetup({
-  firstProject,
   draft,
   onChange,
   busy,
@@ -28,7 +27,6 @@ export function ProjectSetup({
   onCreate,
   onChooseFolder,
 }: {
-  firstProject: boolean | null;
   draft: NewProjectFields;
   onChange: (fields: Partial<NewProjectFields>) => void;
   busy: boolean;
@@ -58,6 +56,7 @@ export function ProjectSetup({
       onKeyDown={(event) => {
         if (
           event.key !== 'Escape' ||
+          event.nativeEvent.isComposing ||
           event.defaultPrevented ||
           busy ||
           event.target instanceof HTMLSelectElement
@@ -154,13 +153,11 @@ export function ProjectSetup({
           )}
         </fieldset>
       </details>
-      <details className="setup-models" open={firstProject === true}>
+      <details className="setup-options setup-models">
         <summary>
+          <ChevronDown size={14} aria-hidden="true" />
           <span>{t('Modèles locaux')}</span>
-          <ChevronDown size={16} aria-hidden="true" />
-          <small>
-            {t('Ces outils sont facultatifs. Vous pouvez aussi les ajouter dans les paramètres.')}
-          </small>
+          <small>{t('Dictée, lecture et révision · Facultatif')}</small>
         </summary>
         <RuntimeModuleSettings documentLanguage={language} setup />
       </details>

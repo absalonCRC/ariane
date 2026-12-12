@@ -19,7 +19,7 @@ class FootnoteText extends WidgetType {
   constructor(readonly text: string) {
     super();
   }
-  eq(other: FootnoteText) {
+  override eq(other: FootnoteText) {
     return this.text === other.text;
   }
   toDOM() {

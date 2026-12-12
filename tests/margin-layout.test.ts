@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { marginLayout, previewMarginSource } from '../src/sources/marginLayout';
+import { marginLayout, previewMarginSource, withMarginPins } from '../src/sources/marginLayout';
 import type { Source } from '../src/contracts/sources';
 const source = (id: string) => ({ id }) as Source;
 const groups = [
@@ -74,4 +74,14 @@ it('uses a pinned source when available and can anchor a catalogue source with n
     previewSource: 'new',
     sources: [{ id: 'new', score: 100 }],
   });
+});
+
+it('pins at visible occurrences and keeps only missing or folded sources at the top', () => {
+  const pinned = [source('a'), source('d')];
+  const visible = [...groups, { id: 3, top: 350, sources: [source('a'), source('b'), source('d')] }];
+  const rows = withMarginPins(visible, pinned, 55, null);
+  expect(rows.map(g => g.id)).toEqual(['pinned', 1, 2, 3]);
+  expect(rows[0].sources).toEqual([source('d')]);
+  expect(withMarginPins(visible, pinned, 55, 3)).toEqual(visible);
+  expect(withMarginPins([], pinned, 55, null)).toEqual([{ id: 'pinned', top: 55, sources: pinned }]);
 });

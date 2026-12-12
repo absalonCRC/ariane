@@ -9,6 +9,7 @@ import { request } from '../../platform/client';
 import { t } from '../../i18n';
 import { useMarginPins } from '../useMarginPins';
 import type { DocumentaryMargin } from './DocumentaryMargin';
+import { withMarginPins } from '../marginLayout';
 import { mergeDetectedSources } from '../marginGroups';
 import type { EntityBatch } from '../../contracts/entities';
 import type { Section } from '../../contracts/project';
@@ -20,6 +21,7 @@ interface RailInput extends Pick<MarginProps, 'card' | 'setGroupOpen'> {
   active: string | null;
   continuous: boolean;
   pinSection: string | undefined;
+  sourceVersion: number;
   activity: Pick<NoteActivityController, 'record'>;
   bounds: MarginProps['workspaceMarginBounds'];
   groups: NonNullable<MarginProps['sourcePresence']['value']>;
@@ -35,6 +37,7 @@ export function useDocumentaryRail({
   active,
   continuous,
   pinSection,
+  sourceVersion,
   card,
   groupOpen,
   setGroupOpen,
@@ -50,7 +53,7 @@ export function useDocumentaryRail({
   const [associated, setAssociated] = useState<Set<string>>(new Set());
   const [entityHover, setEntityHover] = useState<EntityHover | null>(null);
   const [associationVersion, setAssociationVersion] = useState(0);
-  const marginPins = useMarginPins(project?.path, pinSection, associationVersion, activity);
+  const marginPins = useMarginPins(project?.path, pinSection, sourceVersion, activity);
   const pinIds = new Set(marginPins.sources.map((s) => s.id));
   const pinSource = (source: Source) =>
     void marginPins.pin(source).then((added) => {
@@ -67,12 +70,9 @@ export function useDocumentaryRail({
     () => mergeDetectedSources(groups, viewport, scenes, batches, sourceCatalog),
     [groups, viewport, scenes, batches, sourceCatalog],
   );
-  const visibleGroups = [
-    ...(marginPins.sources.length
-      ? [{ id: 'pinned', top: bounds?.top ?? 55, sources: marginPins.sources }]
-      : []),
-    ...detectedGroups.filter((g) => g.sources.length),
-  ];
+  const visibleGroups = withMarginPins(
+    detectedGroups.filter(g => g.sources.length), marginPins.sources, bounds?.top ?? 55, groupOpen,
+  );
   const sourcePresence = usePresenceValue(visibleGroups.length ? visibleGroups : null);
   const cardPresence = usePresenceValue(card);
   const [expandedHeight, setExpandedHeight] = useState(400);
@@ -92,7 +92,7 @@ export function useDocumentaryRail({
     let alive = true;
     setAssociated(new Set());
     if (project && active && !continuous) {
-      void request('links', { section: active })
+      void request('links', { projectPath: project.path, section: active })
         .then((links) => {
           if (alive) setAssociated(new Set(links.map((source) => source.id)));
         })
@@ -149,6 +149,7 @@ export function useDocumentaryRail({
       setRailScroll,
       expandedHeight,
       associated,
+      pinIds,
       marginPins,
       railScroll,
       suggestionExcerpt,

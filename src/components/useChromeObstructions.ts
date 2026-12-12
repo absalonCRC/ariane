@@ -40,18 +40,6 @@ function overlaps(a: Box, b: Box, clip: Box) {
   );
 }
 
-function titleBox(input: HTMLInputElement, box: DOMRect): Box | null {
-  const text = input.value || input.placeholder;
-  if (!text.trim()) return null;
-  const style = getComputedStyle(input);
-  const context = document.createElement('canvas').getContext('2d');
-  if (!context) return box;
-  context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  const width = Math.min(box.width, context.measureText(text).width);
-  const left = box.left + (parseFloat(style.paddingLeft) || 0);
-  return { left, right: Math.min(box.right, left + width), top: box.top, bottom: box.bottom };
-}
-
 // Inspect rendered text fragments instead of whole line boxes, which often contain empty space.
 export function updateChromeObstructions(root: HTMLElement) {
   const targets = [...root.querySelectorAll<HTMLElement>(controls)].map((element) => ({
@@ -75,15 +63,17 @@ export function updateChromeObstructions(root: HTMLElement) {
       const style = getComputedStyle(element);
       if (style.visibility === 'hidden' || style.display === 'none' || style.opacity === '0')
         continue;
+      // The title's sizing mirror shares the textarea's line breaks. Its range exposes
+      // individual lines, including a short last line that may clear the controls.
+      const text = element instanceof HTMLTextAreaElement
+        ? element.parentElement?.querySelector('.document-title-measure')
+        : element;
       let fragments: Box[];
-      if (element instanceof HTMLInputElement) {
-        const title = titleBox(element, box);
-        fragments = title ? [title] : [];
-      } else if (element.matches('img, svg, canvas, table')) {
+      if (element.matches('img, svg, canvas, table')) {
         fragments = [box];
-      } else if (element.textContent?.trim()) {
+      } else if (text?.textContent?.trim()) {
         const range = document.createRange();
-        range.selectNodeContents(element);
+        range.selectNodeContents(text);
         fragments = Array.from(range.getClientRects());
       } else fragments = [];
       for (const target of candidates) {

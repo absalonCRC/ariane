@@ -8,9 +8,10 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { Check, CircleAlert, FileText, Folder, GitBranch, Info, Plus, X } from 'lucide-react';
+import { BookOpen, Check, CircleAlert, FileText, Folder, GitBranch, Info, Plus, X } from 'lucide-react';
 import type { Project, Section } from '../contracts/project';
 import { sectionPath } from './tree';
+import { useDisclosureKeys } from '../components/useDisclosureKeys';
 import type { TitleView } from '../components/ViewTitleCapsule';
 export type PathNotification = {
   id: number | string;
@@ -109,6 +110,7 @@ export function PathMenu({
   const [open, setOpen] = useState(false);
   const [headingSize, setHeadingSize] = useState<{ width: number; height: number }>();
   const trigger = useRef<HTMLButtonElement>(null);
+  const navigate = useDisclosureKeys(trigger, open, setOpen);
   const content = useRef<HTMLDivElement>(null);
   const titleWidth = useRef(0);
   const returnFocus = useCallback(() => trigger.current?.focus({ preventScroll: true }), []);
@@ -169,7 +171,13 @@ export function PathMenu({
           onSelect(section.id);
         }}
       >
-        {section.kind === 'scene' ? <FileText size={14} /> : <Folder size={14} />}
+        {section.kind === 'scene' ? (
+          <FileText size={15} aria-hidden="true" />
+        ) : section.kind === 'chapter' ? (
+          <BookOpen size={15} aria-hidden="true" />
+        ) : (
+          <Folder size={15} aria-hidden="true" />
+        )}
         <span>{section.title || t('Sans titre')}</span>
       </button>
     ));
@@ -183,15 +191,19 @@ export function PathMenu({
       onMouseEnter={() => {
         if (!notifications.some((notice) => notice.controls)) setOpen(true);
       }}
-      onMouseLeave={() => setOpen(false)}
+      onMouseLeave={(event) => {
+        if (!event.currentTarget.querySelector('.path-popover :focus-visible')) setOpen(false);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
       onKeyDown={(event) => {
+        navigate(event);
         if (event.key === 'Escape' && open) {
+          event.preventDefault();
           event.stopPropagation();
           setOpen(false);
-          trigger.current?.focus();
+          returnFocus();
         }
       }}
     >

@@ -150,6 +150,24 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+it('opens the project hierarchy with the arrows and returns to the same trigger', async () => {
+  const trigger = host.querySelector<HTMLButtonElement>('.path-trigger')!;
+  const press = async (key: string) => {
+    await act(async () =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      ),
+    );
+  };
+  await act(async () => trigger.focus());
+  await press('ArrowUp');
+  expect(document.activeElement).toBe(host.querySelector('.path-add'));
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  await press('Escape');
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});
+
 it('shows a colored library notice for five seconds and restores the breadcrumb', async () => {
   const originalCapsule = host.querySelector('.path-heading');
   await act(async () => controls.setLibraryNotice({ message: 'Section déplacée.', undo: true }));

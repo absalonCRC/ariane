@@ -16,7 +16,7 @@ import type { WritingControls } from './useWritingControls';
 
 interface FooterProps {
   controls: WritingControls;
-  filters: Pick<ManuscriptFilters, 'filteredTag' | 'tagViewMode' | 'setTagViewMode'>;
+  filters: Pick<ManuscriptFilters, 'activeFilter' | 'tagViewMode' | 'toggleFilterMode' | 'closeFilter'>;
   doc: Pick<ProjectController, 'project' | 'settings' | 'configure' | 'ref' | 'subscribeEdits' | 'persistSettings'>;
   editor: RefObject<EditorHandle | null>;
   projectPath: string;
@@ -62,7 +62,7 @@ export function WritingFooter({
   voice,
   children,
 }: FooterProps) {
-  const { filteredTag, tagViewMode, setTagViewMode } = filters;
+  const { activeFilter, tagViewMode, toggleFilterMode } = filters;
   const chapterGoal = doc.settings.goalDisplay === 'sessionChapters';
   const goalUnit = chapterGoal ? 'chapters' : (scene?.goalUnit ?? 'words');
   const goal = chapterGoal ? (doc.settings.sessionChapterGoal ?? 0) : scene?.goal;
@@ -153,7 +153,7 @@ export function WritingFooter({
         <WritingCounter
           {...counts}
           modeOnly={focusActive}
-          sceneGoal={!filteredTag && (chapterGoal || scene?.kind === 'scene') ? goal : undefined}
+          sceneGoal={!activeFilter && (chapterGoal || scene?.kind === 'scene') ? goal : undefined}
           sceneKey={projectPath + ':' + (chapterGoal ? 'session' : (scene?.id ?? ''))}
           sceneGoalUnit={goalUnit}
           sceneGoalCount={sceneGoalCount}
@@ -175,7 +175,7 @@ export function WritingFooter({
           mode={doc.settings.countMode}
           onChange={(countMode) => {
             doc.configure({ countMode });
-            if (!filteredTag) editor.current?.focus();
+            if (!activeFilter) editor.current?.focus();
           }}
         />
         {children}
@@ -188,12 +188,12 @@ export function WritingFooter({
         />
       </div>
       <DepthControl
-        disabled={!!filteredTag}
+        disabled={!!activeFilter}
         value={doc.settings.depth}
         onChange={(depth) => doc.configure({ depth })}
       />
       <div className="settings-control" data-open={surface === 'settings'}>
-        {filteredTag ? (
+        {activeFilter ? (
           <button
             className="settings-trigger tag-view-switch"
             aria-label={
@@ -203,7 +203,16 @@ export function WritingFooter({
             }
             data-tooltip={tagViewMode === 'text' ? t('Vue tableau') : t('Vue texte')}
             aria-pressed={tagViewMode === 'table'}
-            onClick={() => setTagViewMode((mode) => (mode === 'text' ? 'table' : 'text'))}
+            onClick={(event) => {
+              // A pointer click in the Mac web view can leave focus on the document.
+              event.currentTarget.focus({ preventScroll: true });
+              toggleFilterMode();
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || event.defaultPrevented) return;
+              event.preventDefault();
+              filters.closeFilter();
+            }}
           >
             {tagViewMode === 'text' ? <Table2 size={16} /> : <AlignLeft size={16} />}
           </button>

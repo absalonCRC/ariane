@@ -3,14 +3,14 @@ use crate::error::Result;
 use crate::{enrichment, memory, project, retrieval, vaults};
 use std::path::{Path, PathBuf};
 fn visible_margin_pins(
-    root: &std::path::Path,
-    index: &std::path::Path,
+    root: &Path,
+    index: &Path,
     section: &str,
-) -> crate::error::Result<Vec<crate::model::Source>> {
-    let available = crate::vaults::list(root, index)?;
-    Ok(crate::project::links::margin_pins(root, section)?
+) -> Result<Vec<crate::model::Source>> {
+    let available = vaults::list(root, index)?;
+    Ok(project::links::margin_pins(root, section)?
         .into_iter()
-        .filter_map(|s| crate::vaults::source(index, &s.id, &available).ok())
+        .filter_map(|id| vaults::source(index, &id, &available).ok())
         .collect())
 }
 
@@ -21,6 +21,12 @@ pub(super) fn handle(
     index: PathBuf,
     request: Request,
 ) -> Result<serde_json::Value> {
+    let check_project = |path: Option<&str>| -> Result<()> {
+        if path.is_some_and(|path| Path::new(path) != root) {
+            return Err("Le projet actif a changé.".into());
+        }
+        Ok(())
+    };
     match request {
         Request::Suggest {
             text,
@@ -75,10 +81,12 @@ pub(super) fn handle(
             enrichment::decorate(&root, &index, &mut sources)?;
             json(sources)
         }
-        Request::Search { query, project_path, titles_only } => {
-            if project_path.as_deref().is_some_and(|path| Path::new(path) != root) {
-                return Err("Le projet actif a changé.".into());
-            }
+        Request::Search {
+            query,
+            project_path,
+            titles_only,
+        } => {
+            check_project(project_path.as_deref())?;
             let _priority = state.memory_activity.foreground();
             let mut sources = if titles_only {
                 retrieval::search_titles(&root, &index, &query)?
@@ -93,14 +101,16 @@ pub(super) fn handle(
             enrichment::decorate(&root, &index, &mut sources)?;
             json(sources.remove(0))
         }
-        Request::SourceFile { id, fingerprint } => state.source_files.grant(state, &root, &id, fingerprint.as_deref()),
+        Request::SourceFile { id, fingerprint } => {
+            state
+                .source_files
+                .grant(state, &root, &id, fingerprint.as_deref())
+        }
         Request::MarginPins {
             project_path,
             section,
         } => {
-            if Path::new(&project_path) != root {
-                return Err("Le projet actif a changé.".into());
-            }
+            check_project(Some(&project_path))?;
             json(visible_margin_pins(&root, &index, &section)?)
         }
         Request::PinSource {
@@ -108,11 +118,9 @@ pub(super) fn handle(
             section,
             id,
         } => {
-            if Path::new(&project_path) != root {
-                return Err("Le projet actif a changé.".into());
-            }
-            let source = vaults::source(&index, &id, &vaults::list(&root, &index)?)?;
-            project::links::pin(&root, &section, &source)?;
+            check_project(Some(&project_path))?;
+            vaults::source(&index, &id, &vaults::list(&root, &index)?)?;
+            project::links::pin(&root, &section, &id)?;
             json(visible_margin_pins(&root, &index, &section)?)
         }
         Request::UnpinSource {
@@ -120,18 +128,28 @@ pub(super) fn handle(
             section,
             id,
         } => {
-            if Path::new(&project_path) != root {
-                return Err("Le projet actif a changé.".into());
-            }
+            check_project(Some(&project_path))?;
             project::links::unpin(&root, &section, &id)?;
             json(visible_margin_pins(&root, &index, &section)?)
         }
         Request::Associate {
+            project_path,
             section,
             id,
             payload,
-        } => json(project::links::associate(&root, &section, &id, payload)?),
-        Request::Links { section } => json(project::links::links(&root, &section)?),
+            if_absent,
+        } => {
+            check_project(project_path.as_deref())?;
+            let written = project::links::associate(&root, &section, &id, payload, if_absent)?;
+            json(if_absent.then_some(written))
+        }
+        Request::Links {
+            project_path,
+            section,
+        } => {
+            check_project(project_path.as_deref())?;
+            json(project::links::links(&root, &section)?)
+        }
         Request::Cite { id, payload } => {
             project::links::cite(&root, &id, payload)?;
             Ok(json!(true))

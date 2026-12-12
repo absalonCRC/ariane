@@ -320,6 +320,8 @@ it('refreshes an open history when a new automatic version is created, without c
     id: 'auto-new',
     name: 'Sauvegarde automatique',
     automatic: true,
+    scope: scene.id,
+    sections: [],
     sessionId: 'session',
     created: '2026-11-05T13:15:44Z',
   };
@@ -340,7 +342,10 @@ it('refreshes an open history when a new automatic version is created, without c
   );
   await act(async () => root.render(<History {...props} versionRevision={1} />));
   expect([...current.options].map((option) => option.value)).toContain('auto-new');
+  expect(current.querySelector('option[value="auto-new"]')?.textContent).toContain(scene.title);
   expect(current.value).toBe('v1');
   await act(async () => button('Historique').click());
   expect(host.textContent).toContain('Séance d’écriture');
+  expect(host.querySelector('.version-session .version-timeline-title')?.textContent).toContain(scene.title);
+  expect(host.querySelector('.version-session .version-timeline-title time')?.textContent).toMatch(/:\d{2}:44/);
 });

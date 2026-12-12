@@ -25,26 +25,13 @@ export function Welcome({
   hidden?: boolean;
 }) {
   const locale = useLocale();
+  const heading = t('Un espace pour écrire.');
+  const lastWord = heading.lastIndexOf(' ') + 1;
   const [draft, setDraft] = useState<NewProjectFields | null>(null);
   const [screen, setScreen] = useState<'none' | 'create' | 'open'>('none');
   const createTrigger = useRef<HTMLButtonElement>(null);
   const openTrigger = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
-  const [firstProject, setFirstProject] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    void request('projects').then(
-      (entries) => {
-        if (live) setFirstProject(entries.length === 0);
-      },
-      () => {
-        if (live) setFirstProject(false);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
   const menuAction = useRef<(id: string) => void>(() => {});
   menuAction.current = (id) => {
     if (!busy && id === 'open-project') setScreen('open');
@@ -145,7 +132,6 @@ export function Welcome({
       />
       {screen === 'create' && draft ? (
         <ProjectSetup
-          firstProject={firstProject}
           draft={draft}
           onChange={updateDraft}
           onChooseFolder={chooseDestination}
@@ -194,7 +180,9 @@ export function Welcome({
       ) : (
         <main className="welcome-intro" aria-labelledby="welcome-title">
           <ArianeSymbol draw />
-          <h1 id="welcome-title">{t('Un espace pour écrire.')}</h1>
+          <h1 id="welcome-title">
+            {heading.slice(0, lastWord)}<em>{heading.slice(lastWord)}</em>
+          </h1>
           <p>
             {native
               ? t('Un projet réunit vos scènes et vos notes dans un dossier sur votre Mac.')

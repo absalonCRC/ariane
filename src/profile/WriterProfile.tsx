@@ -1,9 +1,10 @@
 import { ActivityCalendar } from './ActivityCalendar';
 import type { WritingActivityStore } from './writingActivity';
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Feather,
+  Pencil,
   GitCompareArrows,
   LibraryBig,
   Settings2,
@@ -38,6 +39,12 @@ export function WriterProfile({
   const [identity, setIdentity] = useState(readIdentity);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(identity);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const formId = useId();
+  function closeForm() {
+    setEditing(false);
+    editButton.current?.focus({ preventScroll: true });
+  }
   const summary = manuscriptSummary(project.sections);
   const number = (value: number) => value.toLocaleString(localeTag());
   const percent = summary.goal ? Math.round((summary.goalWords / summary.goal) * 100) : 0;
@@ -67,26 +74,36 @@ export function WriterProfile({
               <span className="writer-local">{t('Profil local · sur cet appareil')}</span>
             </div>
             <button
+              ref={editButton}
               className="profile-edit"
+              aria-controls={editing ? formId : undefined}
               aria-expanded={editing}
               onClick={() => {
                 setDraft(identity);
                 setEditing(!editing);
               }}
             >
+              <Pencil size={14} aria-hidden="true" />
               {t('Modifier le profil')}
             </button>
           </section>
           {editing && (
             <form
+              id={formId}
               className="writer-form"
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                event.stopPropagation();
+                closeForm();
+              }}
               onSubmit={(event) => {
                 event.preventDefault();
                 const next = { name: draft.name.trim(), intention: draft.intention.trim() };
                 try {
                   localStorage.setItem(identityKey, JSON.stringify(next));
                   setIdentity(next);
-                  setEditing(false);
+                  closeForm();
                 } catch (error) {
                   onError(error);
                 }
@@ -111,8 +128,10 @@ export function WriterProfile({
                 />
               </label>
               <div>
-                <button type="submit">{t('Enregistrer')}</button>
-                <button type="button" onClick={() => setEditing(false)}>
+                <button type="submit" className="primary">
+                  {t('Enregistrer')}
+                </button>
+                <button type="button" onClick={closeForm}>
                   {t('Annuler')}
                 </button>
               </div>

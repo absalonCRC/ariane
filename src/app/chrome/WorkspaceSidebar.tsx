@@ -1,3 +1,8 @@
+import { ChevronRight } from 'lucide-react';
+import { t } from '../../i18n';
+import { ariaShortcut } from '../../i18n/shortcut';
+import { trackSidebarPointer } from '../../project/sidebarPointer';
+import type { Command } from '../Palette';
 import { useLayoutEffect } from 'react';
 import { Presence } from '../../components/Presence';
 import { SidebarDock } from '../../components/SidebarDock';
@@ -7,6 +12,26 @@ import { BinderActions } from '../../project/BinderActions';
 import type { BinderProps } from '../../project/binder/types';
 import type { useWorkspacePages } from '../workspace/useWorkspacePages';
 import type { Workspace } from '../useWorkspace';
+
+export function SidebarTrigger({ command, onOpen }: { command?: Command; onOpen: () => void }) {
+  const binderHint = [t('Bibliothèque'), command?.detail].filter(Boolean).join(' · ');
+  return (
+    <button
+      className="edge-trigger"
+      aria-label={t('Déplier la sidebar')}
+      data-hint={binderHint}
+      aria-keyshortcuts={ariaShortcut(command?.shortcut)}
+      data-hint-placement="sidebar-edge"
+      aria-description={binderHint}
+      aria-controls="project-sidebar"
+      aria-expanded={false}
+      onClick={onOpen}
+      onPointerMove={trackSidebarPointer}
+    >
+      <ChevronRight size={17} strokeWidth={1.5} aria-hidden="true" />
+    </button>
+  );
+}
 
 type Props = Pick<
   BinderProps,
@@ -108,6 +133,7 @@ export function WorkspaceSidebar({
           <Binder
             key={tree.project.path}
             {...tree}
+            continuous={doc.settings.continuous}
             inbox={{
               active: pages.inboxOpen,
               open: pages.openInbox,

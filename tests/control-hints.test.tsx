@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ControlHints } from '../src/components/ControlHints';
 import { ContextMenuProvider, useContextMenu } from '../src/components/ContextMenu';
+import { SelectionActions } from '../src/components/SelectionToolbar';
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -198,6 +199,30 @@ it('hides the trigger hint while its menu is open and restores it after closing'
     vi.advanceTimersByTime(350);
   });
   expect(document.querySelector('.control-hint')?.textContent).toBe('Rechercher');
+});
+
+it('returns to an open annotation draft without reopening the form or obscuring its controls', async () => {
+  const annotate = vi.fn();
+  await act(async () =>
+    root.render(
+      <>
+        <ControlHints />
+        <div role="dialog" aria-label="Annotation">
+          <SelectionActions expanded="annotation" onAnnotate={annotate} onFormat={vi.fn()} />
+          <textarea defaultValue="Relire le début." />
+        </div>
+      </>,
+    ),
+  );
+  const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Annoter la sélection"]')!;
+  await act(async () => {
+    trigger.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    vi.advanceTimersByTime(400);
+  });
+  expect(document.querySelector('.control-hint')).toBeNull();
+  await act(async () => trigger.click());
+  expect(annotate).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(host.querySelector('textarea'));
 });
 
 it('suppresses the hint for an open context menu trigger', async () => {

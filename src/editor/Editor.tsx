@@ -21,7 +21,7 @@ import { t, useLocale } from '../i18n';
 import { editorPhrases } from '../i18n/editor';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { EditorState, Compartment } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, placeholder } from '@codemirror/view';
 import { type Span } from './composite';
 import { type OutlineEditor } from './outline/state';
 import { sentenceFocus, paragraphFocus, wordFocus, focusPreviewPosition, immersiveWriting } from './focus';
@@ -282,6 +282,9 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       effects: options.current.reconfigure([
         diagnostics,
         EditorState.phrases.of(editorPhrases()),
+        props.readOnly || props.immersiveFocus || props.settings.continuous
+          ? []
+          : placeholder(t('Commencez à écrire…')),
         EditorView.contentAttributes.of({
           'aria-label': t('Manuscrit'),
           lang: props.settings.language,
@@ -304,6 +307,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   }, [
     locale,
     props.readOnly,
+    props.settings.continuous,
     props.settings.focus,
     props.focusPreview,
     props.settings.revision,
@@ -364,7 +368,9 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       } else openAnnotation();
     } : undefined,
   };
-  const toolbar = actions && <SelectionActions {...actions} />;
+  const toolbar = actions && (
+    <SelectionActions {...actions} expanded={annotationPanel ? 'annotation' : 'trial'} />
+  );
   return (
     <>
     <div
@@ -388,7 +394,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       ref={host}
     />
     {actions && !props.immersiveFocus && !panelOpen.current && !props.selectionTools?.hidden && !props.readOnly && (
-      <SelectionToolbar anchor={anchor} {...actions} />
+      <SelectionToolbar anchor={anchor} {...actions} onReturn={() => view.current?.focus()} />
     )}
     <Presence>{aidPanel && !props.immersiveFocus && !props.readOnly && !props.selectionTools?.hidden && (
       <WritingAidDialog

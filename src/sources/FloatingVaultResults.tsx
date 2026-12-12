@@ -8,6 +8,7 @@ import { MarginPinAction } from './MarginPinAction';
 export function FloatingVaultResults({
   query,
   sources,
+  hasTextMatches = false,
   busy,
   error,
   colors,
@@ -19,6 +20,7 @@ export function FloatingVaultResults({
 }: {
   query: string;
   sources: Source[];
+  hasTextMatches?: boolean;
   busy: boolean;
   error: string;
   colors?: Record<string, string>;
@@ -95,7 +97,7 @@ export function FloatingVaultResults({
         </>
       ) : (
         !error && (
-          <p role="status" className="vault-search-status">
+          <p role="status" className={hasTextMatches ? 'sr-only' : 'vault-search-status'}>
             {busy ? t('Recherche…') : t('Aucune source correspondante.')}
           </p>
         )

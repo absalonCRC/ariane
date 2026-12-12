@@ -40,6 +40,16 @@ export function ArianeSymbol({
             />
           </mask>
         </defs>
+        <g className="welcome-thread" aria-hidden="true">
+          <path
+            vectorEffect="non-scaling-stroke"
+            d="M265 563 C-88 748 -309 269 -766 332 C-1257 400 -1496 961 -1224 956 C-926 951 -1047 297 -1771 551 C-2286 732 -2545 1323 -3410 1021 S-5530 524 -8550 1030"
+          />
+          <path
+            vectorEffect="non-scaling-stroke"
+            d="M800 536 C1219 141 1462 541 1954 618 C2622 723 2824 27 2518 38 C2208 49 2282 795 2908 594 C3770 317 3771 -392 5244 -181 S7406 463 9687 46"
+          />
+        </g>
         <path
           fill="currentColor"
           mask={`url(#${stem})`}

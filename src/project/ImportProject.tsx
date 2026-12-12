@@ -1,3 +1,4 @@
+import { FileText, FolderOpen, ArrowRight } from 'lucide-react';
 import type { Report } from '../contracts/import';
 import { localizeMessage, t, useLocale } from '../i18n';
 import { useState } from 'react';
@@ -74,11 +75,13 @@ export function ImportProject({
               'Markdown, dossier de textes, DOCX ou TextBundle. Les textes sont ajoutés au projet ouvert.',
             )}
           </p>
-          <div className="dialog-actions">
+          <div className="import-pickers">
             <button disabled={busy || !native} onClick={() => void choose(false)}>
+              <FileText size={16} aria-hidden="true" />
               {t('Choisir un fichier…')}
             </button>
             <button disabled={busy || !native} onClick={() => void choose(true)}>
+              <FolderOpen size={16} aria-hidden="true" />
               {t('Choisir un dossier…')}
             </button>
           </div>
@@ -97,24 +100,29 @@ export function ImportProject({
       )}
       {report && (
         <>
-          <p>
-            {t('{0} textes · {1} ressources copiées', {
-              0: report.items.length,
-              1: report.copiedFiles,
-            })}
+          <p className="import-summary" role="status">
+            {report.items.length === 1 ? t('1 texte') : t('{0} textes', { 0: report.items.length })}
+            {' · '}
+            {report.copiedFiles === 1
+              ? t('1 ressource copiée')
+              : t('{0} ressources copiées', { 0: report.copiedFiles })}
           </p>
-          <ul className="import-items">
+          <ul className="import-items" tabIndex={0} aria-label={t('Importer un manuscrit')}>
             {report.items.map((item) => (
               <li key={item.source}>
-                {item.source} → {item.title}
+                <FileText size={15} aria-hidden="true" />
+                <strong>{item.title}</strong>
+                <span>{item.source}</span>
               </li>
             ))}
           </ul>
-          <ul>
-            {report.warnings.map((w) => (
-              <li key={w}>{localizeMessage(w)}</li>
-            ))}
-          </ul>
+          {report.warnings.length > 0 && (
+            <ul className="import-warnings">
+              {report.warnings.map((w) => (
+                <li key={w}>{localizeMessage(w)}</li>
+              ))}
+            </ul>
+          )}
           {done && (
             <p className="hint">
               {t(
@@ -133,6 +141,7 @@ export function ImportProject({
                 : done
                   ? t('Écrire dans ce projet')
                   : t('Importer dans ce projet')}
+              <ArrowRight size={15} aria-hidden="true" />
             </button>
           </div>
         </>

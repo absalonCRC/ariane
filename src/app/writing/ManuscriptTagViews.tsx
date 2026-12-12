@@ -26,54 +26,30 @@ export function FilteredManuscript({
   fail,
   projectRef,
 }: TagViewProps & { projectRef: RefObject<Project | null> }) {
-  const { filteredTag, openTagFilter, removeTagAssignment, tagRemovalLabel } = filters;
   const {
-    structuredFilter,
-    tagViewMode,
-    filterPassages,
-    queryLabelText,
-    queryError,
-    ambiguous,
-    pendingAnalysis,
-    setTagFilter,
-    setQueryFilter,
-    closeTagFilter,
+    activeFilter, tagViewMode, setFilter, closeFilter, openTagFilter, removeTagAssignment, tagRemovalLabel,
   } = filters;
-  if (!filteredTag) return null;
+  if (!activeFilter) return null;
   return (
     <TagFilterView
-      key={p.path + ':' + filteredTag.id}
+      key={p.path + ':' + (activeFilter.kind === 'tag' ? activeFilter.tag.id : 'query')}
       project={p}
-      tag={filteredTag}
-      heading={
-        structuredFilter
-          ? (structuredFilter.name ?? queryLabelText ?? t('Recherche structurée'))
-          : undefined
-      }
-      notice={
-        structuredFilter && (queryError || ambiguous > 0 || pendingAnalysis > 0)
-          ? queryError ||
-            (ambiguous
-              ? t('Des mentions homonymes restent à résoudre : {0}', { 0: ambiguous })
-              : t('Mentions en attente d’actualisation'))
-          : undefined
-      }
+      filter={activeFilter}
       mode={tagViewMode}
-      passages={filterPassages}
       batches={batches}
       onTag={openTagFilter}
-      onRemove={structuredFilter ? undefined : removeTagAssignment}
+      onRemove={activeFilter.kind === 'tag' ? removeTagAssignment : undefined}
       removalLabel={tagRemovalLabel}
       onError={fail}
       onRelation={(relation) => {
         if (relation.kind === 'line') {
-          setTagFilter(null);
+          setFilter(null);
           const section = lineReferenceSection(p, relation.section, relation.node);
           if (section) void locatePassage(section, relation.node, relation.title);
           else fail(t('La ligne liée n’est plus disponible.'));
-        } else void read(relation.id, () => setTagFilter(null));
+        } else void read(relation.id, () => setFilter(null));
       }}
-      onClose={closeTagFilter}
+      onClose={closeFilter}
       onOpen={(passage) => {
         const live = projectRef.current;
         const original =
@@ -87,8 +63,7 @@ export function FilteredManuscript({
           fail(t('La ligne liée n’est plus disponible.'));
           return;
         }
-        setTagFilter(null);
-        setQueryFilter(null);
+        setFilter(null);
         requestAnimationFrame(
           () => void locatePassage(passage.section, passage.node, passage.text),
         );
@@ -118,9 +93,9 @@ export function ManuscriptLineDetails({
     openTagFilter,
     removeTagAssignment,
     tagRemovalLabel,
-    filteredTag,
+    activeFilter,
   } = filters;
-  if (!lineDetailVisible || !lineDetail || filteredTag) return null;
+  if (!lineDetailVisible || !lineDetail || activeFilter) return null;
   return (
     <OutlineDetails
       key={JSON.stringify([p.path, lineDetail.section, lineDetail.node])}
@@ -140,13 +115,14 @@ export function ManuscriptLineDetails({
           });
         if (editor.current?.setLineProperty(lineDetail.section, lineDetail.node, field, value))
           setLineDetail((current) => (current ? { ...current } : current));
+        return;
       }}
       onClose={(returnFocus = true) => {
         setLineDetail(null);
         if (!returnFocus) return;
         const title =
           lineDetail.node === null && !p.settings.continuous
-            ? document.querySelector<HTMLInputElement>('.manuscript-column .document-title:not([readonly])')
+            ? document.querySelector<HTMLTextAreaElement>('.manuscript-column .document-title:not([readonly])')
             : null;
         if (title) title.focus({ preventScroll: true });
         else editor.current?.focus();

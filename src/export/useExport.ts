@@ -5,6 +5,16 @@ import { native, request } from '../platform/client';
 import type { Project } from '../contracts/project';
 import { manuscriptSections, scenesFor } from '../project/tree';
 
+export function exportSections(
+  sections: Project['sections'],
+  active: string | null,
+  scope: string,
+) {
+  return scope === 'section' && active
+    ? scenesFor(sections, active, false)
+    : manuscriptSections(sections);
+}
+
 // The job outlives its dialog, so writing can continue without losing its result.
 export function useExport() {
   useLocale();
@@ -20,10 +30,7 @@ export function useExport() {
           throw new Error(
             t('Les exports PDF, Word et EPUB sont disponibles dans l’application macOS.'),
           );
-        const sections =
-          scope === 'project'
-            ? manuscriptSections(project.sections)
-            : scenesFor(project.sections, active, false);
+        const sections = exportSections(project.sections, active, scope);
         if (!sections.some((s) => s.kind === 'scene'))
           throw new Error(t('Aucun texte inclus dans cet export.'));
         const text = sections.map((s) => '# ' + s.title + '\n\n' + s.text).join('\n\n');

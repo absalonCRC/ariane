@@ -1,43 +1,66 @@
 import type { NoteEventInput } from '../contracts/noteActivity';
 import { localizeMessage, t, useLocale } from '../i18n';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { Section } from '../contracts/project';
 import type { Source } from '../contracts/sources';
 import { Dialog } from '../components/Dialog';
 import { request } from '../platform/client';
 export function Preparation({
+  projectPath,
   onNoteActivity,
   section,
   onSave,
   onClose,
 }: {
+  projectPath: string;
   onNoteActivity?: (event: NoteEventInput) => unknown;
   section: Section;
   onSave: (s: Section) => Promise<void>;
   onClose: () => void;
 }) {
   useLocale();
-  const [value, setValue] = useState({ ...section });
+  const [value, setValue] = useState(section);
+  const saved = useRef(section);
+  const savedLinks = useRef(new Map<string, Source>());
   const [busy, setBusy] = useState(false);
   const [links, setLinks] = useState<Source[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
-    void request('links', { section: section.id })
-      .then(setLinks)
-      .catch((e) => setError(String(e)));
-  }, [section.id]);
+    let live = true;
+    void request('links', { projectPath, section: section.id })
+      .then((sources) => {
+        if (!live) return;
+        savedLinks.current = new Map(sources.map((source) => [source.id, source]));
+        setLinks(sources);
+      })
+      .catch((e) => { if (live) setError(String(e)); });
+    return () => { live = false; };
+  }, [projectPath, section.id]);
   return (
-    <Dialog title={t('Préparation')} onClose={onClose}>
+    <Dialog title={t('Préparation')} onClose={() => { if (!busy) onClose(); }}>
       <form
+        className="preparation-form"
+        aria-busy={busy}
+        inert={busy}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (busy) return;
           setBusy(true);
+          setError('');
           try {
-            await onSave(value);
+            if (value !== saved.current) {
+              await onSave(value);
+              saved.current = value;
+            }
             for (const source of links) {
-              await request('associate', { section: section.id, id: source.id, payload: source });
+              const previous = savedLinks.current.get(source.id);
+              if (previous?.title === source.title && previous.text === source.text) continue;
+              await request('associate', {
+                projectPath, section: section.id, id: source.id, payload: source, ifAbsent: false,
+              });
+              savedLinks.current.set(source.id, source);
               onNoteActivity?.({
-                kind: 'associated',
+                kind: 'updated',
                 title: source.title,
                 sourceId: source.id,
                 section: section.id,
@@ -82,12 +105,15 @@ export function Preparation({
             </select>
           </label>
           <label>
-            {t('Objectif')} · {t({
-              words: 'mots',
-              characters: 'caractères',
-              sentences: 'phrases',
-              chapters: 'chapitres',
-            }[value.goalUnit ?? 'words'])}
+            {t('Objectif')} ·{' '}
+            {t(
+              {
+                words: 'mots',
+                characters: 'caractères',
+                sentences: 'phrases',
+                chapters: 'chapitres',
+              }[value.goalUnit ?? 'words'],
+            )}
             <input
               type="number"
               min="0"
@@ -125,13 +151,17 @@ export function Preparation({
             ))}
           </div>
         )}
-        {error && <p className="error-text">{localizeMessage(error)}</p>}
+        {error && (
+          <p className="error-text" role="alert">
+            {localizeMessage(error)}
+          </p>
+        )}
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             {t('Annuler')}
           </button>
           <button className="primary" disabled={busy}>
-            {t('Enregistrer')}
+            {busy ? t('Enregistrement…') : t('Enregistrer')}
           </button>
         </div>
       </form>

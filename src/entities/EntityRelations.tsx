@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
 import type { EntityIdentity } from '../contracts/entityIdentity';
 import type { EntityRelation } from '../contracts/entityRelations';
 import type { EntityManagerController } from './useEntityManager';
@@ -17,6 +18,12 @@ export function EntityRelations({
   onPassage: (section: string, node: string | null, quote: string) => void;
 }) {
   const [draft, setDraft] = useState<EntityRelation | null>(null);
+  const create = useRef<HTMLButtonElement>(null);
+  const editing = useRef(false);
+  useLayoutEffect(() => {
+    if (!draft && editing.current) create.current?.focus();
+    editing.current = !!draft;
+  }, [!!draft]);
   const relations = manager.catalog.relations.filter(
     (r) => r.from === entity.id || r.to === entity.id,
   );
@@ -66,6 +73,7 @@ export function EntityRelations({
       ))}
       {!draft ? (
         <button
+          ref={create}
           onClick={() =>
             setDraft({
               id: crypto.randomUUID(),
@@ -77,10 +85,18 @@ export function EntityRelations({
             })
           }
         >
+          <Plus size={14} aria-hidden="true" />
           {t('Ajouter une relation')}
         </button>
       ) : (
         <form
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing ||
+              event.target instanceof HTMLSelectElement || manager.busy) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setDraft(null);
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             void manager
@@ -93,6 +109,7 @@ export function EntityRelations({
             {t('Relation nommée')}
             <input
               required
+              autoFocus
               value={draft.name}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />

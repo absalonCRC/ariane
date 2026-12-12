@@ -1,6 +1,7 @@
 import { comparePassages, readingWords, reprisePassage, sectionChanges } from './comparison';
 import { ReadingDiff } from './ReadingDiff';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, GitBranch, GitMerge, RefreshCw } from 'lucide-react';
 import { request } from '../platform/client';
 import type {
   HistoryState,
@@ -181,6 +182,16 @@ export function Variants(p: {
     }
   }
   const disabled = busy || p.busy;
+  const back = useRef<HTMLButtonElement>(null);
+  const reviewButtons = useRef(new Map<string, HTMLButtonElement>());
+  const reviewing = useRef<string | undefined>(undefined);
+  const branchId = preview?.source.id;
+  useLayoutEffect(() => {
+    if (disabled || branchId === reviewing.current) return;
+    if (branchId) back.current?.focus();
+    else if (reviewing.current) reviewButtons.current.get(reviewing.current)?.focus();
+    reviewing.current = branchId;
+  }, [branchId, disabled]);
   const unresolved = preview
     ? [
         ...preview.entries.filter((e) => e.conflict).map((e) => e.id),
@@ -188,7 +199,17 @@ export function Variants(p: {
       ].filter((id) => !choices[id]).length
     : 0;
   return (
-    <section className="writing-variants" aria-label={t('Variantes du texte')}>
+    <section
+      className="writing-variants"
+      aria-label={t('Variantes du texte')}
+      onKeyDown={(event) => {
+        if (!preview || disabled || event.key !== 'Escape' ||
+          event.nativeEvent.isComposing || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setPreview(null);
+      }}
+    >
       {error && (
         <p role="alert" className="workspace-error">
           {error}
@@ -208,7 +229,8 @@ export function Variants(p: {
                 {preview.source.name} <span>→ {t('Texte principal')}</span>
               </h2>
             </div>
-            <button disabled={disabled} onClick={() => setPreview(null)}>
+            <button ref={back} disabled={disabled} onClick={() => setPreview(null)}>
+              <ArrowLeft size={14} aria-hidden="true" />
               {t('Revenir aux variantes')}
             </button>
           </div>
@@ -217,7 +239,7 @@ export function Variants(p: {
               'Relisez les changements. Les passages modifiés des deux côtés demandent votre choix.',
             )}
           </p>
-          <div className="merge-review-scroll">
+          <div className="merge-review-scroll" tabIndex={0} aria-label={t('Relecture avant intégration')}>
             {!!preview.auxiliaryChanges && (
               <p className="history-help">
                 {t('{0} changements de références ou de réglages seront également intégrés.', {
@@ -378,6 +400,7 @@ export function Variants(p: {
                 : t('Relecture prête')}
             </span>
             <button disabled={disabled} onClick={() => void review(preview.source.id)}>
+              <RefreshCw size={14} aria-hidden="true" />
               {t('Actualiser la comparaison')}
             </button>
             <button
@@ -391,6 +414,7 @@ export function Variants(p: {
               }
               onClick={() => void integrate()}
             >
+              <GitMerge size={15} aria-hidden="true" />
               {t('Intégrer au texte principal')}
             </button>
           </footer>
@@ -417,6 +441,7 @@ export function Variants(p: {
               />
             </label>
             <button className="history-primary" disabled={disabled || !name.trim()}>
+              <GitBranch size={15} aria-hidden="true" />
               {t('Créer et écrire')}
             </button>
           </form>
@@ -428,10 +453,15 @@ export function Variants(p: {
           )}
           <div className="variants-list">
             {p.state.branches.map((branch) => (
-              <div className="variant-row" key={branch.id}>
+              <div
+                className="variant-row"
+                key={branch.id}
+                aria-current={branch.id === p.state.activeBranch ? 'true' : undefined}
+              >
                 <div>
                   <h3>{branch.isMain ? t('Texte principal') : branch.name}</h3>
                   <small>
+                    {branch.id === p.state.activeBranch && <Check size={14} aria-hidden="true" />}
                     {branch.id === p.state.activeBranch
                       ? t('Vous écrivez ici')
                       : versionDate(branch.created)}
@@ -442,9 +472,18 @@ export function Variants(p: {
                   onClick={() => void p.onSwitch(branch.id)}
                 >
                   {t('Ouvrir')}
+                  <ArrowRight size={14} aria-hidden="true" />
                 </button>
                 {!branch.isMain && (
-                  <button disabled={disabled} onClick={() => void review(branch.id)}>
+                  <button
+                    ref={(button) => {
+                      if (button) reviewButtons.current.set(branch.id, button);
+                      else reviewButtons.current.delete(branch.id);
+                    }}
+                    disabled={disabled}
+                    onClick={() => void review(branch.id)}
+                  >
+                    <GitMerge size={15} aria-hidden="true" />
                     {t('Relire et intégrer')}
                   </button>
                 )}

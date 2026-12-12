@@ -275,8 +275,8 @@ export interface Requests {
   marginPins: { projectPath: string; section: string };
   pinSource: { projectPath: string; section: string; id: string };
   unpinSource: { projectPath: string; section: string; id: string };
-  associate: { section: string; id: string; payload: unknown };
-  links: { section: string };
+  associate: { projectPath: string; section: string; id: string; payload: Source; ifAbsent: boolean };
+  links: { projectPath: string; section: string };
 }
 
 export interface Responses {
@@ -408,6 +408,6 @@ export interface Responses {
   marginPins: Source[];
   pinSource: Source[];
   unpinSource: Source[];
-  associate: unknown;
+  associate: boolean | null;
   links: Source[];
 }

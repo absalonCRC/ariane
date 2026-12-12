@@ -100,6 +100,7 @@ it('saves direct margin input against the hovered line and restores it when reop
       active: 'scene',
       continuous: false,
       pinSection: undefined,
+      sourceVersion: 0,
       card: null,
       activity: { record: noop },
       bounds: viewport.bounds,

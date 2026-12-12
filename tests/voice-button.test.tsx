@@ -104,6 +104,37 @@ describe('voice gestures and live transcription', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
+  it('rouvre une transcription en attente après Échap sans démarrer le micro', async () => {
+    const onOpen = vi.fn();
+    const view = (open: boolean) => (
+      <VoiceButton language="fr" prepareInsertion={() => insertion} panel={panel}
+        open={open} onOpen={onOpen} onClose={close} />
+    );
+    sessionStorage.setItem('ariane.voice.pending', 'Le courrier des îles.');
+    await act(async () => {
+      root.render(view(false));
+      window.dispatchEvent(new Event('ariane:voice-pending'));
+    });
+    const trigger = host.querySelector('button')!;
+    await act(async () => trigger.click());
+    expect(onOpen).toHaveBeenCalledOnce();
+    await act(async () => root.render(view(true)));
+    const copy = panel.querySelector('textarea')!;
+    expect(copy.value).toBe('Le courrier des îles.');
+    await act(async () => {
+      copy.focus();
+      copy.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(close).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(trigger);
+    expect(sessionStorage.getItem('ariane.voice.pending')).toBe('Le courrier des îles.');
+    await act(async () => root.render(view(false)));
+    await act(async () => trigger.click());
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(insertion).not.toHaveBeenCalled();
+  });
+
   afterEach(async () => {
     await act(async () => root.unmount());
     host.remove();

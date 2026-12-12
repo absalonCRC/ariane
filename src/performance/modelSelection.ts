@@ -114,8 +114,12 @@ async function run() {
   if (document.querySelector('dialog[open]')) throw Error('Unexpected onboarding dialog');
   if (button('Modèles locaux')) throw Error('Unexpected model catalogue on home');
   (await wait(() => button('Créer un projet'), 'Create project')).click();
-  await wait(() => document.querySelector('.setup-models[open] .model-group[open] .model-action'), 'First project downloads');
-  if (document.querySelector('.setup-models .model-group:not([open])')) throw Error('Hidden first project previews');
+  const models = await wait(() => document.querySelector<HTMLDetailsElement>('.setup-models'), 'Local tools');
+  if (models.open) throw Error('Unexpected downloads before entering the project name');
+  models.querySelector('summary')!.click();
+  await wait(() => models.open && models.querySelector('.model-action'), 'Project downloads');
+  if (models.querySelectorAll('.model-action').length !== 6 || !models.querySelector('.model-included'))
+    throw Error('The local tool catalogue is incomplete');
   if (document.querySelector('dialog[open]')) throw Error('Unexpected modal on setup');
   await capture('creation');
   button('Accueil', document.querySelector('.project-setup')!)!.click();

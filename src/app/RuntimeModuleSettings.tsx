@@ -201,10 +201,6 @@ const groups: {
     tools: ['revision', 'salamandra'],
   },
 ];
-const setupGroups = [
-  ...groups.filter((group) => group.id === 'dictation'),
-  ...groups.filter((group) => group.id !== 'dictation'),
-];
 export function RuntimeModuleSettings({
   documentLanguage = 'fr',
   expandedTool,
@@ -249,7 +245,7 @@ export function RuntimeModuleSettings({
       {setup ? (
         <>
           <div className="setup-model-choices">
-            {setupGroups.map((group) => (
+            {groups.map((group) => (
               <Fragment key={group.id}>{groupTools(group)}</Fragment>
             ))}
             {included}

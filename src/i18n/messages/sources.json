@@ -23,9 +23,17 @@
     "All vaults",
     "Todos los vaults"
   ],
-  "Aucune entité indexée. Ajoutez des sources ou actualisez le vault.": [
-    "No indexed entities. Add sources or refresh the vault.",
-    "No hay entidades indexadas. Añade fuentes o actualiza el vault."
+  "Aucune fiche": [
+    "No entries",
+    "No hay fichas"
+  ],
+  "Ce vault ne contient aucune fiche indexée.": [
+    "This vault has no indexed entries.",
+    "Este vault no contiene fichas indexadas."
+  ],
+  "Créez une fiche pour retrouver ici les personnages, les lieux et les objets de votre récit.": [
+    "Create an entry to keep track of the characters, places and objects in your story here.",
+    "Crea una ficha para reunir aquí los personajes, lugares y objetos de tu historia."
   ],
   "Sans type": [
     "No type",
@@ -282,6 +290,10 @@
   "Références liées · {0} instance(s){1}": [
     "Linked references · {0} occurrence(s){1}",
     "Referencias vinculadas · {0} aparición(es){1}"
+  ],
+  "Ouvrir la préparation": [
+    "Open preparation",
+    "Abrir preparación"
   ],
   "Associer à la préparation": [
     "Link to preparation",

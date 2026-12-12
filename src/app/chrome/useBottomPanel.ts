@@ -17,6 +17,7 @@ export function useBottomPanel(
     const measure = () => {
       const width = panelNode.offsetWidth;
       if (!width) return;
+      controls.style.setProperty('--writing-panel-height', `${panelNode.offsetHeight}px`);
       const left = panelNode.offsetLeft - width / 2;
       const scale = Math.min(1, 32 / width);
       controls.dataset.voiceEdge = String(voiceButton.offsetLeft - left < 14);
@@ -38,16 +39,14 @@ export function useBottomPanel(
     return () => observer?.disconnect();
   }, [panelNode]);
   useLayoutEffect(() => {
-    if (previousPanel.current !== panelMode) {
-      const switching = previousPanel.current !== 'none' && panelMode !== 'none';
-      setMorphPanel(switching);
-      if (panelMode !== 'none') lastPanel.current = panelMode;
-      previousPanel.current = panelMode;
-      if (switching) {
-        const timer = window.setTimeout(() => setMorphPanel(false), 340);
-        return () => window.clearTimeout(timer);
-      }
-    }
+    if (previousPanel.current === panelMode) return;
+    const switching = previousPanel.current !== 'none' && panelMode !== 'none';
+    setMorphPanel(switching);
+    if (panelMode !== 'none') lastPanel.current = panelMode;
+    previousPanel.current = panelMode;
+    if (!switching) return;
+    const timer = window.setTimeout(() => setMorphPanel(false), 340);
+    return () => window.clearTimeout(timer);
   }, [panelMode]);
   return { lastPanel, morphPanel };
 }

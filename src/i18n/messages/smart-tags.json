@@ -43,6 +43,10 @@
     "Tags organize your texts without appearing in exports. Source tags remain separate.",
     "Las etiquetas organizan los textos sin aparecer en las exportaciones. Las etiquetas de las fuentes siguen separadas."
   ],
+  "1 affectation directe": [
+    "1 direct assignment",
+    "1 asignación directa"
+  ],
   "{0} affectations directes": [
     "{0} direct assignments",
     "{0} asignaciones directas"
@@ -215,9 +219,9 @@
     "{0} passages in {1} texts",
     "{0} pasajes en {1} textos"
   ],
-  "Vue temporaire en lecture seule · Cliquez sur un passage pour modifier son original.": [
-    "Temporary read-only view · Click a passage to edit its original.",
-    "Vista temporal de solo lectura · Haz clic en un pasaje para editar su original."
+  "Ouvrez un passage pour le modifier dans le texte.": [
+    "Open a passage to edit it in the manuscript.",
+    "Abre un pasaje para editarlo en el texto."
   ],
   "Aucun passage ne porte ce smart-tag.": [
     "No passages have this smart tag.",

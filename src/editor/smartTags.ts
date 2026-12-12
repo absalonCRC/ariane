@@ -77,7 +77,7 @@ export function smartTags(
     ) {
       super();
     }
-    eq(other: TagWidget) {
+    override eq(other: TagWidget) {
       return (
         this.locale === other.locale &&
         this.node === other.node &&

@@ -60,7 +60,14 @@ export function taggedPassages(project: Project, tag: string): TagPassage[] {
         direct = !!node.tagIds?.includes(tag);
       const matchesTag = direct || sectionTagged || (!!node.parent && !!matches.get(node.parent));
       matches.set(node.id, matchesTag);
-      if (matchesTag) result.push(passageAtIndex(section, outline, i, !direct));
+      if (!matchesTag) continue;
+      const passage = passageAtIndex(section, outline, i, !direct);
+      // Spacing still inherits the tag for future typing. Only hide it in results.
+      if (
+        direct || passage.text.trim() ||
+        Object.keys(node.properties ?? {}).length ||
+        Object.keys(node.propertyConflicts ?? {}).length
+      ) result.push(passage);
     }
   }
   return result;

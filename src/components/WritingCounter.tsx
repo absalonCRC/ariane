@@ -269,8 +269,8 @@ export function WritingCounter({
           {goalUnitDraft === 'chapters' && (
             <small className="counter-goal-session">{t('Chapitres modifiés pendant cette séance')}</small>
           )}
-          <button type="submit" disabled={savingGoal}>
-            {t('Enregistrer')}
+          <button className="primary" type="submit" disabled={savingGoal}>
+            {savingGoal ? t('Enregistrement…') : t('Enregistrer')}
           </button>
           <button
             type="button"
@@ -294,7 +294,7 @@ export function WritingCounter({
         onClick={() => setOpen(true)}
       >
         {countLabel}
-        {!modeOnly && ` · ${noteCount} ${noteUnit}`}
+        {!modeOnly && <span className="counter-notes">{` · ${noteCount} ${noteUnit}`}</span>}
         {showTimer && (
           <span className="counter-timer-inline" aria-hidden="true">
             {' '}

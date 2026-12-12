@@ -1,5 +1,7 @@
-import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { RotateCcw, X } from 'lucide-react';
+import { useId, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { t, localizeMessage, useLocale } from '../../i18n';
+import { shortcutLabel } from '../../i18n/shortcut';
 import {
   availableCommands,
   useShortcuts,
@@ -28,6 +30,9 @@ export function ShortcutSettings({
     bindings = effectiveBindings(overrides),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  const descriptionId = useId();
+  const errorId = useId();
+  const [failedId, setFailedId] = useState<string>();
   const section = useRef<HTMLElement>(null);
   const moving = useRef<{ id: string; control: HTMLElement } | null>(null);
   useLayoutEffect(() => {
@@ -41,7 +46,8 @@ export function ShortcutSettings({
     const closed = field?.closest('details:not([open])');
     (closed?.querySelector('summary') ?? field)?.focus();
   }, [overrides]);
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, id?: string) => {
+    setFailedId(id);
     setBusy(true);
     setError('');
     try {
@@ -55,11 +61,13 @@ export function ShortcutSettings({
   };
   function change(id: string, value: string | null, control: HTMLElement) {
     if (!scope && !!bindings[id] !== !!value) moving.current = { id, control };
-    void run(() => setShortcut(id, value));
+    void run(() => setShortcut(id, value), id);
   }
   const commands = availableCommands.filter((c) => !scope || c.scope === scope);
   const unassigned = commands.filter((c) => !bindings[c.id]);
   function row(c: (typeof availableCommands)[number]) {
+    const binding = bindings[c.id];
+    const invalid = !!error && failedId === c.id;
     return (
       <div key={c.id} data-command={c.id}>
         <label>
@@ -67,8 +75,16 @@ export function ShortcutSettings({
           <input
             readOnly
             aria-label={t('Raccourci : {0}', { 0: t(c.label) })}
-            value={bindings[c.id] ?? t('Non attribué')}
-            onFocus={() => void beginShortcutRecording().catch((e) => setError(localizeMessage(e)))}
+            aria-describedby={invalid ? errorId : descriptionId}
+            aria-invalid={invalid || undefined}
+            value={binding ? shortcutLabel(binding) : t('Non attribué')}
+            data-assigned={!!binding}
+            onFocus={() => {
+              void beginShortcutRecording().catch((e) => {
+                setFailedId(c.id);
+                setError(localizeMessage(e));
+              });
+            }}
             onBlur={() => void endShortcutRecording().catch(onError)}
             onKeyDown={(e) => {
               if (busy) return;
@@ -81,8 +97,9 @@ export function ShortcutSettings({
             }}
           />
         </label>
-        {bindings[c.id] && (
+        {binding && (
           <button
+            className="icon-button"
             aria-label={t('Retirer le raccourci de {0}', { 0: t(c.label) })}
             disabled={busy}
             onClick={(event) => {
@@ -90,8 +107,13 @@ export function ShortcutSettings({
               change(c.id, null, event.currentTarget);
             }}
           >
-            {t('Retirer')}
+            <X size={15} aria-hidden="true" />
           </button>
+        )}
+        {invalid && (
+          <p className="error-text" id={errorId} role="alert">
+            {error}
+          </p>
         )}
       </div>
     );
@@ -99,8 +121,14 @@ export function ShortcutSettings({
   return (
     <section className="shortcut-settings" ref={section}>
       <h2>{t('Raccourcis')}</h2>
-      <p>{t('Sélectionnez un raccourci puis appuyez sur la combinaison souhaitée.')}</p>
-      {error && <p role="alert">{error}</p>}
+      <p className="settings-description" id={descriptionId}>
+        {t('Sélectionnez un raccourci puis appuyez sur la combinaison souhaitée.')}
+      </p>
+      {error && !failedId && (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      )}
       {(scope ? commands : commands.filter((c) => bindings[c.id])).map(row)}
       {!scope && unassigned.length > 0 && (
         <details className="unassigned-shortcuts">
@@ -118,6 +146,7 @@ export function ShortcutSettings({
           )
         }
       >
+        <RotateCcw size={15} aria-hidden="true" />
         {t('Rétablir les raccourcis par défaut')}
       </button>
     </section>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import type { TagProperty, PropertyValue, PropertyRelation } from '../contracts/lineProperties';
 import type { Project } from '../contracts/project';
 import type { NoteRef } from '../contracts/notes';
@@ -6,6 +7,7 @@ import { request } from '../platform/client';
 import { t } from '../i18n';
 export function PropertyInput({
   field,
+  label = field.name,
   value,
   onChange,
   project,
@@ -15,6 +17,7 @@ export function PropertyInput({
   onError,
 }: {
   field: TagProperty;
+  label?: string;
   value: PropertyValue;
   onChange: (value: PropertyValue) => void | Promise<void>;
   project?: Project;
@@ -52,7 +55,6 @@ export function PropertyInput({
       clearTimeout(timer);
     };
   }, [query, project?.path, field.type]);
-  const label = field.name;
   if (field.type === 'checkbox')
     return (
       <input
@@ -150,7 +152,7 @@ export function PropertyInput({
             disabled={disabled}
             onClick={() => commit(values.filter((_, i) => i !== index))}
           >
-            ×
+            <X size={14} aria-hidden="true" />
           </button>
         </div>
       ))}

@@ -95,6 +95,7 @@ export function WorkspacePalette({
           ? sectionResults.map(({ section, context }) => ({
               context,
               id: 'section:' + section.id,
+              sectionKind: section.kind,
               label: section.title || t('Sans titre'),
               detail:
                 section.kind === 'scene'

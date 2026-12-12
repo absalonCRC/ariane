@@ -19,6 +19,7 @@
   position: fixed;
   inset: 0 0 auto;
   height: 68px;
+  background: linear-gradient(to bottom, var(--theme-paper), transparent);
   z-index: 35;
 }
 .chrome-blur::before,
@@ -65,9 +66,9 @@
   text-overflow: ellipsis;
   user-select: none;
   text-align: center;
-  font: 11px var(--ui);
+  font: 500 13px var(--ui);
   color: var(--theme-quiet, #939598);
-  height: 32px;
+  height: calc(var(--window-title-top) + var(--window-control-height));
   z-index: 44;
   pointer-events: none;
 }
@@ -83,13 +84,13 @@
   display: block;
   width: 100%;
   max-width: 100%;
-  height: 28px;
+  height: var(--window-control-height);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: inherit;
   font: inherit;
-  padding: 0 10px;
+  padding: 0 14px;
   border-radius: 18px;
 }
 .path-trigger:hover,
@@ -105,10 +106,14 @@
   left: 50%;
   width: min(calc(100vw - 48px), max(300px, 100%));
   padding: 36px 8px 8px;
-  border: 0;
+  max-height: calc(100dvh - var(--window-title-top) - 12px);
+  scroll-padding-top: calc(var(--path-heading-height, 28px) + 10px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--theme-line);
   border-radius: 18px;
   background: var(--theme-surface, #f2f2f2);
-  box-shadow: none;
+  box-shadow: var(--panel-shadow);
   text-align: left;
   color: var(--theme-secondary, #555);
   opacity: 0;
@@ -159,16 +164,16 @@
 }
 .path-branches-list { max-height: min(25vh, 150px); overflow: auto; }
 .path-branch-item {
+  --control-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 29px;
+  min-height: 32px;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 10px;
   text-align: left;
-  font: 12px var(--ui);
+  font: 13px var(--ui);
 }
 .path-branch-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .path-branch-item svg { flex: none; }
@@ -176,14 +181,18 @@
 .path-branches-manage:hover, .path-branches-manage:focus-visible {
   background: var(--theme-hover, #e8e8e8);
 }
-.path-branch-item[aria-current='true'] { color: var(--theme-ink, #222); font-weight: 600; }
+.path-branch-item[aria-current='true'] {
+  color: var(--library-active);
+  background: var(--navigation-selection);
+  font-weight: 600;
+}
 .path-branches-manage {
   min-height: 26px;
   margin: 4px 0 0;
   padding: 4px 8px;
   border-radius: 10px;
-  color: var(--theme-muted, #777);
-  font: 11px var(--ui);
+  color: var(--library-active);
+  font: 500 12px var(--ui);
 }
 .path-popover nav {
   max-height: min(45vh, 320px);
@@ -201,7 +210,7 @@
   padding: 7px 12px;
   border-radius: 14px;
   text-align: left;
-  font: 12px var(--ui);
+  font: 13px/1.35 var(--ui);
 }
 .path-tree-root {
   color: var(--theme-muted, #777);
@@ -219,7 +228,7 @@
 .path-tree-root svg,
 .path-tree-item svg {
   flex: none;
-  color: var(--theme-quiet, #929292);
+  color: currentColor;
 }
 .path-tree-item:hover,
 .path-tree-item:focus-visible,
@@ -233,11 +242,13 @@
 .path-add {
   gap: 7px;
   width: auto;
-  min-height: 26px;
-  margin: 8px 4px 2px;
-  padding: 0 10px;
-  background: var(--theme-paper, white);
-  font-size: 11px;
+  min-height: 31px;
+  margin: 8px 4px 3px;
+  padding: 5px 12px;
+  color: var(--library-active);
+  background: var(--theme-raised);
+  box-shadow: var(--control-shadow);
+  font: 500 12px/1.4 var(--ui);
 }
 @media (prefers-reduced-motion: reduce) {
   .path-popover,
@@ -250,8 +261,8 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 36px;
-  padding: 0 24px 0 100px;
+  height: calc(var(--window-title-top) + var(--window-control-height));
+  padding: var(--window-title-top) 24px 0 100px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -320,7 +331,11 @@
 .header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--control-radius);
+  background: var(--theme-raised);
+  box-shadow: var(--control-shadow);
   font-size: 11px;
   color: var(--theme-quiet, #929292);
 }
@@ -405,7 +420,8 @@
   right: 0;
   width: var(--writing-panel-width);
   max-width: none;
-  max-height: var(--resume-height-limit, none);
+  max-height: min(var(--resume-height-limit, 100dvh), calc(100dvh - 64px));
+  overscroll-behavior: contain;
   overflow-y: auto;
   transform-origin: right top;
   animation: none;
@@ -452,8 +468,22 @@
     transition: none;
   }
 }
-.header-right button {
-  font-size: 14px;
+.header-right .project-menu button {
+  gap: var(--space-sm);
+  min-height: 36px;
+  flex-shrink: 0;
+  text-align: left;
+  font-size: 13px;
+}
+.header-right .project-menu button svg {
+  color: var(--theme-muted);
+}
+.header-right .project-menu button:is(:hover, :focus-visible) {
+  background: var(--theme-raised);
+}
+.app[data-focus='true'] .header-right {
+  background: transparent;
+  box-shadow: none;
 }
 .edge-trigger {
   position: fixed;
@@ -477,6 +507,9 @@
 .edge-trigger.history-edge-trigger svg {
   left: auto;
   right: 5px;
+}
+.app:has(.settings-control[data-open='true']) .history-edge-trigger {
+  z-index: 7;
 }
 .edge-trigger:focus-visible {
   outline-offset: -2px;
@@ -507,14 +540,20 @@
 }
 .edge-trigger svg,
 .binder-edge-trigger svg {
-  opacity: 0;
+  opacity: .58;
   color: var(--theme-muted, #777);
+  transition: opacity var(--motion-fast), color var(--motion-fast);
+}
+.edge-trigger:not(:hover) svg,
+.binder-edge-trigger:not(:hover) svg {
+  top: 50%;
 }
 .edge-trigger:hover svg,
 .edge-trigger:focus-visible svg,
 .binder-edge-trigger:hover svg,
 .binder-edge-trigger:focus-visible svg {
   opacity: 1;
+  color: var(--library-active);
 }
 .binder-edge-trigger:hover {
   background: transparent;
@@ -532,13 +571,13 @@
     --binder-drawer-top: var(--space-2xl);
   }
   .app:not([data-macos-window]) > .window-title {
-    inset-inline: 52px 86px;
+    inset-inline: 52px 92px;
   }
   .app:has(.binder-scrim) .app-header .app-wordmark {
     top: calc(var(--binder-drawer-top) + var(--space-md));
   }
   .app .path-heading-content {
-    max-width: 100%;
+    max-width: calc(100vw - 184px);
   }
   .app .path-branch-current {
     min-width: 0;
@@ -549,10 +588,13 @@
     bottom: auto;
     left: var(--space-xs);
     width: 36px;
-    height: 28px;
+    height: var(--window-control-height);
   }
   .app[data-macos-window] .edge-trigger:not(.history-edge-trigger) {
     top: 42px;
+  }
+  .app:has(.settings-control[data-open='true']) .history-edge-trigger:not(:focus-visible) svg {
+    opacity: 0;
   }
   .binder-edge-trigger {
     top: var(--space-xs);

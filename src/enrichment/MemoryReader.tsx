@@ -12,7 +12,7 @@ import { usePresenceValue } from '../components/Presence';
 import { useSharedPanel } from '../components/useSharedPanel';
 import { useResumeLayout } from './useResumeLayout';
 import { useEffect, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { ArrowRight, BookOpen, EyeOff, X } from 'lucide-react';
 import { request } from '../platform/client';
 import { compose } from '../editor/composite';
 import type { MemoryController } from './useMemory';
@@ -48,7 +48,7 @@ export function MemoryReader({
 }) {
   useLocale();
   const [entity, setEntity] = useState<EntityDetail | null>(null);
-  const [entities, setEntities] = useState<MemoryEntity[]>([]);
+  const [entities, setEntities] = useState<MemoryEntity[] | null>(null);
   const [error, setError] = useState('');
   const [resumeSource, setResumeSource] = useState<{ source: Source; path: string } | null>(null);
   const shown = usePresenceValue(
@@ -74,7 +74,7 @@ export function MemoryReader({
   useEffect(() => {
     let alive = true;
     setEntity(null);
-    setEntities([]);
+    setEntities(null);
     setError('');
     if (view?.kind === 'entity')
       void request('memoryEntity', { projectPath: path!, id: view.id })
@@ -201,24 +201,27 @@ export function MemoryReader({
           <X size={16} />
         </button>
       </div>
-      {error && <p className="error-text">{localizeMessage(error)}</p>}
+      {error && <p role="alert" className="error-text">{localizeMessage(error)}</p>}
+      {!error && ((view.kind === 'entity' && !entity) || (view.kind === 'list' && !entities)) && (
+        <p role="status" className="hint">{t('Chargement…')}</p>
+      )}
       {view.kind === 'list' && (
         <>
           <h2>{t('Au fil du manuscrit')}</h2>
           <p className="hint">
             {t('Les fiches se constituent à partir de vos passages, sans modifier vos sources.')}
           </p>
-          {entities.map((e) => (
+          {entities?.map((e) => (
             <button
               className="search-result"
               key={e.id}
               onClick={() => memory.open({ kind: 'entity', id: e.id })}
             >
               <strong>{e.title}</strong>
-              <small>{t('{0} passage(s)', { 0: e.passageCount })}</small>
+              <small>{t('{0} passage{1}', { 0: e.passageCount, 1: e.passageCount === 1 ? '' : 's' })}</small>
             </button>
           ))}
-          {!entities.length && (
+          {entities?.length === 0 && (
             <p className="hint">
               {t('Les noms et les lieux reconnus apparaîtront ici après une pause d’écriture.')}
             </p>
@@ -282,8 +285,12 @@ export function MemoryReader({
         <>
           <h2>{t('Dans votre manuscrit')}</h2>
           <blockquote>{view.passage.quote}</blockquote>
-          <button onClick={() => locate(view.passage)}>{t('Rejoindre le passage')}</button>
-          <button onClick={() => void memory.dismiss()}>{t('Masquer ce rapprochement')}</button>
+          <button onClick={() => locate(view.passage)}>
+            {t('Rejoindre le passage')} <ArrowRight size={14} aria-hidden="true" />
+          </button>
+          <button onClick={() => void memory.dismiss()}>
+            <EyeOff size={14} aria-hidden="true" /> {t('Masquer ce rapprochement')}
+          </button>
         </>
       )}
       {view.kind === 'evidence' && (
@@ -306,9 +313,11 @@ export function MemoryReader({
               )
             }
           >
-            {t('Lire dans la source')}
+            <BookOpen size={15} aria-hidden="true" /> {t('Lire dans la source')}
           </button>
-          <button onClick={() => void memory.dismiss()}>{t('Masquer ce rapprochement')}</button>
+          <button onClick={() => void memory.dismiss()}>
+            <EyeOff size={14} aria-hidden="true" /> {t('Masquer ce rapprochement')}
+          </button>
         </>
       )}
       {view.kind === 'resume' && (
@@ -351,7 +360,7 @@ export function MemoryReader({
                     void workspace.locatePassage(resume.section, resume.node, '', resume);
                   }}
                 >
-                  {t('Continuer ici')}
+                  {t('Continuer ici')} <ArrowRight size={14} aria-hidden="true" />
                 </button>
               </div>
               {resume.sourceId &&

@@ -21,6 +21,17 @@ const ScreenHost = createContext<{
   onBusy: (busy: boolean) => void;
 } | null>(null);
 export const WorkspaceScreenHost = ScreenHost.Provider;
+// With the catalog stacked above the form, the new fields may be entirely below the fold.
+export function useWorkspaceDetail<T extends HTMLElement>(id: string | undefined) {
+  const panel = useRef<T>(null);
+  useLayoutEffect(() => {
+    if (!id || !panel.current) return;
+    const { top } = panel.current.getBoundingClientRect();
+    if (top < 64 || top > window.innerHeight * 0.6)
+      panel.current.scrollIntoView?.({ block: 'start' });
+  }, [id]);
+  return panel;
+}
 export function WorkspaceScreen({
   title,
   subtitle,

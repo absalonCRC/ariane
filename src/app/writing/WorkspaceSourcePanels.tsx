@@ -1,4 +1,5 @@
 import { Presence } from '../../components/Presence';
+import { useRef, useState } from 'react';
 import type { Project } from '../../contracts/project';
 import type { NoteActivityController } from '../../notes/useNoteActivity';
 import type { ProjectController } from '../../project/useProject';
@@ -32,6 +33,7 @@ type Props = Pick<
   branchBusy: boolean;
   marginPinFor: ReturnType<typeof useDocumentaryRail>['marginPinFor'];
   record: NoteActivityController['record'];
+  associated: ReadonlySet<string>;
   onAssociated: () => void;
   onSourceChanged: () => void;
   onRevealAnnotations: (clearTarget: boolean) => void;
@@ -56,11 +58,38 @@ export function WorkspaceSourcePanels({
   beginReaderRequest,
   recordDocumentPosition,
   marginPinFor,
+  associated,
   record,
   onAssociated,
   onSourceChanged,
   onRevealAnnotations,
 }: Props) {
+  const current = useRef({ active, card });
+  current.current = { active, card };
+  const [attaching, setAttaching] = useState(false);
+  async function prepareSource() {
+    if (!active || !card || attaching) return;
+    const { source } = card;
+    if (!associated.has(source.id)) {
+      setAttaching(true);
+      try {
+        const inserted = await request('associate', {
+          projectPath: p.path, section: active, id: source.id, payload: source, ifAbsent: true,
+        });
+        if (doc.ref.current?.path !== p.path) return;
+        if (inserted)
+          void record({ kind: 'associated', title: source.title, sourceId: source.id, section: active });
+        if (current.current.active !== active || current.current.card !== card) return;
+      } catch (error) {
+        fail(error);
+        return;
+      } finally {
+        setAttaching(false);
+      }
+    }
+    setCard(null);
+    onAssociated();
+  }
   return (
     <>
       <Presence kind="anchored">
@@ -79,24 +108,8 @@ export function WorkspaceSourcePanels({
             top={card.top}
             onClose={() => setCard(null)}
             onRead={() => void read(card.source)}
-            onAssociate={() =>
-              void request('associate', {
-                section: active!,
-                id: card.source.id,
-                payload: card.source,
-              })
-                .then(() => {
-                  void record({
-                    kind: 'associated',
-                    title: card.source.title,
-                    sourceId: card.source.id,
-                    section: active,
-                  });
-                  setCard(null);
-                  onAssociated();
-                })
-                .catch(fail)
-            }
+            onAssociate={active && !attaching ? prepareSource : undefined}
+            associated={associated.has(card.source.id)}
             onCite={(s, t) => void cite(s, t)}
           />
         )}

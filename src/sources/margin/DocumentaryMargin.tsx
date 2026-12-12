@@ -7,7 +7,7 @@ import { plainExcerpt } from '../../enrichment/excerpts';
 import { entityTint } from '../../enrichment/entityTypes';
 import { t } from '../../i18n';
 import { panelOrigin } from '../../components/useSharedPanel';
-import { Plus, X } from 'lucide-react';
+import { Plus, Pin, PinOff } from 'lucide-react';
 import type { Source } from '../../contracts/sources';
 import { sourceContext, sourceExcerpt } from '../contextMenu';
 import type { Settings } from '../../contracts/settings';
@@ -44,6 +44,7 @@ interface Props {
   setSurface: (value: Surface) => void;
   setCard: Dispatch<SetStateAction<{ source: Source; top: number; origin?: PanelOrigin; groupId?: string } | null>>;
   associated: Set<string>;
+  pinIds: ReadonlySet<string>;
   marginPins: {
     sources: Source[];
     busy: boolean;
@@ -82,6 +83,7 @@ export function DocumentaryMargin({
   setSurface,
   setCard,
   associated,
+  pinIds,
   marginPins,
   setGroupOpen,
   hasSuggestion,
@@ -189,12 +191,13 @@ export function DocumentaryMargin({
           {annotations.slots.get(String(g.id))?.content}
           {g.visible.map((s) => {
             const excerpt = previewText(s);
-            const via = g.id !== 'pinned' && !associated.has(s.id) && s.score !== 100 && s.via;
+            const pinned = pinIds.has(s.id);
+            const via = !pinned && !associated.has(s.id) && s.score !== 100 && s.via;
             return (
               <div
                 key={s.id}
                 className="margin-source-item"
-                data-pinned={g.id === 'pinned'}
+                data-pinned={pinned}
                 data-entity-preview={s.id === g.previewSource || undefined}
               >
                 <button
@@ -234,7 +237,7 @@ export function DocumentaryMargin({
                     {t(s.kind)}
                     <span className={via ? undefined : 'suggestion-reason'}>
                       {' · '}
-                      {via ? t('via {0}', { 0: via }) : g.id === 'pinned'
+                      {via ? t('via {0}', { 0: via }) : pinned
                         ? t('Ajoutée à la marge')
                         : associated.has(s.id)
                           ? t('associée à cette section')
@@ -247,13 +250,15 @@ export function DocumentaryMargin({
                   </small>
                   {excerpt && <span className="suggestion-excerpt">{excerpt}</span>}
                 </button>
-                {g.id === 'pinned' && (
+                {pinned && (
                   <button
                     className="margin-unpin icon-button"
+                    disabled={marginPins.busy}
                     aria-label={t('Retirer {0} de la marge', { 0: s.title })}
                     onClick={() => void marginPins.remove(s.id)}
                   >
-                    <X size={12} />
+                    <Pin size={12} aria-hidden="true" />
+                    <PinOff size={12} aria-hidden="true" />
                   </button>
                 )}
               </div>

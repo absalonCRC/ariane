@@ -1,4 +1,8 @@
 {
+  "Titre actuel du texte": [
+    "Current text title",
+    "Título actual del texto"
+  ],
   "Rétablir les instances masquées ({0})": [
     "Restore hidden occurrences ({0})",
     "Restablecer las apariciones ocultas ({0})"
@@ -31,9 +35,9 @@
     "Entries are built from your passages, without modifying your sources.",
     "Las fichas se crean a partir de tus pasajes, sin modificar tus fuentes."
   ],
-  "{0} passage(s)": [
-    "{0} passage(s)",
-    "{0} pasaje(s)"
+  "{0} passage{1}": [
+    "{0} passage{1}",
+    "{0} pasaje{1}"
   ],
   "Les noms et les lieux reconnus apparaîtront ici après une pause d’écriture.": [
     "Recognised names and places will appear here after a pause in writing.",
@@ -111,9 +115,25 @@
     "Current section",
     "Sección actual"
   ],
-  "Titres, texte Markdown et notes de bas de page seront assemblés dans l’ordre du projet. Les textes exclus sont omis du manuscrit entier ; l’export de la section actuelle les conserve.": [
-    "Headings, Markdown text and footnotes will be assembled in project order. Excluded texts are omitted from the whole manuscript; exporting the current section keeps them.",
-    "Los títulos, el texto Markdown y las notas al pie se unirán en el orden del proyecto. Los textos excluidos se omiten del manuscrito completo; la exportación de la sección actual los conserva."
+  "Format du document": [
+    "Document format",
+    "Formato del documento"
+  ],
+  "{0} scène": [
+    "{0} scene",
+    "{0} escena"
+  ],
+  "{0} scènes": [
+    "{0} scenes",
+    "{0} escenas"
+  ],
+  "Titres, textes et notes de bas de page suivent l’ordre du projet. Les scènes exclues sont ignorées.": [
+    "Headings, text and footnotes follow the project order. Excluded scenes are skipped.",
+    "Los títulos, textos y notas al pie siguen el orden del proyecto. Se omiten las escenas excluidas."
+  ],
+  "Toutes les scènes de la section sont exportées avec leurs titres et leurs notes de bas de page, même les scènes exclues.": [
+    "All scenes in this section are exported with their headings and footnotes, including excluded scenes.",
+    "Se exportan todas las escenas de la sección con sus títulos y notas al pie, incluso las excluidas."
   ],
   "Préparation du document…": [
     "Preparing document…",

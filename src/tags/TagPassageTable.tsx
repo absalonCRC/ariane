@@ -57,7 +57,6 @@ export function TagPassageTable({
       <table className="tag-passage-table">
         <thead>
           <tr>
-            <th scope="col">{t('Page')}</th>
             <th scope="col">{t('Passage')}</th>
             <th scope="col">{t('Smart-tags')}</th>
             {columns.map(({ field, tag }) => (
@@ -69,16 +68,19 @@ export function TagPassageTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ passage, tags, properties }) => (
+          {rows.map(({ passage, tags, properties, conflicts }, index) => (
             <tr key={passage.section + ':' + (passage.node ?? passage.from)}>
-              <td>{passage.title}</td>
               <td>
+                {passage.section !== rows[index - 1]?.passage.section && (
+                  <small className="tag-table-title">{passage.title}</small>
+                )}
                 <button
                   className="tag-table-passage"
                   onClick={() => onPassage(passage)}
+                  aria-description={passage.text.trim().slice(0, 120) || t('Passage vide')}
                   aria-label={t('Ouvrir le passage original dans {0}', { 0: passage.title })}
                 >
-                  {passage.text || t('Passage vide')}
+                  {passage.text.trim() || t('Passage vide')}
                 </button>
               </td>
               <td>
@@ -94,10 +96,7 @@ export function TagPassageTable({
                 ))}
               </td>
               {columns.map(({ field }) => {
-                const property = properties.get(field.id),
-                  node = project.sections
-                    .find((s) => s.id === passage.section)
-                    ?.outline?.nodes.find((n) => n.id === passage.node);
+                const property = properties.get(field.id);
                 return (
                   <td key={field.id}>
                     {property ? (
@@ -120,10 +119,10 @@ export function TagPassageTable({
                     ) : (
                       '—'
                     )}
-                    {!!node?.propertyConflicts?.[field.id]?.length && (
+                    {!!conflicts?.[field.id]?.length && (
                       <details>
                         <summary>{t('Valeurs conservées')}</summary>
-                        {node.propertyConflicts[field.id].map((value, i) => (
+                        {conflicts[field.id].map((value, i) => (
                           <div key={i}>
                             <Value value={value} onOpen={onRelation} />
                           </div>

@@ -578,27 +578,31 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
     if (!p.sections.some((s) => s.id === a.section && s.kind === 'scene' && !s.trashed))
       throw new Error('Texte introuvable.');
     const key = 'ariane.preview.marginPins.' + p.path + '.' + a.section;
-    let pins = JSON.parse(localStorage.getItem(key) || '[]') as Source[];
-    if (type === 'pinSource') {
-      const source = previewSources(p.path).find((s) => s.id === a.id);
-      if (!source) throw new Error('Fiche introuvable.');
-      pins = [...pins.filter((s) => s.id !== source.id), source];
-    } else if (type === 'unpinSource') pins = pins.filter((s) => s.id !== a.id);
-    localStorage.setItem(key, JSON.stringify(pins));
-    return pins;
+    // Existing previews stored full cards. Read their IDs and always show the current source.
+    const ids = new Set((JSON.parse(localStorage.getItem(key) || '[]') as { id: string }[]).map(s => s.id));
+    const sources = new Map(previewSources(p.path).map(s => [s.id, s]));
+    if (type !== 'marginPins') {
+      const id = String(a.id);
+      if (type === 'pinSource') {
+        if (!sources.has(id)) throw new Error('Fiche introuvable.');
+        ids.add(id);
+      } else ids.delete(id);
+      localStorage.setItem(key, JSON.stringify(Array.from(ids, id => ({ id }))));
+    }
+    return Array.from(ids, id => sources.get(id)).filter(Boolean);
   }
-  if (type === 'associate') {
+  if (type === 'associate' || type === 'links') {
+    if (a.projectPath !== undefined && a.projectPath !== p.path)
+      throw new Error(t('Le projet actif a changé.'));
     const key = 'ariane.preview.links.' + p.path + '.' + a.section;
-    const values = JSON.parse(localStorage.getItem(key) || '[]');
-    const filtered = values.filter((x: { id: string }) => x.id !== a.id);
-    filtered.push(a.payload);
-    localStorage.setItem(key, JSON.stringify(filtered));
-    return null;
+    const values = JSON.parse(localStorage.getItem(key) || '[]') as Source[];
+    if (type === 'links') return values;
+    const index = values.findIndex((source) => source.id === a.id);
+    if (a.ifAbsent && index >= 0) return false;
+    values[index < 0 ? values.length : index] = a.payload as Source;
+    localStorage.setItem(key, JSON.stringify(values));
+    return a.ifAbsent ? true : null;
   }
-  if (type === 'links')
-    return JSON.parse(
-      localStorage.getItem('ariane.preview.links.' + p.path + '.' + a.section) || '[]',
-    );
   if (type === 'cite') return true;
   throw new Error(
     t('Cette fonction utilise le moteur Rust et les fichiers locaux. Ouvrez l’application macOS.'),

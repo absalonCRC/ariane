@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ArrowRight, Bookmark, Pencil, Trash2 } from 'lucide-react';
 import type { StructuredQuery } from '../contracts/structuredQuery';
 import type { EntityManagerController } from '../entities/useEntityManager';
 import type { Project } from '../contracts/project';
@@ -38,7 +39,7 @@ export function StructuredSearch({
             kind: 'tag',
             id: tag.id,
             name: tag.name,
-            detail: '',
+            detail: tag.category,
           }))
         : manager.catalog.entities
             .filter((e) => !e.redirect)
@@ -72,7 +73,7 @@ export function StructuredSearch({
                 }}
               >
                 {tail![1]}
-                {s.name} <small>{s.detail}</small>
+                {s.name} {s.detail && <small>{s.detail}</small>}
               </button>
             ))}
           </div>
@@ -83,6 +84,7 @@ export function StructuredSearch({
             }}
           >
             {t('Afficher les passages')}
+            <ArrowRight size={14} aria-hidden="true" />
           </button>
           <form
             onSubmit={(e) => {
@@ -102,6 +104,7 @@ export function StructuredSearch({
               <input required value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <button disabled={!resolved || manager.busy}>
+              <Bookmark size={14} aria-hidden="true" />
               {t(editId ? 'Mettre à jour la vue' : 'Enregistrer la vue')}
             </button>
           </form>
@@ -119,7 +122,7 @@ export function StructuredSearch({
               invalid = localizeMessage(e);
             }
             return (
-              <div key={view.id}>
+              <div className="saved-query" key={view.id}>
                 <button disabled={!!invalid} onClick={() => onOpen(view.query, view.name)}>
                   {view.name}
                 </button>
@@ -131,12 +134,14 @@ export function StructuredSearch({
                     if (!invalid) onQuery(label);
                   }}
                 >
+                  <Pencil size={14} aria-hidden="true" />
                   {t('Renommer ou modifier')}
                 </button>
                 <button
                   disabled={manager.busy}
                   onClick={() => void manager.saveView(undefined, view.id).catch(() => {})}
                 >
+                  <Trash2 size={14} aria-hidden="true" />
                   {t('Supprimer la vue')}
                 </button>
               </div>

@@ -47,6 +47,21 @@ function marginGroupItems(group: MarginGroup, openGroup: string | number | null)
   return { visible, hidden, open, hasToggle: hidden > 0 || (open && group.sources.some((source, index) => index >= 2 && source.score !== 100)) };
 }
 
+// Keep each real occurrence. A pin only needs an extra row when none is visible.
+export function withMarginPins(
+  groups: MarginGroup[],
+  pins: Source[],
+  top: number,
+  openGroup: string | number | null,
+): MarginGroup[] {
+  if (!pins.length) return groups;
+  const visible = new Set<string>();
+  for (const group of groups)
+    for (const source of marginGroupItems(group, openGroup).visible) visible.add(source.id);
+  const sources = pins.filter(source => !visible.has(source.id));
+  return sources.length ? [{ id: 'pinned', top, sources }, ...groups] : groups;
+}
+
 // Preserve passage anchors, then reserve the actual expanded card height.
 export function marginLayout(
   groups: MarginGroup[],

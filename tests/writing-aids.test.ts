@@ -133,6 +133,28 @@ it('hides formulations in focus and reveals annotations received while writing',
   }
 });
 
+it('keeps passage annotations when editor labels are applied after opening a scene', () => {
+  const { view, focus } = setup([scene('one', 'Le vieux phare.')]);
+  const markers = () => view.dom.querySelectorAll('button[aria-label="Annotations"]');
+  try {
+    view.dispatch({
+      effects: updateAnnotationMarkers.of([{ section: 'one', from: 3, to: 8, text: 'vieux' }]),
+    });
+    expect(markers()).toHaveLength(1);
+    const labels = EditorState.phrases.of({ 'Go to line': 'Aller à la ligne' });
+    view.dispatch({ effects: focus.reconfigure(labels) });
+    expect(markers()).toHaveLength(1);
+    view.dispatch({ effects: focus.reconfigure([labels, immersiveWriting.of(true)]) });
+    expect(markers()).toHaveLength(0);
+    view.dispatch({ effects: focus.reconfigure([]) });
+    expect(markers()).toHaveLength(1);
+    view.dispatch({ effects: updateAnnotationMarkers.of([]) });
+    expect(markers()).toHaveLength(0);
+  } finally {
+    view.destroy();
+  }
+});
+
 it('keeps a typed focus rewrite together in the manuscript and in undo history', () => {
   const { view, focus } = setup([scene('one', '😀 Le vieux phare.')]);
   try {
