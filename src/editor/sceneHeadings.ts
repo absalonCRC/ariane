@@ -65,6 +65,7 @@ class Heading extends WidgetType {
 }
 export function sceneHeadings(
   field: StateField<Span[]>,
+  sections: () => readonly Pick<Span, 'title'>[] | null,
   tags: (section: string) => EffectiveTag[] = () => [],
   open?: (id: string) => void,
   remove?: (assignment: EffectiveTag) => void,
@@ -76,16 +77,24 @@ export function sceneHeadings(
   });
   return [
     refresh,
-    EditorView.decorations.compute([field, refresh], (state) =>
-      Decoration.set(
+    EditorView.decorations.compute([field, refresh], (state) => {
+      const current = sections();
+      if (!current) return Decoration.none;
+      return Decoration.set(
         state.field(field).map((s, index) =>
           Decoration.widget({
-            widget: new Heading(s.title || t('Sans titre'), index === 0, tags(s.id), open, remove),
+            widget: new Heading(
+              (current[index]?.title ?? s.title) || t('Sans titre'),
+              index === 0,
+              tags(s.id),
+              open,
+              remove,
+            ),
             block: true,
             side: -1,
           }).range(s.from),
         ),
-      ),
-    ),
+      );
+    }),
   ];
 }

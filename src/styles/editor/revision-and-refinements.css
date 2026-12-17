@@ -257,7 +257,7 @@
   text-decoration-skip-ink: auto;
 }
 .cm-tooltip-autocomplete {
-  font-family: var(--font-ui, sans-serif);
+  font-family: var(--ui);
   font-size: 13px;
   max-width: min(520px, 90vw);
 }
@@ -271,7 +271,7 @@
 }
 .entity-type-definitions details {
   padding: 12px 0;
-  border-bottom: 1px solid var(--theme-border, #ddd);
+  border-bottom: 1px solid var(--line);
 }
 .entity-type-definitions summary {
   cursor: pointer;

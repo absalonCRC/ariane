@@ -63,6 +63,7 @@ export function effectiveTags(
   sectionId: string,
   nodeId?: string | null,
 ): EffectiveTag[] {
+  if (!tags.length) return [];
   const definitions = new Map(tags.map((tag) => [tag.id, tag]));
   const result = new Map<string, EffectiveTag>();
   const byId = new Map(sections.map((s) => [s.id, s]));
@@ -81,16 +82,18 @@ export function effectiveTags(
         });
     }
   };
-  const nodes = new Map(selected.outline?.nodes.map((n) => [n.id, n]) ?? []);
-  let node = nodeId ? nodes.get(nodeId) : undefined;
   const visited = new Set<string>();
-  while (node && !visited.has(node.id)) {
-    visited.add(node.id);
-    add(node.tagIds, sectionId, node.id);
-    node = node.parent ? nodes.get(node.parent) : undefined;
+  if (nodeId && selected.outline) {
+    const nodes = new Map(selected.outline.nodes.map((n) => [n.id, n]));
+    let node = nodes.get(nodeId);
+    while (node && !visited.has(node.id)) {
+      visited.add(node.id);
+      add(node.tagIds, sectionId, node.id);
+      node = node.parent ? nodes.get(node.parent) : undefined;
+    }
+    visited.clear();
   }
   let section: Section | undefined = selected;
-  visited.clear();
   while (section && !visited.has(section.id)) {
     visited.add(section.id);
     add(section.tagIds, section.id, null);

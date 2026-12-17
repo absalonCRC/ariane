@@ -6,10 +6,9 @@ interface Props {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  wide?: boolean;
   modal?: boolean;
 }
-export function Dialog({ title, onClose, children, wide, modal }: Props) {
+export function Dialog({ title, onClose, children, modal }: Props) {
   useLocale();
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -92,7 +91,7 @@ export function Dialog({ title, onClose, children, wide, modal }: Props) {
         closeRef.current();
       }}
       ref={ref}
-      className={wide ? 'dialog wide' : 'dialog'}
+      className="dialog"
     >
       <div className="dialog-head">
         <h2 id={titleId}>{title}</h2>

@@ -136,7 +136,7 @@
   overflow: auto;
 }
 
-.dialog.wide:has(.import-pickers, .import-items) {
+.dialog[open]:has(.import-pickers, .import-items) {
   width: min(440px, calc(100vw - 32px));
   max-height: min(78dvh, 740px);
   padding: clamp(16px, 3vw, 24px);

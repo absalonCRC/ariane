@@ -231,7 +231,7 @@ export function ExternalConflict({ doc, id, compact, onResolved }: Props) {
       {choice !== undefined &&
         !exiting &&
         createPortal(
-          <Dialog modal wide title={t('Comparer les textes')} onClose={cancel}>
+          <Dialog modal title={t('Comparer les textes')} onClose={cancel}>
             <div ref={review} className="mirror-review" aria-busy={busy || (!preview && !failure)}>
               <h3>{title}</h3>
               {preview && (

@@ -7,6 +7,11 @@
   scroll-padding-block: 100px var(--space-md);
   scrollbar-gutter: stable both-edges;
 }
+@media (max-width: 1200px) {
+  .welcome:has(> .return-project) .workspace-screen:is(.project-setup, .welcome-projects) {
+    --setup-chrome: 84px;
+  }
+}
 .project-setup > .workspace-page-heading { margin: 0 0 var(--space-lg); }
 .welcome-projects .workspace-page-title { margin-top: var(--space-md); }
 .welcome-projects .catalog-entry { min-height: 76px; gap: var(--space-xs); }

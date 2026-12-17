@@ -212,6 +212,8 @@
   overflow-wrap: anywhere;
 }
 .settings-group .preference-toggle small { margin-top: var(--space-2xs); font-size: 12px; }
+.settings-page .settings-label { font: 13px/1.5 var(--ui); }
+.settings-page .settings-row + .settings-row { margin-top: var(--space-md); }
 .settings-page .preference-toggle input { cursor: pointer; }
 .settings-page .preference-toggle input:disabled { cursor: default; }
 .settings-page .preference-toggle { margin: 0; gap: var(--space-sm); padding-block: 14px; }
@@ -512,6 +514,19 @@
   .app .history-editor {
     --workspace-top: 80px;
   }
+}
+@media (max-height: 700px), (max-width: 560px) {
+  .app .history-editor {
+    overflow-y: auto;
+    padding-bottom: var(--sidebar-panel-bottom);
+  }
+  .history-capture form { gap: var(--space-xs); padding-block: 4px 8px; }
+  .app .history-editor .history-diff-scroll { min-height: 120px; padding-block: 4px; }
+  .app .history-editor :is(.writing-variants, .version-timeline) { padding-bottom: 0; }
+}
+@media (max-width: 560px) {
+  .history-capture form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-capture :is(label, input, select) { min-width: 0; width: 100%; }
 }
 @media (max-height: 750px) {
   .app .history-editor .workspace-page-heading {

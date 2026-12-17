@@ -35,7 +35,7 @@ export function smartTags(
   let previousSections: Section[] | undefined;
   let definitions = new Map<string, SmartTag>();
   const sectionTags = new Map<string, EffectiveTag[]>();
-  const forNode = (state: EditorState, node: OutlineEntry): EffectiveTag[] => {
+  const forSection = (section: string): EffectiveTag[] => {
     const tags = options.tags(),
       sections = options.sections();
     if (tags !== previousDefinitions || sections !== previousSections) {
@@ -44,6 +44,13 @@ export function smartTags(
       definitions = new Map(tags.map((tag) => [tag.id, tag]));
       sectionTags.clear();
     }
+    if (!sectionTags.has(section))
+      sectionTags.set(section, effectiveTags(tags, sections, section));
+    return sectionTags.get(section)!;
+  };
+  const forNode = (state: EditorState, node: OutlineEntry): EffectiveTag[] => {
+    if (!options.tags().length) return [];
+    const inherited = forSection(node.section);
     const result = new Map<string, EffectiveTag>(),
       seen = new Set<string>();
     const byId = outline.index(state).byId;
@@ -62,9 +69,7 @@ export function smartTags(
       }
       ancestor = ancestor.parent ? byId.get(ancestor.parent) : undefined;
     }
-    if (!sectionTags.has(node.section))
-      sectionTags.set(node.section, effectiveTags(tags, sections, node.section));
-    for (const value of sectionTags.get(node.section)!)
+    for (const value of inherited)
       if (!result.has(value.tag.id)) result.set(value.tag.id, { ...value, inherited: true });
     return [...result.values()];
   };
@@ -181,11 +186,7 @@ export function smartTags(
           const parentTags = new Set(
             parent ? forNode(view.state, parent).map((value) => value.tag.id) : [],
           );
-          const titleTags = new Set(
-            effectiveTags(options.tags(), options.sections(), node.section).map(
-              ({ tag }) => tag.id,
-            ),
-          );
+          const titleTags = new Set(forSection(node.section).map(({ tag }) => tag.id));
           const visible = forNode(view.state, node).filter(
             (value) => !parentTags.has(value.tag.id) && !titleTags.has(value.tag.id),
           );
@@ -205,6 +206,8 @@ export function smartTags(
   return {
     source: input.source,
     flush: input.flush,
+    tagsForSection: (section: string) =>
+      options.hidden() || !options.tags().length ? [] : forSection(section),
     tagsForNode: (state: EditorState, node: OutlineEntry) =>
       options.hidden() ? [] : forNode(state, node).map((value) => value.tag),
     extensions: [input.extensions, presentation],

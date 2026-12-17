@@ -11,7 +11,6 @@ import type { OpenMenu } from '../../components/ContextMenu';
 import type { VisibleText, EditorProps as Props } from '../types';
 import { noteCommands } from '../noteCommands';
 import { smartTags } from '../smartTags';
-import { effectiveTags } from '../../tags/model';
 import { noteLinks } from '../noteLinks';
 import { entityMarks, entityInteractions, marginMatches } from '../entities';
 import { EditorState, Compartment } from '@codemirror/state';
@@ -258,31 +257,24 @@ export function mountEditor({
         if (current && span)
           latest.current.onOutlineDetails?.(section, node, outline.serialize(current.state, span));
       }),
-      ...(data.spans.length > 1 || (data.spans.length === 1 && latest.current.settings.continuous)
-        ? [
-            sceneHeadings(
-              mapping.field,
-              (section) =>
-                latest.current.immersiveFocus
-                  ? []
-                  : effectiveTags(
-                      latest.current.smartTags ?? [],
-                      latest.current.tagSections ?? latest.current.sections,
-                      section,
-                    ),
-              (id) => latest.current.onSmartTag?.(id),
-              (assignment) => {
-                void Promise.resolve(
-                  latest.current.onRemoveSmartTag?.(
-                    assignment.section,
-                    assignment.node,
-                    assignment.tag.id,
-                  ),
-                ).catch((error) => latest.current.onNoteError?.(error));
-              },
+      sceneHeadings(
+        mapping.field,
+        () =>
+          latest.current.settings.continuous || latest.current.sections.length > 1
+            ? latest.current.sections
+            : null,
+        tags.tagsForSection,
+        (id) => latest.current.onSmartTag?.(id),
+        (assignment) => {
+          void Promise.resolve(
+            latest.current.onRemoveSmartTag?.(
+              assignment.section,
+              assignment.node,
+              assignment.tag.id,
             ),
-          ]
-        : []),
+          ).catch((error) => latest.current.onNoteError?.(error));
+        },
+      ),
       nearbyRepetitions(mapping.field),
       writingAids(latest.current.sections, mapping.field),
       passageMarkers(mapping.field, onMarker),

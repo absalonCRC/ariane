@@ -148,7 +148,7 @@ export function Palette({
   const FieldIcon = sections ? BookOpen : commandSearch ? CommandIcon : Search;
   useLayoutEffect(() => {
     if (!open || !filtered.length) return;
-    option(selected)?.scrollIntoView?.({ block: 'nearest' });
+    option(selected)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [open, query, selected, filtered.length, windowed]);
   function navigate(backwards: boolean) {
     input.current?.focus({ preventScroll: true });

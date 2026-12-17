@@ -69,6 +69,25 @@ describe('éditeur d’un dossier vide', () => {
       expect(manuscript?.textContent).not.toContain('Commencez à écrire…');
       expect(editor.current?.text()).toBe('Bonjour');
       expect(onChange.mock.calls.at(-1)?.[0].get('page')).toBe('Bonjour');
+      const mounted = host.querySelector('.cm-editor');
+      for (const continuous of [true, false]) {
+        await act(async () =>
+          root.render(
+            <Editor
+              {...props}
+              sections={[{ ...scene, title: 'Nouvelle page' }]}
+              settings={{ ...defaultSettings, continuous }}
+              ref={editor}
+            />,
+          ),
+        );
+        expect(host.querySelector('.cm-editor')).toBe(mounted);
+        expect(host.querySelector('.scene-heading')?.textContent).toBe(
+          continuous ? 'Nouvelle page' : undefined,
+        );
+        expect(host.querySelector('.scene-heading[data-first="true"]') !== null).toBe(continuous);
+        expect(editor.current?.text()).toBe('Bonjour');
+      }
       await act(async () => root.render(<Editor {...props} sections={[]} ref={editor} />));
       expect(host.querySelector('.cm-editor')).toBeNull();
       expect(onWords).toHaveBeenLastCalledWith(0);

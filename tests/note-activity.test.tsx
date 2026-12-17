@@ -3,11 +3,99 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { useNoteActivity } from '../src/notes/useNoteActivity';
+import { Preparation } from '../src/project/Preparation';
 import type { Requests, Responses } from '../src/contracts/requests';
 import type { NoteEvent } from '../src/contracts/noteActivity';
 const request = vi.hoisted(() => vi.fn());
 vi.mock('../src/platform/client', () => ({ request }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+it('saves only edited preparation links and never replays their association on retry', async () => {
+  const links = ['Jeanne', 'Le phare', 'Le port'].map((title) => ({
+    id: title,
+    title,
+    text: '',
+    kind: 'Lieu',
+  }));
+  const writes: string[] = [];
+  request.mockImplementation(async (type: string, args: Requests['associate']) => {
+    if (type === 'links') return links;
+    expect(type).toBe('associate');
+    expect(args.ifAbsent).toBe(false);
+    writes.push(args.id);
+    if (writes.length === 2) throw Error('Indisponible');
+    return true;
+  });
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const record = vi.fn(),
+    save = vi.fn(),
+    close = vi.fn();
+  const { show, close: closeDialog } = HTMLDialogElement.prototype;
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open');
+  };
+  HTMLDialogElement.prototype.show = function () {
+    this.setAttribute('open', '');
+  };
+  const submit = () =>
+    act(async () => {
+      host
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  try {
+    await act(async () =>
+      root.render(
+        <Preparation
+          projectPath="test"
+          section={{
+            id: 's',
+            title: 'Courrier',
+            parent: null,
+            kind: 'scene',
+            text: '',
+            position: 0,
+            revision: 1,
+            synopsis: '',
+            status: 'Brouillon',
+            goal: 0,
+          }}
+          onSave={save}
+          onClose={close}
+          onNoteActivity={record}
+        />,
+      ),
+    );
+    // A changed synopsis must be saved once, even if a later link needs a retry.
+    const synopsis = host.querySelector('.preparation-form > label textarea')!;
+    const notes = [...host.querySelectorAll('.preparation-links textarea')];
+    for (const field of [synopsis, ...notes.slice(1)]) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+          field,
+          'Mer',
+        );
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    await submit();
+    expect(close).not.toHaveBeenCalled();
+    expect(writes).toEqual(['Le phare', 'Le port']);
+    await submit();
+    expect(writes).toEqual(['Le phare', 'Le port', 'Le port']);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ synopsis: 'Mer' }));
+    expect(close).toHaveBeenCalledOnce();
+    expect(record.mock.calls.map(([event]) => [event.kind, event.sourceId])).toEqual([
+      ['updated', 'Le phare'],
+      ['updated', 'Le port'],
+    ]);
+  } finally {
+    await act(async () => root.unmount());
+    HTMLDialogElement.prototype.show = show;
+    HTMLDialogElement.prototype.close = closeDialog;
+  }
+});
 it('records all repeated user actions, deduplicates detections and does not replay historical notifications', async () => {
   let saved: NoteEvent[] = [];
   let id = 0;
