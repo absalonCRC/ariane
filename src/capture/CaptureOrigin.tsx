@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { AppWindow, ExternalLink, Image } from 'lucide-react';
 import type { CaptureSource } from '../contracts/inbox';
 import { t } from '../i18n';
 import { request } from '../platform/client';
@@ -45,20 +45,39 @@ export function CaptureOrigin({
         {source.url && (
           <button title={source.url} onClick={() => open('link')}>
             <ExternalLink size={13} aria-hidden="true" />
-            {t(source.url.startsWith('file:') ? 'Ouvrir le fichier d’origine' : 'Ouvrir la page d’origine')}
+            {t(
+              source.url.startsWith('file:')
+                ? 'Ouvrir le fichier d’origine'
+                : 'Ouvrir la page d’origine',
+            )}
           </button>
         )}
         {source.bundleId && (
-          <button onClick={() => open('application')}>{t('Ouvrir l’application')}</button>
+          <button onClick={() => open('application')}>
+            <AppWindow size={14} aria-hidden="true" />
+            {t('Ouvrir l’application')}
+          </button>
         )}
         {source.hasScreenshot && (
-          <button type="button" aria-expanded={visible} disabled={loading} onClick={() => void toggleImage()}>
-            {t(visible ? 'Masquer l’image de la fenêtre' : 'Voir l’image de la fenêtre')}
+          <button
+            type="button"
+            aria-expanded={visible}
+            aria-busy={loading}
+            disabled={loading}
+            onClick={() => void toggleImage()}
+          >
+            <Image size={14} aria-hidden="true" />
+            {loading
+              ? t('Chargement…')
+              : t(visible ? 'Masquer l’image de la fenêtre' : 'Voir l’image de la fenêtre')}
           </button>
         )}
       </div>
       {visible && image && (
-        <img src={'data:image/jpeg;base64,' + image} alt={t('Fenêtre de {0}', { 0: source.application })} />
+        <img
+          src={'data:image/jpeg;base64,' + image}
+          alt={t('Fenêtre de {0}', { 0: source.application })}
+        />
       )}
     </aside>
   );

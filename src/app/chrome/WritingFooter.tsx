@@ -16,7 +16,7 @@ import type { WritingControls } from './useWritingControls';
 
 interface FooterProps {
   controls: WritingControls;
-  filters: Pick<ManuscriptFilters, 'filteredTag' | 'tagViewMode' | 'setTagViewMode'>;
+  filters: Pick<ManuscriptFilters, 'activeFilter' | 'tagViewMode' | 'toggleFilterMode' | 'closeFilter'>;
   doc: Pick<ProjectController, 'project' | 'settings' | 'configure' | 'ref' | 'subscribeEdits' | 'persistSettings'>;
   editor: RefObject<EditorHandle | null>;
   projectPath: string;
@@ -62,17 +62,15 @@ export function WritingFooter({
   voice,
   children,
 }: FooterProps) {
-  const { filteredTag, tagViewMode, setTagViewMode } = filters;
+  const { activeFilter, tagViewMode, toggleFilterMode } = filters;
   const chapterGoal = doc.settings.goalDisplay === 'sessionChapters';
   const goalUnit = chapterGoal ? 'chapters' : (scene?.goalUnit ?? 'words');
   const goal = chapterGoal ? (doc.settings.sessionChapterGoal ?? 0) : scene?.goal;
-  const sceneGoalCount = useSceneGoal(doc, scene, goalUnit, goal);
+  const { count: sceneGoalCount, readCount } = useSceneGoal(doc, scene, goalUnit, goal);
   const {
     panelNode,
     setPanelNode,
     panelMode,
-    lastPanel,
-    morphPanel,
     voiceOpen,
     setVoiceOpen,
     settingsTrigger,
@@ -82,6 +80,13 @@ export function WritingFooter({
     setScrollPreview,
   } = controls;
   const caretHeight = useRef<(() => boolean) | undefined>(undefined);
+  // Passing a neighbouring trigger must not cover an input or a running dictation.
+  const canPeek = () =>
+    surface !== 'settings' &&
+    panelMode === 'none' &&
+    !document.activeElement?.closest(
+      '.writing-counter[data-open="true"], .depth-control[data-open="true"]',
+    );
   useLayoutEffect(() => {
     if (surface === 'settings' && !historyMode)
       caretHeight.current = editor.current?.holdCaretHeight?.();
@@ -122,11 +127,19 @@ export function WritingFooter({
     controls.fontPreview,
     controls.lineHeightPreview,
     doc.settings.font,
+    doc.settings.fontSize,
+    doc.settings.columnWidth,
     doc.settings.lineHeight,
     surface,
   ]);
   return (
-    <footer className="statusbar">
+    <footer
+      className="statusbar"
+      onFocusCapture={(event) => {
+        if (surface === 'settings' && event.target.closest('.writing-counter, .depth-control'))
+          setSurface('none');
+      }}
+    >
       <div className="chrome-blur chrome-blur-bottom" aria-hidden="true">
         <span />
         <span />
@@ -135,10 +148,7 @@ export function WritingFooter({
         className="bottom-controls"
         inert={busy}
         data-panel={panelMode}
-        data-anchor={panelMode === 'none' ? lastPanel.current : panelMode}
-        data-morph={morphPanel}
       >
-        <div className="bottom-connector" aria-hidden="true" />
         <VoiceButton
           {...voice}
           disabled={focusActive}
@@ -152,9 +162,12 @@ export function WritingFooter({
         />
         <WritingCounter
           {...counts}
+          canPeek={canPeek}
           modeOnly={focusActive}
-          sceneGoal={!filteredTag && (chapterGoal || scene?.kind === 'scene') ? goal : undefined}
-          sceneKey={projectPath + ':' + (chapterGoal ? 'session' : (scene?.id ?? ''))}
+          sceneGoal={!activeFilter && (chapterGoal || scene?.kind === 'scene') ? goal : undefined}
+          sceneKey={projectPath + ':' + (scene?.id ?? '')}
+          canSetSceneGoal={scene?.kind === 'scene'}
+          readGoalCount={readCount}
           sceneGoalUnit={goalUnit}
           sceneGoalCount={sceneGoalCount}
           onSceneGoalChange={async (value, unit) => {
@@ -175,7 +188,7 @@ export function WritingFooter({
           mode={doc.settings.countMode}
           onChange={(countMode) => {
             doc.configure({ countMode });
-            if (!filteredTag) editor.current?.focus();
+            if (!activeFilter) editor.current?.focus();
           }}
         />
         {children}
@@ -188,12 +201,13 @@ export function WritingFooter({
         />
       </div>
       <DepthControl
-        disabled={!!filteredTag}
+        canPeek={canPeek}
+        disabled={!!activeFilter}
         value={doc.settings.depth}
         onChange={(depth) => doc.configure({ depth })}
       />
       <div className="settings-control" data-open={surface === 'settings'}>
-        {filteredTag ? (
+        {activeFilter ? (
           <button
             className="settings-trigger tag-view-switch"
             aria-label={
@@ -203,7 +217,16 @@ export function WritingFooter({
             }
             data-tooltip={tagViewMode === 'text' ? t('Vue tableau') : t('Vue texte')}
             aria-pressed={tagViewMode === 'table'}
-            onClick={() => setTagViewMode((mode) => (mode === 'text' ? 'table' : 'text'))}
+            onClick={(event) => {
+              // A pointer click in the Mac web view can leave focus on the document.
+              event.currentTarget.focus({ preventScroll: true });
+              toggleFilterMode();
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || event.defaultPrevented) return;
+              event.preventDefault();
+              filters.closeFilter();
+            }}
           >
             {tagViewMode === 'text' ? <Table2 size={16} /> : <AlignLeft size={16} />}
           </button>

@@ -108,7 +108,8 @@ export function useInlineEntities(
             fetched.current.set(section.id, stamp);
           }
         }
-        setBatches((old) => [
+        // Revisiting an unchanged scene must not invalidate all editor decorations.
+        if (values.length) setBatches((old) => [
           ...old.filter((batch) => !values.some((v) => v.section === batch.section)),
           ...values.map((value) => {
             // The preview scans the entire scene against its current vault.

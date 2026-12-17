@@ -12,6 +12,13 @@ export interface AnnotationTarget {
   text: string;
   original: string;
 }
+export type AnnotationDraft =
+  | { kind: 'new'; target: AnnotationTarget; note: string }
+  | { kind: 'edit'; revision: number; note: string };
+
+export function annotationDraftKey(target: AnnotationTarget) {
+  return JSON.stringify([target.section, target.from, target.to, target.text, target.document]);
+}
 export function captureAnchor(section: Section, from: number, to: number): PassageAnchor {
   return {
     section: section.id,
@@ -62,8 +69,23 @@ export function inspectAnchor(annotation: PassageAnchor, sections: Section[]) {
   const legacy = annotation.offset === undefined;
   const onlyWholeScene =
     origin?.text === annotation.quote && !annotation.before && !annotation.after;
+  if ((legacy || onlyWholeScene) && local.length === 1)
+    return { match: local[0], ambiguous: matches.length > 1 };
+  // The text survived at its old offset, but the context changed. Require an explicit choice.
+  if (origin && matches.length === 1 && local[0]?.from === at && at !== undefined)
+    return {
+      match: null,
+      ambiguous: false,
+      candidate: {
+        section: origin.id,
+        text: annotation.quote,
+        original: origin.text,
+        from: at,
+        to: at + annotation.quote.length,
+      } satisfies AnnotationTarget,
+    };
   return {
-    match: (legacy || onlyWholeScene) && local.length === 1 ? local[0] : null,
+    match: null,
     ambiguous: matches.length > 1,
   };
 }

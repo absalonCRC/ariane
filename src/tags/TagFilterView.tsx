@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import type { Project } from '../contracts/project';
 import type { SmartTag } from '../contracts/smartTags';
 import { t, useLocale } from '../i18n';
-import { taggedPassages, type TagPassage } from './passages';
+import type { TagPassage } from './passages';
 import type { EntityBatch } from '../contracts/entities';
 import type { PropertyRelation } from '../contracts/lineProperties';
 import { TagPassageTable } from './TagPassageTable';
 import { tagTableProjection } from './table';
+
+export type PassageFilter =
+  | { kind: 'tag'; tag: SmartTag; passages: TagPassage[] }
+  | { kind: 'query'; label: string; name?: string; notice?: string; passages: TagPassage[] };
+
 export function TagFilterView({
   project,
-  heading,
-  notice,
-  tag,
+  filter,
   onClose,
   onOpen,
-  passages: projected,
   mode = 'text',
   batches = [],
   onRelation,
@@ -27,12 +29,9 @@ export function TagFilterView({
   onError,
 }: {
   project: Project;
-  heading?: string;
-  notice?: string;
-  tag: SmartTag;
+  filter: PassageFilter;
   onClose: () => void;
   onOpen: (passage: TagPassage) => void;
-  passages?: TagPassage[];
   mode?: 'text' | 'table';
   batches?: EntityBatch[];
   onRelation: (relation: PropertyRelation) => void;
@@ -42,14 +41,13 @@ export function TagFilterView({
   onError?: (error: unknown) => void;
 }) {
   useLocale();
-  const passages = useMemo(
-    () => projected ?? taggedPassages(project, tag.id),
-    [project, tag.id, projected],
-  );
+  const { passages } = filter;
   const sectionCount = new Set(passages.map((p) => p.section)).size;
+  const notice = filter.kind === 'query' ? filter.notice : undefined;
   const close = useRef<HTMLButtonElement>(null);
   const table = useMemo(
-    () => (mode === 'table' ? tagTableProjection(project, passages, batches) : null),
+    () =>
+      mode === 'table' && passages.length ? tagTableProjection(project, passages, batches) : null,
     [mode, project, passages, batches],
   );
   useEffect(() => {
@@ -60,17 +58,47 @@ export function TagFilterView({
       className="manuscript-column tag-filter-view"
       data-mode={mode}
       style={
-        table
-          ? ({ '--tag-table-width': table.preferredWidth + 'px' } as React.CSSProperties)
+        table?.columns.length
+          ? ({ '--column-width': table.preferredWidth + 'px' } as React.CSSProperties)
           : undefined
       }
-      aria-label={heading ? t('Recherche structurée') : t('Vue filtrée par smart-tag')}
+      aria-label={
+        filter.kind === 'query' ? t('Recherche structurée') : t('Vue filtrée par smart-tag')
+      }
       onKeyDown={(event) => {
+        if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229)
+          return;
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
           onClose();
+          return;
         }
+        if (
+          table ||
+          event.shiftKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.metaKey ||
+          !['Home', 'End', 'ArrowDown', 'ArrowUp'].includes(event.key)
+        )
+          return;
+        const targets = Array.from(
+          event.currentTarget.querySelectorAll<HTMLElement>('.tag-filter-original'),
+        );
+        const index = targets.indexOf(event.target as HTMLElement);
+        if (!targets.length || (index < 0 && event.target !== close.current)) return;
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? targets.length - 1
+              : index + (event.key === 'ArrowDown' ? 1 : -1);
+        event.preventDefault();
+        event.stopPropagation();
+        const target = next < 0 ? close.current : targets[Math.min(next, targets.length - 1)];
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       }}
     >
       <header className="tag-filter-header">
@@ -79,12 +107,20 @@ export function TagFilterView({
           {t('Revenir au texte')}
         </button>
         <h1>
-          {heading ?? (
-            <span className="smart-tag" style={{ '--tag-color': tag.color } as React.CSSProperties}>
-              #{tag.name}
+          {filter.kind === 'query' ? (
+            filter.name || filter.label
+          ) : (
+            <span
+              className="smart-tag"
+              style={{ '--tag-color': filter.tag.color } as React.CSSProperties}
+            >
+              #{filter.tag.name}
             </span>
           )}
         </h1>
+        {filter.kind === 'query' && filter.name && (
+          <p className="tag-filter-criteria">{filter.label}</p>
+        )}
         <p>
           {t('{0} passage{1} dans {2} texte{3}', {
             0: passages.length,
@@ -93,21 +129,19 @@ export function TagFilterView({
             3: sectionCount === 1 ? '' : 's',
           })}
         </p>
-        <p className="hint">
-          {t(
-            'Vue temporaire en lecture seule · Cliquez sur un passage pour modifier son original.',
-          )}
-        </p>
+        {passages.length > 0 && (
+          <p className="hint">{t('Ouvrez un passage pour le modifier dans le texte.')}</p>
+        )}
         {notice && (
           <p className="hint" role="status">
             {notice}
           </p>
         )}
       </header>
-      {!passages.length && (
+      {!passages.length && !notice && (
         <p className="hint">
           {t(
-            heading
+            filter.kind === 'query'
               ? 'Aucun passage ne correspond à cette recherche.'
               : 'Aucun passage ne porte ce smart-tag.',
           )}
@@ -136,17 +170,30 @@ export function TagFilterView({
             <div
               className="tag-filter-original"
               role="button"
+              aria-keyshortcuts="ArrowDown ArrowUp Home End Enter Space"
               tabIndex={0}
+              aria-description={passage.text.trim().slice(0, 120) || t('Passage vide')}
               aria-label={t('Ouvrir le passage original dans {0}', { 0: passage.title })}
-              onClick={() => onOpen(passage)}
+              onClick={(event) => {
+                const selection = window.getSelection();
+                if (
+                  event.detail === 0 ||
+                  !selection ||
+                  selection.isCollapsed ||
+                  !selection.containsNode(event.currentTarget, true)
+                )
+                  onOpen(passage);
+              }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
                   onOpen(passage);
                 }
               }}
             >
-              {passage.text ? (
+              <ArrowUpRight size={16} aria-hidden="true" />
+              {passage.text.trim() ? (
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{

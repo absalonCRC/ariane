@@ -2,14 +2,34 @@ import type { EntityCatalog, EntityIdentity } from '../contracts/entityIdentity'
 import type { Project } from '../contracts/project';
 import type { EntityBatch } from '../contracts/entities';
 import type { Source } from '../contracts/sources';
-import { sourceOccurrences } from '../sources/occurrences';
+import { sectionsForSearch } from '../project/tree';
+import { occurrenceExcerpt, sourceOccurrences } from '../sources/occurrences';
 import { canonicalEntity } from './model';
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+// Inline batches precede the catalog snapshot. Never let a superseded
+// detection choose an identity in a newer revision of the same text.
+export function currentEntityBatches(project: Project, batches: EntityBatch[]) {
+  const sections = new Map(project.sections.map((s) => [s.id, s]));
+  const live = new Map<string, EntityBatch>();
+  for (const batch of batches) {
+    const s = sections.get(batch.section);
+    if (
+      s &&
+      !s.trashed &&
+      s.revision === batch.revision &&
+      s.text === batch.text &&
+      !live.has(s.id)
+    )
+      live.set(s.id, batch);
+  }
+  return live;
+}
+
 export function identityOccurrences(
   project: Project,
   catalog: EntityCatalog,
   entity: EntityIdentity,
-  batches: EntityBatch[],
+  live: ReadonlyMap<string, EntityBatch>,
   sources: Source[],
 ) {
   const synthetic: Source = {
@@ -41,14 +61,12 @@ export function identityOccurrences(
     );
     return owners.length === 1 ? canonicalEntity(catalog, owners[0].id) : undefined;
   };
-  const live = batches.filter((b) =>
-    project.sections.some((s) => s.id === b.section && !s.trashed && s.text === b.text),
-  );
+  const order = new Map(sectionsForSearch(project.sections).map((scene, i) => [scene.id, i]));
   const results = sourceOccurrences(project.sections, synthetic).flatMap((hit) => {
     const from = hit.from,
       to = hit.to,
       section = project.sections.find((s) => s.id === hit.section)!;
-    const batch = live.find((b) => b.section === hit.section),
+    const batch = live.get(hit.section),
       mention = batch?.mentions.find((m) => m.from === from && m.to === to);
     const resolved = mention ? assigned(mention.sourceId, mention.entityId) : undefined;
     if (resolved && resolved.id !== entity.id) return [];
@@ -70,7 +88,7 @@ export function identityOccurrences(
       },
     ];
   });
-  for (const batch of live) {
+  for (const batch of live.values()) {
     const section = project.sections.find((s) => s.id === batch.section)!;
     for (const mention of batch.mentions) {
       if (
@@ -90,7 +108,7 @@ export function identityOccurrences(
         to,
         matched: batch.text.slice(from, to),
         kind: 'mention' as const,
-        excerpt: batch.text.slice(Math.max(0, from - 55), to + 90),
+        ...occurrenceExcerpt(batch.text, from, to),
         node:
           [...(section.outline?.nodes ?? [])].reverse().find((n) => n.start <= from)?.id ?? null,
         ambiguous: false,
@@ -119,7 +137,6 @@ export function identityOccurrences(
   }
   return results.sort(
     (a, b) =>
-      project.sections.findIndex((s) => s.id === a.section) -
-        project.sections.findIndex((s) => s.id === b.section) || a.from - b.from,
+      (order.get(a.section) ?? Infinity) - (order.get(b.section) ?? Infinity) || a.from - b.from,
   );
 }

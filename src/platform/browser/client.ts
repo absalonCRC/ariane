@@ -578,14 +578,18 @@ export function browserRequest(type: string, a: Record<string, unknown>): unknow
     if (!p.sections.some((s) => s.id === a.section && s.kind === 'scene' && !s.trashed))
       throw new Error('Texte introuvable.');
     const key = 'ariane.preview.marginPins.' + p.path + '.' + a.section;
-    let pins = JSON.parse(localStorage.getItem(key) || '[]') as Source[];
-    if (type === 'pinSource') {
-      const source = previewSources(p.path).find((s) => s.id === a.id);
-      if (!source) throw new Error('Fiche introuvable.');
-      pins = [...pins.filter((s) => s.id !== source.id), source];
-    } else if (type === 'unpinSource') pins = pins.filter((s) => s.id !== a.id);
-    localStorage.setItem(key, JSON.stringify(pins));
-    return pins;
+    // Existing previews stored full cards. Read their IDs and always show the current source.
+    const ids = new Set((JSON.parse(localStorage.getItem(key) || '[]') as { id: string }[]).map(s => s.id));
+    const sources = new Map(previewSources(p.path).map(s => [s.id, s]));
+    if (type !== 'marginPins') {
+      const id = String(a.id);
+      if (type === 'pinSource') {
+        if (!sources.has(id)) throw new Error('Fiche introuvable.');
+        ids.add(id);
+      } else ids.delete(id);
+      localStorage.setItem(key, JSON.stringify(Array.from(ids, id => ({ id }))));
+    }
+    return Array.from(ids, id => sources.get(id)).filter(Boolean);
   }
   if (type === 'associate' || type === 'links') {
     if (a.projectPath !== undefined && a.projectPath !== p.path)

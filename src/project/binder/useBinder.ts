@@ -1,7 +1,8 @@
+import { BookOpen, FileText, Folder } from 'lucide-react';
 const draftId = '__ariane_new_section__';
 import { t, useLocale } from '../../i18n';
 import type { MouseEvent, DragEvent } from 'react';
-import { sectionPath, hasChapterAncestor, canMoveToParent } from '../tree';
+import { sectionPath, hasChapterAncestor, moveSelection } from '../tree';
 import type { LibraryOperation, DocumentRole } from '../../contracts/library';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useContextMenu, type MenuAction } from '../../components/ContextMenu';
@@ -68,6 +69,7 @@ export function useBinder(p: BinderProps) {
         (kind) => kind !== 'chapter' || !hasChapterAncestor(p.project.sections, parent?.id ?? null),
       )
       .map((kind) => ({
+        icon: { folder: Folder, chapter: BookOpen, scene: FileText }[kind],
         label: {
           folder: t('Nouvelle section'),
           chapter: t('Nouveau chapitre'),
@@ -115,12 +117,12 @@ export function useBinder(p: BinderProps) {
     setName(s.title);
     setRenaming(s.id);
   }
+  const moving = useMemo(() => {
+    const ids = destination ?? drag;
+    return ids.length ? moveSelection([...p.project.sections, ...(p.project.trash ?? [])], ids) : null;
+  }, [p.project.sections, p.project.trash, destination, drag]);
   function allowedDrop(section: Section, placement: 'before' | 'after' | 'inside') {
-    return canMoveToParent(
-      [...p.project.sections, ...(p.project.trash ?? [])],
-      drag,
-      placement === 'inside' ? section.id : section.parent,
-    );
+    return moving?.allows(placement === 'inside' ? section.id : section.parent) ?? false;
   }
   function dropPlacement(event: DragEvent, section: Section) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -350,6 +352,7 @@ export function useBinder(p: BinderProps) {
     choose,
     run,
     beginRename,
+    moving,
     allowedDrop,
     dropPlacement,
     dropAtRoot,

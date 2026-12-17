@@ -81,8 +81,10 @@ export function useEntityManager(path: string | undefined, version = 0) {
           views: [],
           token: '',
         };
-  async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
-    if (lock.current) return;
+  async function run<T>(action: () => Promise<T>): Promise<T> {
+    // A skipped operation must never resolve as a successful save of a draft.
+    if (lock.current || !path || current.current !== path)
+      throw new Error('Opération indisponible.');
     lock.current = true;
     setBusy(true);
     setError('');

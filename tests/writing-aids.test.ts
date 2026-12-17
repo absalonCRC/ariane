@@ -88,9 +88,17 @@ it('rolls once through each alternative, keeps the chevron and restores the cycl
     const draft = { id: 'first', section: 'one', kind: 'trial' as const, from: 0, quote: 'Le vieux phare', value: 'Le fanal' };
     changeAid(view, draft);
     changeAid(view, { ...draft, id: 'second', value: 'La vieille tour' });
+    const position = () => view.dom.querySelector('.cm-passage-chevron')?.getAttribute('data-position');
+    expect(position()).toBe('1/3');
+    expect(cycleWritingTrial(view, 'one', 0, 'Le vieux phare', undefined, true)).toBe(true);
+    expect(view.state.doc.toString()).toBe('La vieille tour.');
+    expect(position()).toBe('3/3');
+    expect(undo(view)).toBe(true);
+    expect(position()).toBe('1/3');
     expect(cycleWritingTrial(view, 'one', 0, 'Le vieux phare')).toBe(true);
     expect(view.state.doc.toString()).toBe('Le fanal.');
     expect(view.dom.querySelectorAll('[aria-label="Formulation suivante"]')).toHaveLength(1);
+    expect(position()).toBe('2/3');
     expect(cycleWritingTrial(view, 'one', 0, 'Le fanal')).toBe(true);
     expect(view.state.doc.toString()).toBe('La vieille tour.');
     expect(undo(view)).toBe(true);
@@ -128,6 +136,28 @@ it('hides formulations in focus and reveals annotations received while writing',
     view.dispatch({ effects: focus.reconfigure([]) });
     expect(view.dom.querySelector('.cm-formulation-current')?.textContent).toBe(trial.quote);
     expect(view.dom.querySelectorAll('.cm-passage-chevron')).toHaveLength(2);
+  } finally {
+    view.destroy();
+  }
+});
+
+it('keeps passage annotations when editor labels are applied after opening a scene', () => {
+  const { view, focus } = setup([scene('one', 'Le vieux phare.')]);
+  const markers = () => view.dom.querySelectorAll('button[aria-label="Annotations"]');
+  try {
+    view.dispatch({
+      effects: updateAnnotationMarkers.of([{ section: 'one', from: 3, to: 8, text: 'vieux' }]),
+    });
+    expect(markers()).toHaveLength(1);
+    const labels = EditorState.phrases.of({ 'Go to line': 'Aller à la ligne' });
+    view.dispatch({ effects: focus.reconfigure(labels) });
+    expect(markers()).toHaveLength(1);
+    view.dispatch({ effects: focus.reconfigure([labels, immersiveWriting.of(true)]) });
+    expect(markers()).toHaveLength(0);
+    view.dispatch({ effects: focus.reconfigure([]) });
+    expect(markers()).toHaveLength(1);
+    view.dispatch({ effects: updateAnnotationMarkers.of([]) });
+    expect(markers()).toHaveLength(0);
   } finally {
     view.destroy();
   }

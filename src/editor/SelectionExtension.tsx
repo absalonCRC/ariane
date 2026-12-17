@@ -38,6 +38,14 @@ export function SelectionExtension({
     const window = doc.defaultView!;
     const scroller = documentScroller(view);
     let alive = true;
+    const fitInput = () => {
+      const field = form.querySelector<HTMLTextAreaElement>('.writing-trial-input textarea');
+      if (!field) return;
+      field.style.height = 'auto';
+      field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+    };
+    fitInput();
+    form.addEventListener('input', fitInput);
     const measure = () => {
       view.requestMeasure({
         key: form,
@@ -72,6 +80,7 @@ export function SelectionExtension({
     return () => {
       alive = false;
       observer?.disconnect();
+      form.removeEventListener('input', fitInput);
       doc.removeEventListener('pointerdown', dismiss, true);
       scroller.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
@@ -85,6 +94,7 @@ export function SelectionExtension({
       aria-label={title}
       inert={exiting}
       data-phase={exiting ? 'exit' : 'open'}
+      aria-hidden={exiting || undefined}
       className="selection-toolbar selection-extension"
       style={{ visibility: 'hidden' }}
       onKeyDown={(event) => {

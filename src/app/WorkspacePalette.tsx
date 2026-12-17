@@ -1,4 +1,4 @@
-import type { RefObject, ComponentProps } from 'react';
+import type { RefObject, ComponentProps, ReactNode } from 'react';
 import { native } from '../platform/client';
 import type { Project } from '../contracts/project';
 import type { EditorHandle } from '../editor/types';
@@ -13,28 +13,35 @@ import type { Workspace } from './useWorkspace';
 
 type Props = Pick<
   ComponentProps<typeof Palette>,
-  'panel' | 'retainContent' | 'onOpen' | 'onClose' | 'onTextSearch' | 'initialQuery' | 'position'
+  | 'panel'
+  | 'retainContent'
+  | 'onOpen'
+  | 'onClose'
+  | 'onTextSearch'
+  | 'initialQuery'
+  | 'position'
+  | 'sourcesEmpty'
 > &
   Pick<
     Workspace,
     'captureSplitPreview' | 'confirmSplitPreview' | 'splitPreview' | 'historyMode'
   > & {
+    children?: ReactNode;
     mode: Workspace['palette'];
-    query: string;
     project: Project;
     manager: EntityManagerController;
     canSplit: boolean;
     commands: Command[];
     editor: RefObject<EditorHandle | null>;
     select: (id: string) => Promise<boolean>;
-    onQuery: (value: string) => void;
     onOpenQuery: ComponentProps<typeof StructuredSearch>['onOpen'];
     onMemory: (view: { kind: 'resume' | 'list' }) => void;
   };
 export function WorkspacePalette({
   position,
+  sourcesEmpty,
+  children,
   mode,
-  query,
   project: p,
   manager,
   panel,
@@ -43,7 +50,6 @@ export function WorkspacePalette({
   onClose,
   initialQuery,
   onTextSearch,
-  onQuery,
   onOpenQuery,
   onMemory,
   editor,
@@ -60,11 +66,17 @@ export function WorkspacePalette({
     if (mode !== 'sections') return [];
     const sections = ordered(p.sections).filter((s) => !s.trashed);
     const contexts = titleContexts(sections, p.name, untitled);
-    return sections.map((section) => ({ section, context: contexts.get(section.id) }));
+    const titles = new Map(sections.map((s) => [s.id, s.title || untitled]));
+    return sections.map((section) => ({
+      section,
+      context:
+        contexts.get(section.id) ?? (section.parent ? titles.get(section.parent) : undefined),
+    }));
   }, [mode, p.sections, p.name, untitled]);
   return (
     <Palette
       position={position}
+      sourcesEmpty={sourcesEmpty}
       open={!!mode}
       sections={mode === 'sections'}
       textSearch={mode === 'text'}
@@ -73,15 +85,21 @@ export function WorkspacePalette({
       onTextSearch={onTextSearch}
       onOpenPanel={() => captureSplitPreview(canSplit)}
       extraResults={
-        mode === 'text' ? (
-          <StructuredSearch
-            query={query}
-            project={p}
-            manager={manager}
-            onQuery={onQuery}
-            onOpen={onOpenQuery}
-          />
-        ) : undefined
+        mode === 'text'
+          ? (query, onQuery) => (
+              <>
+                <StructuredSearch
+                  key={p.path + '/' + p.activeBranch}
+                  query={query}
+                  project={p}
+                  manager={manager}
+                  onQuery={onQuery}
+                  onOpen={onOpenQuery}
+                />
+                {children}
+              </>
+            )
+          : undefined
       }
       onNextMatch={(query, backwards) =>
         editor.current?.findText(query, backwards ? 'previous' : 'next')
@@ -95,6 +113,8 @@ export function WorkspacePalette({
           ? sectionResults.map(({ section, context }) => ({
               context,
               id: 'section:' + section.id,
+              sectionKind: section.kind,
+              sectionText: section.kind === 'scene' ? section.text : undefined,
               label: section.title || t('Sans titre'),
               detail:
                 section.kind === 'scene'

@@ -150,6 +150,24 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+it('opens the project hierarchy with the arrows and returns to the same trigger', async () => {
+  const trigger = host.querySelector<HTMLButtonElement>('.path-trigger')!;
+  const press = async (key: string) => {
+    await act(async () =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      ),
+    );
+  };
+  await act(async () => trigger.focus());
+  await press('ArrowUp');
+  expect(document.activeElement).toBe(host.querySelector('.path-add'));
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  await press('Escape');
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});
+
 it('shows a colored library notice for five seconds and restores the breadcrumb', async () => {
   const originalCapsule = host.querySelector('.path-heading');
   await act(async () => controls.setLibraryNotice({ message: 'Section déplacée.', undo: true }));
@@ -222,6 +240,45 @@ it('keeps conflicts visible until dismissed and exposes resolution actions', asy
   );
   expect(host.querySelector('.path-menu')?.getAttribute('data-notifying')).toBe('false');
   expect(host.querySelector('.path-notice-dot')).toBeNull();
+});
+
+it('keeps unresolved mirror choices in the capsule after dismissal without repeating a failed save', async () => {
+  project.conflicts = ['scene'];
+  try {
+    await act(async () => {
+      controls.setSave('error');
+      controls.setError('EXTERNAL:scene');
+    });
+    const trigger = host.querySelector<HTMLButtonElement>('.path-trigger')!;
+    await act(async () => trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[aria-label="Fermer la notification"]')!.click(),
+    );
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    // Removing the hovered close button can generate another mouseover at
+    // the same coordinates before the pointer has actually left the title.
+    await act(async () => trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => vi.advanceTimersByTime(60000));
+    expect(host.querySelector('.path-menu')?.getAttribute('data-notifying')).toBe('false');
+    expect(host.querySelector('.path-notice-dot')).not.toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('.path-trigger')!.click());
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('.path-notices')?.textContent).toContain('Lire la version externe');
+    expect(host.querySelector('.path-notices')?.textContent).not.toContain('Réessayer');
+    await act(async () => trigger.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    project.conflicts = [];
+    await act(async () => controls.setSave('saved'));
+    await act(async () => vi.advanceTimersByTime(300));
+    expect(host.querySelector('.path-notice-dot')).toBeNull();
+  } finally {
+    delete project.conflicts;
+  }
 });
 
 it('shows an error and a success on separately colored rows and keeps the error', async () => {
@@ -342,4 +399,20 @@ it('routes link updates, indexing and opening status into the upper capsule', as
   await act(async () => controls.setDialogLoading(false));
   expect(host.querySelector('.path-heading')?.textContent).not.toContain('Ouverture…');
   expect(host.querySelector('.notice, .save-state, .index-strip')).toBeNull();
+});
+
+it('confirme seulement une sauvegarde lente et laisse la priorité aux erreurs suivantes', async () => {
+  const title = host.querySelector('.path-heading')!;
+  await act(async () => controls.setSave('saving'));
+  await act(async () => vi.advanceTimersByTime(900));
+  await act(async () => controls.setSave('saved'));
+  expect(title.textContent).toContain('Enregistré');
+  await act(async () => vi.advanceTimersByTime(1300));
+  expect(title.querySelector('.path-title-text')).not.toBeNull();
+  await act(async () => controls.setSave('saving'));
+  await act(async () => vi.advanceTimersByTime(900));
+  await act(async () => controls.setSave('saved'));
+  await act(async () => controls.setSave('error'));
+  await act(async () => vi.advanceTimersByTime(1800));
+  expect(title.textContent).toContain('Modifications non enregistrées');
 });

@@ -2,6 +2,66 @@ use super::{backup, model::*, storage, transfer};
 use crate::project;
 
 #[test]
+fn another_launch_cannot_replace_the_open_inbox_or_its_draft() {
+    let data = tempfile::tempdir().unwrap();
+    let owner = super::Service::new(data.path()).unwrap();
+    let mut db = storage::db(data.path()).unwrap();
+    let draft = storage::draft(&mut db).unwrap();
+    let saved = storage::save(
+        &mut db,
+        &draft.id,
+        draft.revision,
+        "first-window",
+        "SYNTHÉTIQUE · La rive",
+        Selection { anchor: 2, head: 5 },
+        || None,
+    )
+    .unwrap();
+    let blocked = super::Service::new(data.path())
+        .err()
+        .expect("profile busy");
+    assert_eq!(blocked.kind(), std::io::ErrorKind::WouldBlock);
+    assert_eq!(storage::draft(&mut db).unwrap(), saved);
+    let other = tempfile::tempdir().unwrap();
+    let _independent = super::Service::new(other.path()).unwrap();
+    drop(db);
+    drop(owner);
+    let _reopened = super::Service::new(data.path()).unwrap();
+    let mut db = storage::db(data.path()).unwrap();
+    assert_eq!(storage::draft(&mut db).unwrap(), saved);
+}
+
+#[test]
+fn a_profile_error_is_not_treated_as_another_running_copy() {
+    let data = tempfile::tempdir().unwrap();
+    let lock = data.path().join("inbox.lock");
+    let original = data.path().join("unrelated");
+    std::fs::write(&original, b"preserve").unwrap();
+    std::os::unix::fs::symlink(&original, &lock).unwrap();
+    let rejected = super::Service::new(data.path())
+        .err()
+        .expect("link refused");
+    assert_ne!(rejected.kind(), std::io::ErrorKind::WouldBlock);
+    assert_eq!(std::fs::read(original).unwrap(), b"preserve");
+    assert!(!data.path().join("inbox.sqlite").exists());
+    std::fs::remove_file(lock).unwrap();
+    let path = data.path().join("inbox.sqlite");
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.pragma_update(None, "user_version", 99).unwrap();
+    drop(db);
+    let rejected = super::Service::new(data.path())
+        .err()
+        .expect("newer format");
+    assert_ne!(rejected.kind(), std::io::ErrorKind::WouldBlock);
+    assert!(rejected.to_string().contains("version plus récente"));
+    let db = rusqlite::Connection::open(path).unwrap();
+    let version: u32 = db
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 99);
+}
+
+#[test]
 fn origin_survives_retry_finalization_and_backup_without_images_in_the_list() {
     let data = tempfile::tempdir().unwrap();
     let mut c = storage::db(data.path()).unwrap();

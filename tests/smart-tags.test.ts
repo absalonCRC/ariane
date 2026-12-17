@@ -135,3 +135,27 @@ it('projects matching lines from every page, including title inheritance and wor
     ['other-page', 'y', true],
   ]);
 });
+
+it('skips inherited whitespace in results but keeps intentional blank passages and their children', () => {
+  const scene: Section = {
+    ...sections[1],
+    text: 'A\n \nB\n\n\nC\n',
+    outline: {
+      version: 1,
+      nodes: [
+        { id: 'a', parent: null, start: 0 },
+        { id: 'blank', parent: 'a', start: 2 },
+        { id: 'b', parent: 'blank', start: 4 },
+        { id: 'tag', parent: null, start: 6, tagIds: ['place'] },
+        { id: 'data', parent: null, start: 7, properties: { verified: false } },
+        { id: 'c', parent: null, start: 8 },
+        { id: 'end', parent: null, start: 10 },
+      ],
+    },
+  };
+  const project = { path: 'p', name: 'p', sections: [scene], recovered: false, settings: {} };
+  const before = structuredClone(project);
+  expect(taggedPassages(project, 'place').map(p => p.node)).toEqual(['a', 'b', 'tag', 'data', 'c']);
+  expect(effectiveTags(tags, [scene], scene.id, 'blank')[0].inherited).toBe(true);
+  expect(project).toEqual(before);
+});

@@ -46,11 +46,9 @@ type SearchState = SearchHighlight & { index: number };
 const setMatch = StateEffect.define<SearchHighlight | null>();
 
 function searchDecoration(match: Match, current: boolean) {
-  return contourMark(
-    current ? 'cm-text-search-match current' : 'cm-text-search-match',
-    match.from,
-    match.to,
-  );
+  return current
+    ? contourMark('cm-text-search-match current', match.from, match.to)
+    : Decoration.mark({ class: 'cm-text-search-match' }).range(match.from, match.to);
 }
 
 function changeMark(set: DecorationSet, match: Match, current: boolean) {

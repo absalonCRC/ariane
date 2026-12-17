@@ -20,6 +20,25 @@ it('joins adjacent inline boxes while keeping wrapped or separated text in its o
   expect(first).toEqual({ left: 320, right: 349, top: 12, bottom: 32 });
 });
 
+it('reserves the drawn contour for the current text match as the reader moves between results', () => {
+  const view = new EditorView({
+    doc: 'La digue, la barque et la mer.',
+    extensions: [textSearchHighlight],
+  });
+  try {
+    const marked = () => [...view.dom.querySelectorAll('.cm-text-search-match')];
+    highlightTextMatch(view, 'la', 'first');
+    expect(marked().map((mark) => mark.textContent)).toEqual(['La', 'la', 'la']);
+    expect(marked().map((mark) => mark.hasAttribute('data-match-contour'))).toEqual([true, false, false]);
+    highlightTextMatch(view, 'la', 'next');
+    expect(marked().map((mark) => mark.hasAttribute('data-match-contour'))).toEqual([false, true, false]);
+    highlightTextMatch(view, '');
+    expect(marked()).toHaveLength(0);
+  } finally {
+    view.destroy();
+  }
+});
+
 it('keeps a visible stroke during other updates and redraws the same text on reappearance', async () => {
   const elementRects = HTMLElement.prototype.getClientRects;
   const boxes = [new DOMRect(30, 20, 50, 20), new DOMRect(10, 50, 40, 20)];

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { GoalUnit, Section } from '../contracts/project';
 import { localeTag } from '../i18n';
 import { countSceneGoal } from './sceneGoal';
@@ -15,15 +15,20 @@ export function useSceneGoal(
   const enabled = goal > 0;
   const chapters = doc.settings.sessionWrittenChapters;
   const locale = localeTag();
+  const readCount = useCallback(
+    (measure: GoalUnit) => {
+      const project = doc.ref.current;
+      if (!project) return 0;
+      const selected = project.sections.find((section) => section.id === id);
+      return countSceneGoal(measure, selected, project.sections, chapters ?? [], locale);
+    },
+    [doc.ref, id, chapters, locale],
+  );
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const update = () => {
       timer = undefined;
-      const project = doc.ref.current;
-      const selected = project?.sections.find((section) => section.id === id);
-      setCount(enabled && project && (selected || unit === 'chapters')
-        ? countSceneGoal(unit, selected, project.sections, chapters ?? [], locale)
-        : 0);
+      setCount(enabled ? readCount(unit) : 0);
     };
     update();
     const stop = doc.subscribeEdits((ids) => {
@@ -34,6 +39,6 @@ export function useSceneGoal(
       if (timer) clearTimeout(timer);
       stop();
     };
-  }, [doc.project, doc.subscribeEdits, doc.ref, id, unit, enabled, chapters, locale]);
-  return count;
+  }, [doc.project, doc.subscribeEdits, id, unit, enabled, readCount]);
+  return { count, readCount };
 }

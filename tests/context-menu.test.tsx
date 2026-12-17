@@ -194,6 +194,17 @@ describe('comportement du menu', () => {
       expect(menu).not.toBeNull();
       expect(document.activeElement?.textContent).toContain('Première');
       expect(parseInt(menu.style.left)).toBeLessThanOrEqual(innerWidth - 8);
+      const send = async (key: string, isComposing = false) => {
+        await act(async () => document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, isComposing }),
+        ));
+      };
+      await send('d', true);
+      expect(document.activeElement?.textContent).toContain('Première');
+      await send('d');
+      expect(document.activeElement?.textContent).toContain('Dernière');
+      await send('p');
+      expect(document.activeElement?.textContent).toContain('Première');
       await act(async () =>
         document.activeElement!.dispatchEvent(
           new KeyboardEvent('keydown', { key: 'End', bubbles: true }),
@@ -246,6 +257,20 @@ describe('comportement du menu', () => {
     const row = [...host.querySelectorAll('.tree-row')].find(
       (row) => row.textContent === 'Inactive',
     )!;
+    const title = row.querySelector<HTMLButtonElement>('.tree-title')!;
+    await act(async () => title.focus());
+    await act(async () =>
+      title.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true }),
+      ),
+    );
+    expect(document.activeElement?.getAttribute('role')).toBe('menuitem');
+    await act(async () =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      ),
+    );
+    expect(document.activeElement).toBe(title);
     await act(async () =>
       row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })),
     );

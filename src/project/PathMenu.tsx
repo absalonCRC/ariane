@@ -8,9 +8,10 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { Check, CircleAlert, FileText, Folder, GitBranch, Info, Plus, X } from 'lucide-react';
+import { BookOpen, Check, CircleAlert, FileText, Folder, GitBranch, Info, Plus, X } from 'lucide-react';
 import type { Project, Section } from '../contracts/project';
 import { sectionPath } from './tree';
+import { useChromeMenu } from '../components/useChromeMenu';
 import type { TitleView } from '../components/ViewTitleCapsule';
 export type PathNotification = {
   id: number | string;
@@ -40,11 +41,11 @@ function NoticeLabel({ notice }: { notice: PathNotification }) {
 
 function NoticeActions({
   notice,
-  onDetails,
+  showDetails,
   returnFocus,
 }: {
   notice: PathNotification;
-  onDetails: () => void;
+  showDetails: (visible: boolean) => void;
   returnFocus: () => void;
 }) {
   useLocale();
@@ -63,11 +64,15 @@ function NoticeActions({
           {notice.action.label}
         </button>
       )}
-      {notice.showDetails && <button onClick={onDetails}>{t('Détails')}</button>}
+      {notice.showDetails && <button onClick={() => showDetails(true)}>{t('Détails')}</button>}
       <button
         className="title-notice-close"
         aria-label={t('Fermer la notification')}
-        onClick={notice.onDismiss}
+        onClick={() => {
+          showDetails(false);
+          if (document.activeElement === document.body) returnFocus();
+          notice.onDismiss();
+        }}
       >
         <X size={13} aria-hidden="true" />
       </button>
@@ -84,6 +89,7 @@ export function PathMenu({
   notifications = [],
   hasPending = false,
   hasError = false,
+  allowHover = true,
   noticeDetails,
   branchName,
   hasVariants = false,
@@ -99,6 +105,7 @@ export function PathMenu({
   notifications?: PathNotification[];
   hasPending?: boolean;
   hasError?: boolean;
+  allowHover?: boolean;
   noticeDetails?: ReactNode;
   branchName?: string;
   hasVariants?: boolean;
@@ -109,6 +116,14 @@ export function PathMenu({
   const [open, setOpen] = useState(false);
   const [headingSize, setHeadingSize] = useState<{ width: number; height: number }>();
   const trigger = useRef<HTMLButtonElement>(null);
+  const disclosure = useChromeMenu(trigger, open, setOpen);
+  const hover = useRef<'outside' | 'inside' | 'dismissed'>('outside');
+  function showDetails(visible: boolean) {
+    // When the close button disappears, WebKit can enter the title again
+    // under a stationary pointer. A fresh approach or a click still opens it.
+    if (!visible && hover.current === 'inside') hover.current = 'dismissed';
+    setOpen(visible);
+  }
   const content = useRef<HTMLDivElement>(null);
   const titleWidth = useRef(0);
   const returnFocus = useCallback(() => trigger.current?.focus({ preventScroll: true }), []);
@@ -169,7 +184,13 @@ export function PathMenu({
           onSelect(section.id);
         }}
       >
-        {section.kind === 'scene' ? <FileText size={14} /> : <Folder size={14} />}
+        {section.kind === 'scene' ? (
+          <FileText size={15} aria-hidden="true" />
+        ) : section.kind === 'chapter' ? (
+          <BookOpen size={15} aria-hidden="true" />
+        ) : (
+          <Folder size={15} aria-hidden="true" />
+        )}
         <span>{section.title || t('Sans titre')}</span>
       </button>
     ));
@@ -177,22 +198,18 @@ export function PathMenu({
   return (
     <div
       className="path-menu"
+      {...disclosure}
       data-open={open}
       data-notifying={!!primary}
       style={{ '--path-heading-height': (headingSize?.height ?? 28) + 'px' } as CSSProperties}
       onMouseEnter={() => {
-        if (!notifications.some((notice) => notice.controls)) setOpen(true);
+        if (hover.current === 'dismissed') return;
+        hover.current = 'inside';
+        if (allowHover && !notifications.some((notice) => notice.controls)) setOpen(true);
       }}
-      onMouseLeave={() => setOpen(false)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          event.stopPropagation();
-          setOpen(false);
-          trigger.current?.focus();
-        }
+      onMouseLeave={(event) => {
+        hover.current = 'outside';
+        if (!event.currentTarget.querySelector('.path-popover :focus-visible')) setOpen(false);
       }}
     >
       <span className="sr-only" aria-live="polite" aria-atomic="false">
@@ -237,7 +254,7 @@ export function PathMenu({
               onClick={(event) => setOpen(event.detail === 0 ? !open : true)}
             >
               {primary ? (
-                <NoticeLabel notice={primary} />
+                <NoticeLabel key={primary.id} notice={primary} />
               ) : (
                 <span className="path-title-text path-breadcrumb">
                   {segments.length > 1 && <>
@@ -261,7 +278,7 @@ export function PathMenu({
               <NoticeActions
                 key={primary.id}
                 notice={primary}
-                onDetails={() => setOpen(true)}
+                showDetails={showDetails}
                 returnFocus={returnFocus}
               />
             )}
@@ -273,7 +290,7 @@ export function PathMenu({
               </div>
               <NoticeActions
                 notice={notice}
-                onDetails={() => setOpen(true)}
+                showDetails={showDetails}
                 returnFocus={returnFocus}
               />
             </div>

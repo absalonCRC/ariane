@@ -1,4 +1,23 @@
 {
+  "Reprendre la séance": ["Resume session", "Reanudar la sesión"],
+  "Saisissez un nombre entier positif ou laissez le champ vide.": [
+    "Enter a positive whole number or leave the field blank.",
+    "Escribe un número entero positivo o deja el campo en blanco."
+  ],
+  "Sans objectif": ["No goal", "Sin objetivo"],
+  "Séance en cours": ["Current session", "Sesión en curso"],
+  "Séance terminée": ["Session ended", "Sesión terminada"],
+  "mot net": ["net word", "palabra neta"],
+  "mots nets": ["net words", "palabras netas"],
+  "Le compteur de mots et de chapitres de la séance repart à zéro.": [
+    "Resets the session word and chapter counts to zero.",
+    "Reinicia el recuento de palabras y capítulos de la sesión."
+  ],
+  "Entrée pour appliquer, Échap pour annuler": ["Enter to apply, Esc to cancel", "Intro para aplicar, Esc para cancelar"],
+  "Au bord du chemin, la lumière du matin glissait entre les branches.": [
+    "Along the path, the morning light slipped between the branches.",
+    "Al borde del camino, la luz de la mañana se filtraba entre las ramas."
+  ],
   "Ouverture du projet": [
     "Opening project",
     "Abriendo el proyecto"
@@ -15,13 +34,9 @@
     "Manuscript entry",
     "Ficha del manuscrito"
   ],
-  "Déplier la sidebar": [
-    "Expand sidebar",
-    "Desplegar la barra lateral"
-  ],
-  "Ouvrir la sidebar": [
-    "Open sidebar",
-    "Abrir la barra lateral"
+  "Déplier le classeur": [
+    "Expand binder",
+    "Desplegar el archivador"
   ],
   "Menu du projet": [
     "Project menu",
@@ -83,9 +98,9 @@
     "Collapse",
     "Contraer"
   ],
-  "Afficher les {0} autres sources": [
-    "Show the other {0} sources",
-    "Mostrar las otras {0} fuentes"
+  "Sources du passage ({0})": [
+    "Passage sources ({0})",
+    "Fuentes del pasaje ({0})"
   ],
   "Ligne {0}, colonne {1}": [
     "Row {0}, column {1}",
@@ -491,9 +506,9 @@
     "Commands",
     "Comandos"
   ],
-  "Ouvrir ou replier la sidebar": [
-    "Open or collapse sidebar",
-    "Abrir o contraer la barra lateral"
+  "Ouvrir ou replier le classeur": [
+    "Open or collapse binder",
+    "Abrir o contraer el archivador"
   ],
   "Enregistrer": [
     "Save",

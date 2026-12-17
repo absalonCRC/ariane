@@ -1,5 +1,7 @@
 import { t, useLocale } from '../i18n';
 import { SourceOccurrences } from './SourceOccurrences';
+import { ProgressiveMarkdown } from './ProgressiveMarkdown';
+import { sourceFields } from './sourceFields';
 import type { SourceOccurrence } from './occurrences';
 import type { Section } from '../contracts/project';
 import { useSharedPanel, type PanelOrigin } from '../components/useSharedPanel';
@@ -21,6 +23,7 @@ export function SourceCard({
   onRead,
   onCite,
   onAssociate,
+  associated,
   onRegister,
   citationStyle,
   colors,
@@ -35,7 +38,8 @@ export function SourceCard({
   onClose: () => void;
   onRead: () => void;
   onCite: (s: Source, text: string) => void;
-  onAssociate: () => void;
+  onAssociate?: () => void;
+  associated: boolean;
   onRegister: (s: Source, text: string) => Promise<void>;
   citationStyle: Settings['citationStyle'];
   colors?: Settings['entityColors'];
@@ -44,16 +48,11 @@ export function SourceCard({
   useLocale();
   const panel = useSharedPanel(origin, s.id, onClose);
   const openMenu = useContextMenu();
-  const fields = Object.entries(s.fields || {})
-    .filter(
-      ([k, v]) =>
-        !['tags', 'aliases', 'alias', 'title', 'nom', 'type'].includes(k.toLocaleLowerCase()) &&
-        v !== null &&
-        v !== '' &&
-        (!Array.isArray(v) || v.length > 0),
-    )
-    .slice(0, 5);
+  const associationLabel = associated ? t('Ouvrir la préparation') : t('Associer à la préparation');
   const excerpt = sourceExcerpt(s);
+  const fields = sourceFields(s, excerpt)
+    .filter(([key]) => key.toLowerCase() !== 'tags')
+    .slice(0, 5);
   const selected = () => {
     const sel = window.getSelection();
     const text = sel?.toString().trim();
@@ -63,6 +62,7 @@ export function SourceCard({
     <section
       ref={panel}
       className="source-card shared-panel floating entity-tinted"
+      data-source-id={s.id}
       style={entityTint(s.kind, colors)}
       onContextMenu={(event) => {
         if ((event.target as HTMLElement).closest('input, textarea, select')) return;
@@ -73,6 +73,7 @@ export function SourceCard({
             onRead,
             onCite: (quote) => onCite(s, quote),
             onAssociate,
+            associationLabel,
           }),
         );
       }}
@@ -88,9 +89,11 @@ export function SourceCard({
       >
         <X size={14} />
       </button>
-      <span className="source-kind">{t(s.kind)}</span>
+      <div className="source-card-heading">
+        <span className="source-kind">{t(s.kind)}</span>
+        {marginPin && <MarginPinAction {...marginPin} />}
+      </div>
       <h2>{s.title}</h2>
-      {marginPin && <MarginPinAction {...marginPin} />}
       {(fields.length > 0 || s.tags.length > 0) && (
         <dl>
           {fields.map(([k, v]) => (
@@ -128,7 +131,13 @@ export function SourceCard({
           e.dataTransfer.setData('text/plain', value);
         }}
       >
-        {excerpt || t('Cette source est une pièce jointe.')}
+        {!excerpt ? (
+          t('Cette source est une pièce jointe.')
+        ) : s.kind === 'PDF' || s.kind === 'Image' ? (
+          excerpt
+        ) : (
+          <ProgressiveMarkdown text={excerpt} />
+        )}
       </div>
       {s.enrichment && (
         <button className="enrichment-summary" onClick={onRead}>
@@ -154,8 +163,8 @@ export function SourceCard({
         {s.page && ` · p. ${s.page}`}
       </p>
       <footer className="source-card-footer">
-        <button className="associate-source" onClick={onAssociate}>
-          {t('Associer à la préparation')}
+        <button className="associate-source" disabled={!onAssociate} onClick={onAssociate}>
+          {associationLabel}
         </button>
         <div className="source-actions">
           <button onClick={onRead}>

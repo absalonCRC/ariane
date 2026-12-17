@@ -3,11 +3,28 @@
 @import './editor/manuscript.css';
 @import './editor/margin-and-tools.css';
 @import './editor/responsive-and-typewriter.css';
+@import './editor/counter-goal.css';
 @import './editor/bottom-panel.css';
 @import './editor/revision-and-refinements.css';
+@import './editor/source-stack.css';
 @import './smart-tags.css';
 
-/* Above the manuscript, below the surrounding writing controls. */
+/* Keep the pen stroke for the current result. The other hits stay in the text. */
+.cm-text-search-match {
+  border-radius: .12em;
+  background: linear-gradient(transparent 12%, var(--theme-search-bg) 12% 94%, transparent 94%);
+}
+.cm-text-search-match.current {
+  background: linear-gradient(transparent 12%, var(--theme-search-strong) 12% 94%, transparent 94%);
+}
+.app:has(.header-search[data-open='true']) .cm-nearby-repetition {
+  text-decoration: none;
+}
+@media (forced-colors: active) {
+  .cm-text-search-match { outline: 1px dotted Highlight; }
+  .cm-text-search-match.current { outline: 2px solid Highlight; }
+}
+.cm-match-contour { opacity: .85; }
 .cm-match-contours { z-index: 1 !important; }
 .cm-match-contour,
 .cm-match-contour svg {
@@ -125,18 +142,76 @@
   text-underline-offset: 0.2em;
 }
 
+.selection-actions button[data-format-state='true'] { color: var(--library-active); }
+.selection-actions button[data-format-state='mixed'] { color: var(--theme-accent); }
+.selection-actions button[aria-expanded='true'] {
+  background: var(--navigation-selection);
+  color: var(--library-active);
+}
+.selection-actions button + button[data-format="bold"] { margin-left: 6px; }
+.selection-extension[data-split] {
+  pointer-events: none;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.selection-extension[data-split] .selection-actions {
+  pointer-events: auto;
+  border-radius: 24px;
+  background: var(--theme-raised);
+  box-shadow: 0 0 0 4px var(--theme-raised), 0 0 0 5px var(--theme-line), var(--panel-shadow);
+}
+.selection-toolbar[data-split] .selection-extension-content {
+  position: absolute;
+  inset: var(--form-offset) -1px auto;
+  pointer-events: auto;
+  background: var(--theme-raised);
+  border: 1px solid var(--theme-line);
+  border-radius: 16px;
+  box-shadow: var(--panel-shadow);
+  padding: 10px 12px;
+}
+.selection-extension .writing-trial-switch {
+  gap: 2px;
+  padding: 2px;
+  background: var(--theme-surface);
+  border-radius: 18px;
+}
+.selection-extension .writing-trial-switch button { height: 26px; }
+.selection-extension .writing-trial-switch [aria-pressed='true'] { color: var(--library-active); }
+.selection-extension .writing-trial-input { gap: 6px; margin-block: 6px 2px; }
+.selection-extension-content textarea:focus-visible { outline-offset: 0; }
+.selection-extension-content textarea { background: var(--theme-paper); }
+.selection-extension-content .selection-passage-add { color: var(--library-active); }
+.selection-extension-content button[type='submit'].selection-passage-add:enabled {
+  background: var(--ink);
+  color: var(--theme-paper);
+}
+@media (max-width: 380px) {
+  .selection-actions button { width: 29px; }
+  .selection-extension .writing-trial-heading > span { flex-basis: 100%; }
+  .selection-extension .writing-trial-switch { margin-right: auto; }
+}
 .writing-aid-field {
   display: grid;
   gap: 8px;
+  font: 500 13px var(--ui);
 }
 
 .writing-aid-field input {
+  --control-radius: 10px;
+  margin: 0;
+  font: 17px/1.4 var(--literary);
+  background: var(--theme-raised);
   width: 100%;
 }
 
 .writing-aid-quote {
   overflow-wrap: anywhere;
-  color: var(--workspace-muted);
+  border-left: 2px solid var(--theme-accent);
+  padding-left: 12px;
+  font: 18px/1.4 var(--literary);
+  color: var(--ink);
 }
 
 .writing-aid-list {
@@ -148,12 +223,22 @@
 }
 
 .writing-aid-list button {
+  --control-radius: 10px;
   display: grid;
+  padding: 10px 12px;
+  background: var(--theme-raised);
+  color: var(--library-active);
+  font: 500 12px var(--ui);
   text-align: left;
   gap: 4px;
   width: 100%;
 }
 
+.writing-aid-list button:is(:hover, :focus-visible) { background: var(--navigation-selection); }
+.writing-aid-list span:first-of-type {
+  color: var(--ink);
+  font: 17px/1.3 var(--literary);
+}
 .writing-aid-list span {
   color: var(--workspace-muted);
   overflow-wrap: anywhere;

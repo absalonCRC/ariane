@@ -38,24 +38,16 @@ export function previewMarginSource(
   return next;
 }
 
-function marginGroupItems(group: MarginGroup, openGroup: string | number | null) {
-  const open = openGroup === group.id;
-  const visible = open
-    ? group.sources
-    : group.sources.filter((source, index) => index < 2 || source.score === 100 || source.id === group.previewSource);
-  const hidden = group.sources.length - visible.length;
-  return { visible, hidden, open, hasToggle: hidden > 0 || (open && group.sources.some((source, index) => index >= 2 && source.score !== 100)) };
+// Keep each real occurrence. Pins behind a stack remain directly accessible above the text.
+export function withMarginPins(groups: MarginGroup[], pins: Source[], top: number): MarginGroup[] {
+  if (!pins.length) return groups;
+  const visible = new Set(groups.map((group) => group.sources[0]?.id));
+  const sources = pins.filter((source) => !visible.has(source.id));
+  return sources.length ? [{ id: 'pinned', top, sources }, ...groups] : groups;
 }
 
-// Preserve passage anchors, then reserve the actual expanded card height.
-export function marginLayout(
-  groups: MarginGroup[],
-  openGroup: number | string | null,
-  expandedId: string | undefined,
-  expandedHeight: number,
-  measuredHeights?: ReadonlyMap<string, number>,
-  expandedGroup?: string,
-) {
+// Only the resting stack participates in layout. Previews and readers float above it.
+export function marginLayout(groups: MarginGroup[], measuredHeights?: ReadonlyMap<string, number>) {
   const gap = 12;
   let annotationBottom = -Infinity;
   const annotations = groups
@@ -64,21 +56,14 @@ export function marginLayout(
       const top = Math.max(group.top, annotationBottom);
       const height = measuredHeights?.get(String(group.id)) ?? group.annotationHeight!;
       annotationBottom = top + height + gap;
-      return { ...group, top, height, ...marginGroupItems(group, openGroup) };
+      return { ...group, top, height };
     });
   let sourceBottom = -Infinity;
   let nextAnnotation = 0;
   const sources = groups
     .filter((group) => group.annotationHeight === undefined)
     .map((group) => {
-      const items = marginGroupItems(group, openGroup);
-      const expanded = (!expandedGroup || String(group.id) === expandedGroup) &&
-        items.visible.some((source) => source.id === expandedId);
-      const height =
-        measuredHeights?.get(String(group.id)) ??
-        items.visible.length * 54 +
-          (expanded ? Math.max(0, expandedHeight - 54) : 0) +
-          (items.hasToggle ? 24 : 0);
+      const height = measuredHeights?.get(String(group.id)) ?? 54;
       let top = Math.max(group.top, sourceBottom);
       while (
         nextAnnotation < annotations.length &&
@@ -88,7 +73,16 @@ export function marginLayout(
         top = Math.max(top, note.top + note.height + gap);
       }
       sourceBottom = top + height + gap;
-      return { ...group, top, height, ...items };
+      return { ...group, top, height };
     });
-  return [...annotations, ...sources];
+  const ordered = [...annotations, ...sources].sort((a, b) => a.top - b.top);
+  return ordered.map((group, i) => {
+    const previous = ordered[i - 1];
+    const next = ordered[i + 1];
+    return {
+      ...group,
+      gapAbove: previous ? group.top - previous.top - previous.height : Infinity,
+      gapBelow: next ? next.top - group.top - group.height : Infinity,
+    };
+  });
 }

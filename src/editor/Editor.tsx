@@ -3,8 +3,9 @@ import { Presence } from '../components/Presence';
 import { SelectionActions, SelectionToolbar, type SelectionActionsProps } from '../components/SelectionToolbar';
 import type { SelectionAnchor } from '../components/selectionPopover';
 import type { AnnotationTarget } from '../project/annotations';
-import { updateAnnotationMarkers, type MarkerRange } from './passageMarkers';
+import { updateAnnotationMarkers, type OpenMarker } from './passageMarkers';
 import { cycleWritingTrial } from './writingAids';
+import { SelectionLink } from './SelectionLink';
 import { InlineAnnotationPanel } from './InlineAnnotationPanel';
 import { useCapturePreferences } from '../capture/preferences';
 import { typewriterStroke } from './typewriterInput';
@@ -21,7 +22,7 @@ import { t, useLocale } from '../i18n';
 import { editorPhrases } from '../i18n/editor';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { EditorState, Compartment } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, placeholder } from '@codemirror/view';
 import { type Span } from './composite';
 import { outlineIndexAt, type OutlineEditor } from './outline/state';
 import { sentenceFocus, paragraphFocus, wordFocus, focusPreviewPosition, immersiveWriting } from './focus';
@@ -76,6 +77,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     typingSound.current?.setVolume?.(volume);
   }, [volume]);
   const [aidPanel, setAidPanel] = useState<ReturnType<typeof openWritingAid>>(null);
+  const [linkPanel, setLinkPanel] = useState<EditorState | null>(null);
   const [annotationPanel, setAnnotationPanel] = useState<{ target: AnnotationTarget; from: number; to: number; list: boolean } | null>(null);
   const [anchor, setAnchor] = useState<SelectionAnchor | null>(null);
   const panelOpen = useRef(false);
@@ -83,6 +85,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   const closeAid = () => {
     panelOpen.current = false;
     setAidPanel(null);
+    setLinkPanel(null);
     setAnnotationPanel(null);
   };
   const closeExtension = (restoreFocus = true) => {
@@ -98,6 +101,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     if (!panel) return false;
     panelOpen.current = true;
     setAnchor(null);
+    setLinkPanel(null);
     setAnnotationPanel(null);
     setAidPanel(panel);
     return true;
@@ -113,6 +117,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     panelOpen.current = true;
     setAnchor(null);
     setAidPanel(null);
+    setLinkPanel(null);
     setAnnotationPanel({ from, to, list, target: {
       section: span.id, from: from - span.from, to: to - span.from, text: capture.quote,
       original: v.state.sliceDoc(span.from, span.to), requestId: crypto.randomUUID(),
@@ -120,8 +125,8 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     return true;
   };
   useImperativeHandle(ref, () => ({ ...handle, annotateSelection: () => openAnnotation() }));
-  const markerAction = useRef<(kind: 'trials' | 'annotations', range: MarkerRange, trigger: HTMLButtonElement) => void>(() => {});
-  markerAction.current = (kind, range, trigger) => {
+  const markerAction = useRef<OpenMarker>(() => {});
+  markerAction.current = (kind, range, trigger, backwards) => {
     const v = view.current;
     const span = spans.current.find((entry) => entry.id === range.section);
     if (!v || !span || props.immersiveFocus || v.state.readOnly || v.composing || props.selectionTools?.hidden) return;
@@ -132,16 +137,32 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       openAnnotation(true);
     } else {
       const hadFocus = trigger === v.dom.ownerDocument.activeElement;
+      let origin = trigger.matches(':hover') ? trigger.getBoundingClientRect() : null;
+      if (origin) trigger.addEventListener('pointerleave', () => { origin = null; }, { once: true });
       closeAid();
       setAnchor(null);
       cycleWritingTrial(v, range.section, from, range.text, () => {
         const document = v.dom.ownerDocument;
-        if (!hadFocus || view.current !== v ||
-            (document.activeElement !== document.body && document.activeElement !== trigger)) return;
+        if (view.current !== v) return;
         const buttons = v.dom.querySelectorAll<HTMLButtonElement>('.cm-passage-chevron[data-kind="trials"]');
-        [...buttons].find((button) => button.dataset.section === range.section &&
-          button.dataset.from === String(range.from))?.focus({ preventScroll: true });
-      });
+        const next = [...buttons].find((button) => button.dataset.section === range.section &&
+          button.dataset.from === String(range.from));
+        if (!next) return;
+        if (origin && document.elementFromPoint && !v.dom.closest('[hidden], [inert]')) {
+          const box = next.getBoundingClientRect();
+          next.style.translate = (origin.x - box.x) + 'px ' + (origin.y - box.y) + 'px';
+          if (Math.hypot(origin.x - box.x, origin.y - box.y) > 2) next.dataset.held = '';
+          const release = () => {
+            next.style.translate = '';
+            delete next.dataset.held;
+          };
+          if (document.elementFromPoint(origin.x + origin.width / 2, origin.y + origin.height / 2) === next)
+            next.addEventListener('pointerleave', release, { once: true });
+          else release();
+        }
+        if (hadFocus && (document.activeElement === document.body || document.activeElement === trigger))
+          next.focus({ preventScroll: true });
+      }, backwards);
     }
   };
   const sceneKey = props.sections.map((section) => section.id).join(':');
@@ -162,7 +183,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
         prediction,
         writingAidOpen: panelOpen,
         onSelection: setAnchor,
-        onMarker: (kind, range, trigger) => markerAction.current(kind, range, trigger),
+        onMarker: (...args) => markerAction.current(...args),
         onAidUpdate: () => {
           if (panelOpen.current) refreshAids((version) => version + 1);
         },
@@ -285,6 +306,9 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       effects: options.current.reconfigure([
         diagnostics,
         EditorState.phrases.of(editorPhrases()),
+        props.readOnly || props.immersiveFocus || props.settings.continuous
+          ? []
+          : placeholder(t('Commencez à écrire…')),
         EditorView.contentAttributes.of({
           'aria-label': t('Manuscrit'),
           lang: props.settings.language,
@@ -307,6 +331,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   }, [
     locale,
     props.readOnly,
+    props.settings.continuous,
     props.settings.focus,
     props.focusPreview,
     props.settings.revision,
@@ -357,7 +382,15 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   const actions: SelectionActionsProps | undefined = props.selectionTools && {
     ...props.selectionTools,
     formats,
-    onFormat: (format) => { closeAid(); handle.format(format); },
+    onFormat: (format) => {
+      const v = view.current;
+      if (!v || v.composing || v.state.readOnly) return;
+      closeAid();
+      if (format !== 'link' || v.state.selection.main.empty) return handle.format(format);
+      panelOpen.current = true;
+      setAnchor(null);
+      setLinkPanel(v.state);
+    },
     onTry: () => writingAid('trial-start'),
     onAnnotate: props.selectionTools.annotations ? () => {
       const annotations = props.selectionTools?.annotations;
@@ -367,7 +400,9 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       } else openAnnotation();
     } : undefined,
   };
-  const toolbar = actions && <SelectionActions {...actions} />;
+  const toolbar = actions && (
+    <SelectionActions {...actions} expanded={linkPanel ? 'link' : annotationPanel ? 'annotation' : 'trial'} />
+  );
   return (
     <>
     <div
@@ -391,8 +426,11 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       ref={host}
     />
     {actions && !props.immersiveFocus && !panelOpen.current && !props.selectionTools?.hidden && !props.readOnly && (
-      <SelectionToolbar anchor={anchor} {...actions} />
+      <SelectionToolbar anchor={anchor} {...actions} onReturn={() => view.current?.focus()} />
     )}
+    <Presence>{linkPanel && view.current && !props.immersiveFocus && !props.readOnly && !props.selectionTools?.hidden && (
+      <SelectionLink state={linkPanel} view={view.current} toolbar={toolbar} onClose={closeExtension} />
+    )}</Presence>
     <Presence>{aidPanel && !props.immersiveFocus && !props.readOnly && !props.selectionTools?.hidden && (
       <WritingAidDialog
         key={aidPanel.kind === 'aid' ? aidPanel.key.section + ':' + aidPanel.key.id : aidPanel.kind}

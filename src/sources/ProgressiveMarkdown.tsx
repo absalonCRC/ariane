@@ -1,9 +1,20 @@
+import { ReaderPages } from './ReaderPages';
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { t } from '../i18n';
 import { PAGE_SIZE, plainPages, type MarkdownPages } from './markdownPages';
-export function ProgressiveMarkdown({ text, excerpt }: { text: string; excerpt?: string }) {
+export function ProgressiveMarkdown({
+  text,
+  excerpt,
+  title,
+  onTurnPage,
+}: {
+  text: string;
+  excerpt?: string;
+  title?: string;
+  onTurnPage?: () => void;
+}) {
   const [result, setResult] = useState<{ text: string; value: MarkdownPages } | null>(null);
   const [page, setPage] = useState(0);
   useEffect(() => {
@@ -49,17 +60,16 @@ export function ProgressiveMarkdown({ text, excerpt }: { text: string; excerpt?:
   return (
     <>
       {pages.pages.length > 1 && (
-        <nav className="reader-pages" aria-label={t('Pages de la source')}>
-          <button disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-            {t('Précédent')}
-          </button>
-          <span>
-            {page + 1} / {pages.pages.length}
-          </span>
-          <button disabled={page >= pages.pages.length - 1} onClick={() => setPage((p) => p + 1)}>
-            {t('Suivant')}
-          </button>
-        </nav>
+        <div className="markdown-pages">
+          <ReaderPages
+            page={page + 1}
+            total={pages.pages.length}
+            onPage={(next) => {
+              onTurnPage?.();
+              setPage(next - 1);
+            }}
+          />
+        </div>
       )}
       {active?.plain ? (
         <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{content}</div>
@@ -70,6 +80,13 @@ export function ProgressiveMarkdown({ text, excerpt }: { text: string; excerpt?:
           components={{
             img: () => null,
             a: ({ children }) => <span className="source-link">{children}</span>,
+            h1: ({ node, children, ...props }) =>
+              title &&
+              active?.from === 0 &&
+              node?.position?.start.offset === 0 &&
+              children === title ? null : (
+                <h1 {...props}>{children}</h1>
+              ),
           }}
         >
           {content + (pages.pages.length > 1 ? '\n\n' + pages.definitions : '')}

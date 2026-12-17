@@ -2,7 +2,7 @@ import { EditorState } from '@codemirror/state';
 import { history, isolateHistory, undo } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { describe, expect, it } from 'vitest';
-import { formatMarkdown, type MarkdownFormat } from '../src/editor/formatMarkdown';
+import { formatMarkdown, prepareSelectionLink, type MarkdownFormat } from '../src/editor/formatMarkdown';
 import { selectionFormats } from '../src/editor/selectionFormats';
 import { compose, sectionMapping, type Span } from '../src/editor/composite';
 
@@ -12,6 +12,30 @@ function apply(text: string, from: number, to: number, format: MarkdownFormat, s
 }
 
 describe('formatage Markdown', () => {
+  it('prépare un lien sans rien écrire puis valide en une transaction UTF-16', () => {
+    const doc = '🌊 le port et la mer';
+    const from = doc.indexOf('le port');
+    const to = from + 'le port'.length;
+    const state = EditorState.create({ doc, selection: { anchor: to, head: from } });
+    const link = prepareSelectionLink(state);
+    expect(link.destination).toBe('');
+    expect(state.doc.toString()).toBe(doc);
+    const next = state.update(link.commit(' https://example.org/a (b) ')).state;
+    expect(next.doc.toString()).toBe('🌊 [le port](https://example.org/a%20%28b%29) et la mer');
+    expect(next.sliceDoc(next.selection.main.head)).toBe(' et la mer');
+  });
+
+  it('corrige seulement la destination du lien existant', () => {
+    const state = EditorState.create({
+      doc: '[le port](https://example.org)',
+      selection: { anchor: 4, head: 8 },
+      extensions: [markdown({ base: markdownLanguage })],
+    });
+    const link = prepareSelectionLink(state);
+    expect(link.destination).toBe('https://example.org');
+    expect(state.update(link.commit('#port')).state.doc.toString()).toBe('[le port](#port)');
+  });
+
   it('lit les styles imbriqués et complète une sélection mixte', () => {
     const text = '***Mer*** et _vent_, `*code*`';
     const state = EditorState.create({ doc: text, extensions: [markdown({ base: markdownLanguage })] });

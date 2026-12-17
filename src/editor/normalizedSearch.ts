@@ -110,3 +110,17 @@ export function normalizedMatches(
     );
   return matches;
 }
+
+// Command and section labels can be searched by fragments. Manuscript searches stay literal.
+export function labelSearch(query: string) {
+  const phrase = normalizedTerm(query);
+  const words = [...new Set(phrase.split(/\s+/u))];
+  return (fields: string[]) => {
+    if (!phrase) return [];
+    const text = fields.map(normalizedTerm);
+    if (text.some((field) => field.includes(phrase))) return [phrase];
+    return words.length > 1 && words.every((word) => text.some((field) => field.includes(word)))
+      ? words
+      : null;
+  };
+}

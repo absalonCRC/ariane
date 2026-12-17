@@ -415,9 +415,9 @@
     "In the manuscript: {0} explicit reference{1} and {3} name mention{4}",
     "En el manuscrito: {0} referencia{1} explícita{2} y {3} mención(es) del nombre"
   ],
-  "Dans le manuscrit ·": [
-    "In the manuscript ·",
-    "En el manuscrito ·"
+  "Dans le manuscrit": [
+    "In the manuscript",
+    "En el manuscrito"
   ],
   "{0} référence{1}": [
     "{0} reference{1}",
@@ -431,13 +431,9 @@
     "Name mentions",
     "Menciones del nombre"
   ],
-  "Clic : dicter · maintenir : parler · ⌘ ⇧ M": [
-    "Click: dictate · hold: speak · ⌘ ⇧ M",
-    "Clic: dictar · mantener: hablar · ⌘ ⇧ M"
-  ],
-  "Clic : démarrer ou arrêter. Maintenir : dicter pendant l’appui. ⌘ ⇧ M": [
-    "Click: start or stop. Hold: dictate while pressed. ⌘ ⇧ M",
-    "Clic: iniciar o detener. Mantener: dictar mientras se pulsa. ⌘ ⇧ M"
+  "Clic : démarrer ou arrêter. Maintenir : dicter pendant l’appui. {0}": [
+    "Click: start or stop. Hold: dictate while pressed. {0}",
+    "Clic: iniciar o detener. Mantener: dictar mientras se pulsa. {0}"
   ],
   "Notes repérées": [
     "Detected notes",

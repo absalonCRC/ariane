@@ -1,4 +1,24 @@
 {
+  "Adresse du lien": ["Link address", "Dirección del enlace"],
+  "Valider le lien": ["Apply link", "Aplicar enlace"],
+  "Fermer et conserver l’essai": ["Close and keep this alternative", "Cerrar y conservar esta alternativa"],
+  "Écarter cet essai et garder l’original": ["Discard this alternative and keep the original", "Descartar esta alternativa y conservar el original"],
+  "{0} · Flèches pour comparer": ["{0} · Use the arrow keys to compare", "{0} · Usa las flechas para comparar"],
+  "Aucun résultat dans cette scène ni dans les sources": ["No matches in this scene or in sources", "Sin resultados en esta escena ni en las fuentes"],
+  "Aucun résultat dans les textes affichés ni dans les sources": ["No matches in the displayed texts or in sources", "Sin resultados en los textos visibles ni en las fuentes"],
+  "Texte inchangé · Les essais de formulation diffèrent": ["Text unchanged · Wording alternatives differ", "El texto no ha cambiado · Las alternativas de redacción son distintas"],
+  "Ce journal suit les notes et les recherches de la séance. Retrouvez les sauvegardes du manuscrit dans Versions.": ["This log tracks notes and searches during your session. Find saved copies of the manuscript in Versions.", "Este registro recoge las notas y búsquedas de la sesión. Las copias del manuscrito se encuentran en Versiones."],
+  "Objectif de scène": ["Scene goal", "Objetivo de la escena"],
+  "Objectif de séance": ["Session goal", "Objetivo de la sesión"],
+  "Objectif atteint": ["Goal reached", "Objetivo alcanzado"],
+  "Encore {0}": ["{0} to go", "{0} más"],
+  "Retirer l’objectif": ["Remove goal", "Quitar el objetivo"],
+  "Saisissez un nombre entier positif ou nul.": ["Enter a whole number of zero or more.", "Escribe un número entero igual o superior a cero."],
+  "Reprendre le minuteur": ["Resume timer", "Reanudar el temporizador"],
+  "Commencez à écrire…": [
+    "Start writing…",
+    "Empieza a escribir…"
+  ],
   "{0} · sélection mixte": [
     "{0} · mixed selection",
     "{0} · selección mixta"
@@ -399,6 +419,10 @@
     "Read source note",
     "Leer la nota de la fuente"
   ],
+  "Replier la note de source": [
+    "Collapse source note",
+    "Contraer la nota de la fuente"
+  ],
   "Image": [
     "Image",
     "Imagen"
@@ -446,5 +470,17 @@
   "{0} instance{1} liée{2}": [
     "{0} linked occurrence{1}",
     "{0} aparición(es) vinculada{2}"
+  ],
+  "Modifier la valeur de « {0} »": [
+    "Edit value for “{0}”",
+    "Editar el valor de «{0}»"
+  ],
+  "Double-clic pour rétablir la valeur par défaut": [
+    "Double-click to reset to default",
+    "Haz doble clic para restablecer el valor predeterminado"
+  ],
+  "De {0} à {1}, par pas de {2}": [
+    "From {0} to {1} in steps of {2}",
+    "De {0} a {1}, en incrementos de {2}"
   ]
 }

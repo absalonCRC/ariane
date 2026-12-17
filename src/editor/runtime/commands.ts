@@ -9,7 +9,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { focusTableCell } from '../liveTables';
 import { type Span } from '../composite';
 import { prepareTextInsertion } from '../insertion';
-import { documentBounds, documentScroller } from '../scrolling';
+import { signalPassage, documentBounds, documentScroller } from '../scrolling';
 import { highlightTextMatch, markSourceOccurrence } from '../textSearch';
 import { formatMarkdown } from '../formatMarkdown';
 import { prepareCitationInsertion } from '../citationInsertion';
@@ -99,6 +99,9 @@ export function createEditorHandle({ view, outlineRef, spans, latest, writingAid
     writingPoint() {
       const v = view.current, outline = outlineRef.current;
       return v && outline ? pointAt(v.state.selection.main.head, spans.current, v.state.field(outline.field).nodes, latest.current.writingBranch) : null;
+    },
+    signalPassage() {
+      if (view.current) signalPassage(view.current);
     },
     holdCaretHeight() {
       const v = view.current;

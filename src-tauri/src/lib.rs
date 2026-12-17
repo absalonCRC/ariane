@@ -34,7 +34,56 @@ mod voice;
 mod worker_output;
 mod yaml;
 use tauri::{Emitter, Manager};
-pub fn run() {
+
+// Tauri creates the windows and panics on a setup error once the event loop starts.
+// Acquire the profile first so a second launch never initializes a second workspace.
+fn open_profile(app: &tauri::App) -> std::io::Result<()> {
+    #[cfg(not(feature = "performance-harness"))]
+    let data = app.path().app_data_dir().map_err(std::io::Error::other)?;
+    #[cfg(feature = "performance-harness")]
+    let data = performance::isolated_directory()?;
+    std::fs::create_dir_all(&data)?;
+    let inbox = inbox::Service::new(&data)?;
+    let prediction = prediction::Service::new(&data);
+    let dev = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources");
+    let resources = if cfg!(debug_assertions) && !cfg!(feature = "performance-harness") {
+        dev
+    } else {
+        app.path()
+            .resource_dir()
+            .map_err(std::io::Error::other)?
+            .join("resources")
+    };
+    app.manage(api::AppState {
+        inbox,
+        capture_window: Default::default(),
+        lifecycle: Default::default(),
+        data,
+        resources,
+        current: std::sync::Mutex::new(None),
+        source_files: Default::default(),
+        grants: Default::default(),
+        project_guard: Default::default(),
+        engine: Default::default(),
+        revision: Default::default(),
+        reading: Default::default(),
+        voice: Default::default(),
+        runtime_install: Default::default(),
+        prediction,
+        enriching: Default::default(),
+        memory_activity: Default::default(),
+        memory_job: Default::default(),
+        entity_engine: Default::default(),
+        indexing: false.into(),
+        cancel: false.into(),
+        paused: false.into(),
+        exports: Default::default(),
+        exit_approved: false.into(),
+    });
+    Ok(())
+}
+
+pub fn run() -> std::process::ExitCode {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol("source-file", |context, request, responder| {
@@ -58,7 +107,7 @@ pub fn run() {
         })
         .menu(platform::menu)
         .on_menu_event(|app, event| {
-            if app_lifecycle::busy(app) {
+            if app.try_state::<api::AppState>().is_none() || app_lifecycle::busy(app) {
                 return;
             }
             if event.id().as_ref() == "quit-after-save" {
@@ -81,45 +130,6 @@ pub fn run() {
             }
         })
         .setup(|app| {
-            #[cfg(not(feature = "performance-harness"))]
-            let data = app.path().app_data_dir()?;
-            #[cfg(feature = "performance-harness")]
-            let data = performance::isolated_directory()?;
-            std::fs::create_dir_all(&data)?;
-            let prediction = prediction::Service::new(&data);
-            let dev = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources");
-            let resources = if cfg!(debug_assertions) && !cfg!(feature = "performance-harness") {
-                dev
-            } else {
-                app.path().resource_dir()?.join("resources")
-            };
-            app.manage(api::AppState {
-                inbox: inbox::Service::new(&data).map_err(std::io::Error::other)?,
-                capture_window: Default::default(),
-                lifecycle: Default::default(),
-                data,
-                resources,
-                current: std::sync::Mutex::new(None),
-                source_files: Default::default(),
-                grants: Default::default(),
-                project_guard: Default::default(),
-                engine: Default::default(),
-                revision: Default::default(),
-                reading: Default::default(),
-                voice: Default::default(),
-                runtime_install: Default::default(),
-                prediction,
-                enriching: Default::default(),
-                memory_activity: Default::default(),
-                memory_job: Default::default(),
-                entity_engine: Default::default(),
-                indexing: false.into(),
-                cancel: false.into(),
-                paused: false.into(),
-                export_cancel: false.into(),
-                exporting: false.into(),
-                exit_approved: false.into(),
-            });
             capture_window::setup(app.handle()).map_err(std::io::Error::other)?;
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
@@ -174,6 +184,14 @@ pub fn run() {
     let application = builder
         .build(tauri::generate_context!())
         .expect("Impossible de démarrer ariane");
+    if let Err(error) = open_profile(&application) {
+        eprintln!("Ouverture du profil impossible. {error}");
+        #[cfg(all(target_os = "macos", not(feature = "performance-harness")))]
+        if platform::handle_profile_error(&error) {
+            return std::process::ExitCode::SUCCESS;
+        }
+        return std::process::ExitCode::FAILURE;
+    }
     application.run(|app, event| {
         if let tauri::RunEvent::ExitRequested { api, .. } = &event {
             // Native ⌘Q follows the same durable save path as the close button.
@@ -211,4 +229,5 @@ pub fn run() {
             };
         }
     });
+    std::process::ExitCode::SUCCESS
 }

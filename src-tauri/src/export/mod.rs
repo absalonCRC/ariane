@@ -1,3 +1,4 @@
+mod converter;
 mod resources;
 pub(crate) mod footnotes;
 use crate::{
@@ -9,7 +10,6 @@ use std::{
     path::Path,
     process::{Command, Stdio},
     sync::atomic::{AtomicBool, Ordering},
-    time::Duration,
 };
 pub fn export_with_cancel(
     root: &Path,
@@ -17,6 +17,7 @@ pub fn export_with_cancel(
     target: &Path,
     format: &str,
     scope: Option<String>,
+    branch: Option<&str>,
     cancel: &AtomicBool,
 ) -> Result<String> {
     if cancel.load(Ordering::Relaxed) {
@@ -26,6 +27,9 @@ pub fn export_with_cancel(
         return Err("Format d’export inconnu".into());
     }
     let p = project::load(root)?;
+    if branch.is_some() && p.active_branch.as_deref() != branch {
+        return Err("Le projet actif a changé.".into());
+    }
     if let Some(id) = p.conflicts.first() {
         return Err(format!("EXTERNAL:{id}"));
     }
@@ -119,10 +123,9 @@ pub fn export_with_cancel(
         } else {
             let markdown = tempfile::Builder::new().prefix(".export-").suffix(".md").tempfile_in(root).app()?;
             fs::write(markdown.path(), &md).app()?;
-            let input = resources::prepare(root, resources, markdown.path())?;
+            let input = resources::prepare(root, resources, markdown.path(), cancel)?;
             let mut cmd = Command::new(resources.join("engine/pandoc"));
-            cmd.current_dir(root)
-                .arg(input.path())
+            cmd.arg(input.path())
                 .args([
                     "--from",
                     "json",
@@ -143,38 +146,10 @@ pub fn export_with_cancel(
             if format == "pdf" {
                 cmd.arg("--pdf-engine").arg(resources.join("engine/typst"));
             }
-            #[cfg(unix)]
-            {
-                use std::os::unix::process::CommandExt;
-                cmd.process_group(0);
-            }
-            let log = tempfile::Builder::new().prefix(".export-").suffix(".log").tempfile_in(root).app()?;
-            let file = log.as_file().try_clone().app()?;
-            let mut child = cmd
-                .env("DYLD_LIBRARY_PATH", resources.join("engine"))
-                .stdout(Stdio::null())
-                .stderr(file)
-                .spawn()
-                .app()?;
-            let status = loop {
-                if cancel.load(Ordering::Relaxed) {
-                    #[cfg(unix)]
-                    unsafe {
-                        libc::kill(-(child.id() as i32), libc::SIGTERM);
-                    }
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err("Export annulé.".into());
-                }
-                if let Some(status) = child.try_wait().app()? {
-                    break status;
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            };
-            let errors = fs::read_to_string(log.path()).unwrap_or_default();
-            if !status.success() {
-                return Err(format!("L’export n’a pas abouti : {errors}"));
-            }
+            converter::run(&mut cmd, root, resources, cancel, Stdio::null())?;
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return Err("Export annulé.".into());
         }
         fs::rename(&temp, target).app()?;
         Ok(())
@@ -199,12 +174,84 @@ pub fn export(
         target,
         format,
         scope,
+        None,
         &AtomicBool::new(false),
     )
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn cancellation_interrupts_either_pandoc_stage_and_keeps_the_destination() {
+        use std::{
+            os::unix::fs::PermissionsExt,
+            time::{Duration, Instant},
+        };
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().join("synthetic");
+        project::create(&root, "SYNTHÉTIQUE").unwrap();
+        let engine = folder.path().join("engine");
+        fs::create_dir(&engine).unwrap();
+        let pandoc = engine.join("pandoc");
+        let target = folder.path().join("draft.pdf");
+        fs::write(&target, "original").unwrap();
+        for stage in ["parse", "write"] {
+            let parse = if stage == "write" {
+                r#"if [ "$3" != "json" ]; then echo '{"blocks":[]}'; exit 0; fi"#
+            } else {
+                ""
+            };
+            let marker = root.join(stage);
+            fs::write(
+                &pandoc,
+                format!("#!/bin/sh\n{parse}\n: > {stage}\nexec /bin/sleep 10\n"),
+            )
+            .unwrap();
+            fs::set_permissions(&pandoc, fs::Permissions::from_mode(0o700)).unwrap();
+            let cancel = AtomicBool::new(false);
+            std::thread::scope(|scope| {
+                let task = scope.spawn(|| {
+                    export_with_cancel(&root, folder.path(), &target, "pdf", None, None, &cancel)
+                });
+                let deadline = Instant::now() + Duration::from_secs(5);
+                while !marker.exists() && Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                cancel.store(true, Ordering::Relaxed);
+                assert!(marker.exists(), "{stage} was not reached");
+                assert_eq!(task.join().unwrap().unwrap_err(), "Export annulé.");
+            });
+            assert_eq!(fs::read_to_string(&target).unwrap(), "original");
+            for dir in [folder.path(), &root] {
+                assert!(!fs::read_dir(dir).unwrap().any(|e| {
+                    let name = e.unwrap().file_name();
+                    let name = name.to_string_lossy();
+                    name.starts_with(".ariane-export-") || name.starts_with(".export-")
+                }));
+            }
+        }
+    }
+
+    #[test]
+    fn a_changed_branch_preserves_the_existing_destination() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().join("synthetic");
+        project::create(&root, "SYNTHÉTIQUE").unwrap();
+        let target = folder.path().join("draft.md");
+        fs::write(&target, "original").unwrap();
+        let result = export_with_cancel(
+            &root,
+            folder.path(),
+            &target,
+            "md",
+            None,
+            Some("other"),
+            &AtomicBool::new(false),
+        );
+        assert_eq!(result.unwrap_err(), "Le projet actif a changé.");
+        assert_eq!(fs::read_to_string(&target).unwrap(), "original");
+    }
     #[test]
     fn repeated_scene_footnote_labels_render_distinct_notes() {
         use std::io::Read;
@@ -393,6 +440,7 @@ mod tests {
             &resources,
             &cancelled,
             "pdf",
+            None,
             None,
             &AtomicBool::new(true)
         )

@@ -24,6 +24,23 @@ export function ordered(sections: Section[], parent: string | null = null): Sect
   }
   return result;
 }
+
+// A search can receive a partial selection of the project. Keep the binder
+// order, then any available sections whose parents are outside that selection.
+// The manuscript and export still use the strictly rooted tree.
+export function sectionsForSearch(sections: Section[]): Section[] {
+  const result = ordered(sections);
+  if (result.length !== sections.length) {
+    const seen = new Set(result.map((s) => s.id));
+    for (const section of sections) {
+      if (seen.has(section.id)) continue;
+      seen.add(section.id);
+      result.push(section);
+    }
+  }
+  return result.filter((section) => !section.trashed);
+}
+
 export function descendants(sections: Section[], id: string): Section[] {
   const s = sections.find((s) => s.id === id);
   return s ? [s, ...ordered(sections, id)] : [];
@@ -39,7 +56,10 @@ export function scenesFor(
   );
 }
 export function sectionPath(sections: Section[], selected: Section | undefined): Section[] {
-  const byId = new Map(sections.map((section) => [section.id, section]));
+  return pathFromIndex(new Map(sections.map((section) => [section.id, section])), selected);
+}
+
+function pathFromIndex(byId: Map<string, Section>, selected?: Section) {
   const seen = new Set<string>();
   const path: Section[] = [];
   let current = selected;
@@ -63,19 +83,41 @@ export function hasChapterAncestor(sections: Section[], parent: string | null): 
   return false;
 }
 
-export function canMoveToParent(
-  sections: Section[],
-  ids: string[],
-  parent: string | null,
-): boolean {
-  const branch = ids.flatMap((id) => descendants(sections, id));
-  if (
-    parent &&
-    (!sections.some((s) => s.id === parent && s.kind !== 'scene' && !s.trashed) ||
-      branch.some((s) => s.id === parent))
-  )
-    return false;
-  return !branch.some((s) => s.kind === 'chapter') || !hasChapterAncestor(sections, parent);
+// A drag or a move dialog checks many parents for the same selection.
+// Include trashed descendants when checking chapter nesting, as before.
+export function moveSelection(sections: Section[], ids: string[]) {
+  const byId = new Map(sections.map((section) => [section.id, section]));
+  const children = childrenByParent(sections);
+  const branch = new Set<string>();
+  const pending = [...ids];
+  let includesChapter = false;
+  while (pending.length) {
+    const id = pending.pop()!;
+    const item = byId.get(id);
+    if (!item || branch.has(id)) continue;
+    branch.add(id);
+    if (item.kind === 'chapter') includesChapter = true;
+    for (const child of children.get(id) ?? []) pending.push(child.id);
+  }
+  function nestedChapter(parent: string | null) {
+    return (
+      includesChapter &&
+      parent !== null &&
+      pathFromIndex(byId, byId.get(parent)).some((s) => s.kind === 'chapter')
+    );
+  }
+  function allows(parent: string | null) {
+    if (parent === null) return true;
+    const target = byId.get(parent);
+    return (
+      !!target &&
+      target.kind !== 'scene' &&
+      !target.trashed &&
+      !branch.has(parent) &&
+      !nestedChapter(parent)
+    );
+  }
+  return { allows, nestedChapter, path: (item: Section) => pathFromIndex(byId, item) };
 }
 
 export function manuscriptSections(sections: Section[]): Section[] {

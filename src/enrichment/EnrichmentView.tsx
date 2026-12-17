@@ -1,3 +1,4 @@
+import { EyeOff } from 'lucide-react';
 import { localizeMessage, t, useLocale } from '../i18n';
 import { AnimatedDetails } from '../components/AnimatedDetails';
 import { useState } from 'react';
@@ -48,7 +49,7 @@ export function EnrichmentView({
             <div key={`${f.field}:${f.value}`}>
               <dt>
                 {t(f.field)}{' '}
-                <small>
+                <small data-status={f.status}>
                   {f.status === 'conflict'
                     ? t('À vérifier · valeurs différentes')
                     : f.status === 'confirmed'
@@ -106,6 +107,7 @@ export function EnrichmentView({
               </p>
             )}
             <button disabled={busy} className="enrichment-ignore" onClick={() => void ignore(p.id)}>
+              <EyeOff size={14} aria-hidden="true" />
               {t('Masquer cette instance')}
             </button>
           </article>

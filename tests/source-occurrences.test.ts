@@ -85,3 +85,16 @@ it('skips Markdown code and footnote definitions but keeps prose citations and e
   ]);
   for (const hit of hits) expect(text.slice(hit.from!, hit.to!)).toBe(hit.matched);
 });
+
+it('finishes words in excerpts and marks the right UTF-16 position after folding line breaks', () => {
+  const text = '🌙 Sur la passerelle en bois ' + ' '.repeat(40) +
+    'Élise' + '\n'.repeat(87) + 'approchait du village au loin.';
+  const [hit] = sourceOccurrences([scene('a', text)], source);
+  expect(hit.excerpt).toBe('… passerelle en bois Élise approchait …');
+  expect(hit.excerpt.slice(hit.excerptOffset, hit.excerptOffset + hit.matched.length)).toBe('Élise');
+  expect(text.slice(hit.from, hit.to)).toBe('Élise');
+  const long = '🌙'.repeat(70) + ' Élise ' + '🌙'.repeat(70);
+  const [moon] = sourceOccurrences([scene('b', long)], source);
+  expect(moon.excerpt).not.toMatch(/[\uD800-\uDFFF]/u);
+  expect(moon.excerpt.slice(moon.excerptOffset, moon.excerptOffset + 5)).toBe('Élise');
+});

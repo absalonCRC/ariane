@@ -243,11 +243,18 @@ pub enum Request {
         session_only: bool,
         value: serde_json::Value,
     },
+    PreviewExternal {
+        project_path: String,
+        id: String,
+        branch: String,
+        revision: i64,
+    },
     ResolveExternal {
         id: String,
         keep_local: bool,
         pending: Option<String>,
         pending_writing_aids: Option<Vec<crate::model::WritingAid>>,
+        fingerprint: Option<String>,
     },
     Vaults,
     ConnectVault {
@@ -356,6 +363,9 @@ pub enum Request {
         id: String,
     },
     Export {
+        project_path: Option<String>,
+        branch: Option<String>,
+        job: Option<String>,
         path: String,
         format: String,
         scope: Option<String>,
@@ -476,7 +486,9 @@ pub enum Request {
         project_path: Option<String>,
     },
     Quit,
-    CancelExport,
+    CancelExport {
+        job: Option<String>,
+    },
     MarginPins {
         project_path: String,
         section: String,
@@ -516,7 +528,10 @@ mod tests {
         });
         assert!(matches!(
             serde_json::from_value::<Request>(input.clone()).unwrap(),
-            Request::Associate { if_absent: false, .. }
+            Request::Associate {
+                if_absent: false,
+                ..
+            }
         ));
         input["ifAbsent"] = true.into();
         input["projectPath"] = "/test".into();

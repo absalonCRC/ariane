@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import type { Section } from '../contracts/project';
 import type { Source } from '../contracts/sources';
-import { ordered } from '../project/tree';
+import { sectionsForSearch } from '../project/tree';
 export interface ManuscriptLocation {
   section: string;
   from: number;
@@ -46,6 +46,24 @@ export function searchableText(text: string): string {
     : prose;
 }
 
+// A compact excerpt has its own offsets. Keep the editor coordinates in UTF-16.
+export function occurrenceExcerpt(text: string, from: number, to: number) {
+  let start = Math.max(0, from - 55);
+  let end = Math.min(text.length, to + 90);
+  // Finish nearby words, without expanding an unbroken URL to its full length.
+  const first = text.slice(Math.max(0, start - 20), start).match(/(?:^|\s)(\S{1,19})$/u);
+  const last = text.slice(end, end + 20).match(/^(\S{1,19})(?:\s|$)/u);
+  if (first && !/\s/u.test(text[start])) start -= first[1].length;
+  if (last && !/\s/u.test(text[end - 1])) end += last[1].length;
+  if (start && /[\uDC00-\uDFFF]/.test(text[start])) start--;
+  if (end < text.length && /[\uDC00-\uDFFF]/.test(text[end])) end++;
+  const before = (start ? '… ' : '') + text.slice(start, from);
+  return {
+    excerptOffset: before.replace(/\s+/g, ' ').length,
+    excerpt: (before + text.slice(from, end) + (end < text.length ? ' …' : '')).replace(/\s+/g, ' '),
+  };
+}
+
 // Literal names and aliases are navigation aids, not confirmed entity assignments.
 // Keep original UTF-16 offsets so CodeMirror can reveal the precise passage.
 export function sourceOccurrencePage(
@@ -64,9 +82,8 @@ export function sourceOccurrencePage(
       (names.length ? `|(?<![\\p{L}\\p{N}_])(?:${names.join('|')})(?![\\p{L}\\p{N}_])` : ''),
     'giu',
   );
-  const results: SourceOccurrence[] = [];
-  for (const section of ordered(sections)) {
-    if (section.trashed) continue;
+  const results: (SourceOccurrence & { excerptOffset: number })[] = [];
+  for (const section of sectionsForSearch(sections)) {
     for (const match of searchableText(section.text).matchAll(pattern)) {
       const from = match.index,
         to = from + match[0].length;
@@ -81,16 +98,13 @@ export function sourceOccurrencePage(
         to,
         matched,
         kind,
-        excerpt:
-          (from > 55 ? '…' : '') +
-          section.text.slice(Math.max(0, from - 55), to + 90).replace(/\s+/g, ' ') +
-          (to + 90 < section.text.length ? '…' : ''),
+        ...occurrenceExcerpt(section.text, from, to),
       });
     }
   }
   return { items: results, counts };
 }
 
-export function sourceOccurrences(sections: Section[], source: Source): SourceOccurrence[] {
+export function sourceOccurrences(sections: Section[], source: Source) {
   return sourceOccurrencePage(sections, source).items;
 }

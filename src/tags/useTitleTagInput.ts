@@ -21,7 +21,7 @@ export function useTitleTagInput(
   tags?: TitleTagInput,
 ) {
   const [value, setValue] = useState(title),
-    input = useRef<HTMLInputElement>(null);
+    input = useRef<HTMLTextAreaElement>(null);
   const current = useRef(title),
     previousTitle = useRef(title),
     alive = useRef(true),
@@ -92,6 +92,7 @@ export function useTitleTagInput(
     )
       return;
     const text = current.current;
+    const caret = input.current?.selectionStart ?? text.length;
     for (const match of text.matchAll(
       /(?:^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_'’\-]{0,79})(?=$|[\s.,;:!?)}\]])/gu,
     )) {
@@ -99,7 +100,7 @@ export function useTitleTagInput(
         from = match.index + match[0].length - name.length - 1,
         to = from + name.length + 1;
       if (
-        (!finish && to === text.length) ||
+        (!finish && (to === text.length || (from < caret && caret <= to))) ||
         jobs.current.size >= 64 ||
         [...jobs.current].some((job) => !job.cancelled && job.from === from)
       )

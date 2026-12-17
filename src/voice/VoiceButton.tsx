@@ -1,9 +1,10 @@
-import { useImperativeHandle, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useVoiceSession, pendingKey } from './useVoiceSession';
 import type { VoiceButtonProps } from './types';
 import { localizeMessage, t } from '../i18n';
 import { createPortal } from 'react-dom';
-import { Mic } from 'lucide-react';
+import { Check, Copy, Mic, Square, X } from 'lucide-react';
+import { ariaShortcut, shortcutLabel } from '../i18n/shortcut';
 import { recordingTime } from './waveform';
 export function VoiceButton(props: VoiceButtonProps) {
   const { panel, open, onClose } = props;
@@ -38,20 +39,37 @@ export function VoiceButton(props: VoiceButtonProps) {
       return session.current?.deliver || phase === 'transcribing' ? stop() : Promise.resolve();
     },
   }));
+  const active = phase !== 'idle' && (mode === 'continuous' || !!session.current?.deliver);
+  const review = !!pending && phase === 'idle';
+  const label = active
+    ? t('Arrêter la dictée')
+    : review
+      ? t('Transcription à copier')
+      : props.needsInstall
+        ? t('Installer la dictée')
+        : t('Dicter');
+  const shortcut = shortcutLabel('Mod+Shift+M');
   return (
-    <div className="voice-control" data-phase={phase} data-open={open}>
+    <div className="voice-control" data-phase={phase} data-open={open} data-review={review}>
       <button
         ref={trigger}
         className="voice-trigger"
-        aria-label={
-          mode === 'continuous' || session.current?.deliver ? t('Arrêter la dictée') : props.needsInstall ? t('Installer la dictée') : t('Dicter')
-        }
+        aria-label={label}
         aria-expanded={open}
         aria-controls="bottom-writing-panel"
-        data-hint={props.needsInstall ? t('Installer la dictée') : t('Clic : dicter · maintenir : parler · ⌘ ⇧ M')}
-        aria-description={props.needsInstall ? undefined : t(
-          'Clic : démarrer ou arrêter. Maintenir : dicter pendant l’appui. ⌘ ⇧ M',
-        )}
+        aria-keyshortcuts={ariaShortcut('Mod+Shift+M')}
+        data-hint={
+          active || review || props.needsInstall
+            ? label
+            : t('Clic pour dicter · maintenir pour parler') + ' · ' + shortcut
+        }
+        aria-description={
+          props.needsInstall || review
+            ? undefined
+            : t('Clic : démarrer ou arrêter. Maintenir : dicter pendant l’appui. {0}', {
+                0: shortcut,
+              })
+        }
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.preventDefault();
@@ -90,7 +108,11 @@ export function VoiceButton(props: VoiceButtonProps) {
           }
         }}
       >
-        <Mic size={15} />
+        {active ? (
+          <Square size={12} fill="currentColor" aria-hidden="true" />
+        ) : (
+          <Mic size={15} aria-hidden="true" />
+        )}
       </button>
       {panel &&
         present &&
@@ -99,7 +121,16 @@ export function VoiceButton(props: VoiceButtonProps) {
             key={phase}
             className={'voice-content' + (pending ? ' voice-pending' : '')}
             data-visible={open}
+            data-state={phase}
             role="status"
+            onKeyDown={(event) => {
+              if (phase !== 'idle' || event.key !== 'Escape' || event.nativeEvent.isComposing)
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              trigger.current?.focus({ preventScroll: true });
+              onClose();
+            }}
           >
             {phase === 'preparing' ? (
               t('Préparation…')
@@ -130,7 +161,7 @@ export function VoiceButton(props: VoiceButtonProps) {
               localizeMessage(message) || t('Clic pour dicter · maintenir pour parler')
             )}
             {nameCandidates.length > 0 && (
-              <span className="voice-last-text">
+              <span className="voice-names">
                 {t('Noms à vérifier')} : {nameCandidates.join(', ')}
               </span>
             )}
@@ -146,11 +177,20 @@ export function VoiceButton(props: VoiceButtonProps) {
               </details>
             )}
             {pending && (
-              <textarea
-                aria-label={t('Transcription à copier')}
-                readOnly
-                value={pending}
-                onFocus={(event) => event.currentTarget.select()}
+              <PendingTranscript
+                key={pending}
+                text={pending}
+                onDiscard={() => {
+                  if (sessionStorage.getItem(pendingKey) !== pending) {
+                    window.dispatchEvent(new Event('ariane:voice-pending'));
+                    return;
+                  }
+                  trigger.current?.focus({ preventScroll: true });
+                  sessionStorage.removeItem(pendingKey);
+                  setPending('');
+                  setMessage('');
+                  onClose();
+                }}
               />
             )}
             {phase === 'idle' && (
@@ -158,18 +198,87 @@ export function VoiceButton(props: VoiceButtonProps) {
                 aria-label={t('Fermer')}
                 onClick={() => {
                   trigger.current?.focus({ preventScroll: true });
-                  setMessage('');
-                  setPending('');
-                  sessionStorage.removeItem(pendingKey);
+                  if (!pending) setMessage('');
                   onClose();
                 }}
               >
-                ×
+                <X size={15} aria-hidden="true" />
               </button>
             )}
           </div>,
           panel,
         )}
     </div>
+  );
+}
+
+function PendingTranscript({ text, onDiscard }: { text: string; onDiscard: () => void }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [copy, setCopy] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (copy !== 'copied') return;
+    const timer = setTimeout(() => setCopy('idle'), 1600);
+    return () => clearTimeout(timer);
+  }, [copy]);
+  const [confirm, setConfirm] = useState(false);
+  const discard = useRef<HTMLButtonElement>(null);
+  const copyText = async () => {
+    if (copy === 'copying') return;
+    setCopy('copying');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopy('copied');
+    } catch {
+      setCopy('failed');
+      const input = field.current;
+      const panel = input?.closest('[data-visible="true"]');
+      if (
+        input &&
+        panel &&
+        (document.activeElement === document.body || panel.contains(document.activeElement))
+      ) {
+        input.focus();
+        input.select();
+      }
+    }
+  };
+  return (
+    <>
+      <textarea
+        ref={field}
+        aria-label={t('Transcription à copier')}
+        readOnly
+        value={text}
+        onFocus={(event) => event.currentTarget.select()}
+      />
+      {copy === 'failed' && (
+        <span role="alert">{t('Copie impossible. Copiez le texte sélectionné au clavier.')}</span>
+      )}
+      <div
+        className="transcript-actions"
+        onKeyDown={(event) => {
+          if (confirm && event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            setConfirm(false);
+            discard.current?.focus();
+          }
+        }}
+      >
+        <button type="button" ref={discard} onClick={() => setConfirm(!confirm)}>
+          {confirm ? t('Annuler') : t('Supprimer la transcription')}
+        </button>
+        {confirm ? (
+          <button type="button" className="discard-transcript" onClick={onDiscard}>
+            {t('Supprimer définitivement')}
+          </button>
+        ) : (
+          <button type="button" aria-busy={copy === 'copying'} onClick={copyText}>
+            {copy === 'copied' ? <Check size={14} /> : <Copy size={14} />}
+            {copy === 'copied' ? t('Transcription copiée') : t('Copier la transcription')}
+          </button>
+        )}
+      </div>
+    </>
   );
 }

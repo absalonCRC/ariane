@@ -53,7 +53,7 @@ class NoteLink extends WidgetType {
   ) {
     super();
   }
-  eq(other: NoteLink) {
+  override eq(other: NoteLink) {
     return (
       other.id === this.id &&
       other.label === this.label &&
@@ -84,7 +84,7 @@ class NoteLink extends WidgetType {
     button.addEventListener('click', () => this.open(this.id));
     return button;
   }
-  ignoreEvent() {
+  override ignoreEvent() {
     return true;
   }
 }

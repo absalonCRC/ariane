@@ -4,8 +4,9 @@ import type { EntityCatalog } from '../contracts/entityIdentity';
 import type { EntityBatch } from '../contracts/entities';
 import type { Source } from '../contracts/sources';
 import { passageAtIndex, passageOutline, taggedPassages, type TagPassage } from '../tags/passages';
-import { identityOccurrences } from '../entities/occurrences';
+import { currentEntityBatches, identityOccurrences } from '../entities/occurrences';
 import { canonicalEntity } from '../entities/model';
+import { sectionsForSearch } from '../project/tree';
 function passageIndex(nodes: ReturnType<typeof passageOutline>['nodes'], offset: number) {
   let low = 0;
   let high = nodes.length;
@@ -27,9 +28,14 @@ export function evaluateQuery(
   if (query.version !== 1 || !query.groups.length || query.groups.some((g) => !g.length))
     throw Error('Vue enregistrée invalide ou trop récente.');
   const result = new Map<string, TagPassage>();
-  const order = new Map(project.sections.map((s, i) => [s.id, i]));
+  const sections = sectionsForSearch(project.sections);
+  const order = new Map(sections.map((s, i) => [s.id, i]));
   // A search sees the current drafts. Reuse outlines only within this evaluation.
   const outlines = new Map<string, ReturnType<typeof passageOutline>>();
+  const hasEntities = query.groups.some((g) => g.some((t) => t.kind === 'entity'));
+  const live = hasEntities
+    ? currentEntityBatches(project, batches)
+    : new Map<string, EntityBatch>();
   let ambiguous = 0;
   for (const group of query.groups) {
     let matches: Map<string, TagPassage> | null = null;
@@ -42,12 +48,13 @@ export function evaluateQuery(
       } else if (term.kind === 'entity') {
         const entity = canonicalEntity(catalog, term.id);
         if (!entity) throw Error('Une référence de cette vue est introuvable.');
-        for (const hit of identityOccurrences(project, catalog, entity, batches, sources)) {
+        for (const hit of identityOccurrences(project, catalog, entity, live, sources)) {
           if (hit.ambiguous) {
             ambiguous++;
             continue;
           }
-          const section = project.sections[order.get(hit.section)!];
+          const section = sections[order.get(hit.section)!];
+          if (!section) continue;
           let outline = outlines.get(section.id);
           if (!outline) {
             outline = passageOutline(section);
@@ -71,13 +78,9 @@ export function evaluateQuery(
       (a, b) => order.get(a.section)! - order.get(b.section)! || a.from - b.from,
     ),
     ambiguous,
-    pending: query.groups.some((g) => g.some((t) => t.kind === 'entity'))
-      ? project.sections.filter(
-          (s) =>
-            s.kind === 'scene' &&
-            !s.trashed &&
-            s.text.trim() &&
-            !batches.some((b) => b.section === s.id && b.text === s.text && b.analyzed),
+    pending: hasEntities
+      ? sections.filter(
+          (s) => s.kind === 'scene' && s.text.trim() && !live.get(s.id)?.analyzed,
         ).length
       : 0,
   };

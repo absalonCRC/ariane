@@ -1,4 +1,5 @@
 import type { WritingAidCommand } from '../../editor/WritingAidDialog';
+import { shortcutLabel } from '../../i18n/shortcut';
 import {
   availableCommands,
   useShortcuts,
@@ -34,7 +35,7 @@ interface CommandContext {
   setSurface: Dispatch<SetStateAction<Surface>>;
   prepareManuscript: () => Promise<void>;
   openSurface: (value: Surface) => void;
-  select: (id: string, continuous?: boolean, preserveSource?: boolean) => Promise<boolean>;
+  select: (id: string, continuous?: boolean) => Promise<boolean>;
   active: string | null;
   createPage: (parent: string | null, role?: DocumentRole) => Promise<void>;
   selected: Section | undefined;
@@ -76,6 +77,11 @@ export function useWorkspaceCommands({
 }: CommandContext) {
   const overrides = useShortcuts();
   const bindings = effectiveBindings(overrides);
+  const revealProjectSetup = () => {
+    const current = doc.ref.current;
+    if (p && current?.path === p.path && current.activeBranch === p.activeBranch &&
+        !libraryLock.current && !projectSwitch.current) setNewProject(true);
+  };
   const writingAid = (id: WritingAidCommand, hint: string) => {
     if (editor.current?.writingAid(id)) return;
     fail(t(hint));
@@ -219,10 +225,7 @@ export function useWorkspaceCommands({
           id: 'new-project',
           label: t('Créer un projet'),
           action: () => {
-            void doc
-              .checkpoint()
-              .then(() => setNewProject(true))
-              .catch(fail);
+            void doc.checkpoint().then(revealProjectSetup).catch(fail);
           },
         },
         { id: 'open-project', label: t('Ouvrir un projet'), action: () => setSurface('projects') },
@@ -254,7 +257,10 @@ export function useWorkspaceCommands({
     ...(p ? [{ id: 'commands', label: t('Commandes'), action: () => setPalette('commands') }] : []),
   );
   for (const c of commands)
-    if (Object.hasOwn(bindings, c.id)) c.detail = bindings[c.id] ?? undefined;
+    if (Object.hasOwn(bindings, c.id)) {
+      c.shortcut = bindings[c.id] ?? undefined;
+      c.detail = c.shortcut ? shortcutLabel(c.shortcut) : undefined;
+    }
   const keyboardCommands = useRef(commands);
   keyboardCommands.current = commands;
   useLayoutEffect(() => {
@@ -263,6 +269,15 @@ export function useWorkspaceCommands({
     projectSwitch.current = null;
     if (opening.navigation)
       keyboardCommands.current.find((command) => command.id === opening.navigation)?.action();
+    else if (opening.fromBinder && document.activeElement === document.body) {
+      // The old project's binder has unmounted. Prefer the visible edge when
+      // the new project opens with the previous sidebar still fading out.
+      const target =
+        document.querySelector<HTMLElement>('.edge-trigger[aria-controls="project-sidebar"]') ??
+        document.querySelector<HTMLElement>('#project-sidebar .library-project-title');
+      if (!target?.closest('[inert], [hidden], [aria-hidden="true"]'))
+        target?.focus({ preventScroll: true });
+    }
   }, [p, libraryBusy, libraryLock, projectSwitch]);
   // A single macOS gesture may reach both listeners, even across a project change.
   const gestures = useRef(new Map<string, { time: number; origin: 'keyboard' | 'native' }>());
@@ -295,10 +310,7 @@ export function useWorkspaceCommands({
       return;
     }
     if (id === 'new-project') {
-      void doc
-        .flush()
-        .then(() => setNewProject(true))
-        .catch(fail);
+      void doc.flush().then(revealProjectSetup).catch(fail);
       return;
     }
     if (id === 'commands') {
@@ -345,7 +357,7 @@ export function useWorkspaceCommands({
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.documentElement.dataset.flushing) return;
+      if (newProject || document.documentElement.dataset.flushing) return;
       if ((e.target as HTMLElement)?.closest?.('.shortcut-settings input')) return;
       if (e.isComposing || e.key === 'Dead' || e.defaultPrevented) return;
       const opening = projectSwitch.current;
@@ -411,7 +423,7 @@ export function useWorkspaceCommands({
       }
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (!newProject && e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229) {
         if (document.querySelector('.app[data-page-busy="true"]')) {
           e.preventDefault();
           return;
@@ -430,6 +442,6 @@ export function useWorkspaceCommands({
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('keydown', escape);
     };
-  }, [doc.flush, toggleFocus, overrides, p]);
+  }, [doc.flush, toggleFocus, overrides, p, newProject]);
   return commands;
 }

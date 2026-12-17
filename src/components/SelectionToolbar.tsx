@@ -1,3 +1,4 @@
+import { shortcutLabel, ariaShortcut } from '../i18n/shortcut';
 import { t, useLocale } from '../i18n';
 import { usePresenceValue } from './Presence';
 import { useLayoutEffect, useRef } from 'react';
@@ -18,6 +19,7 @@ import type { SelectionFormats } from '../editor/selectionFormats';
 import { useContextMenuOpen } from './ContextMenu';
 import { placeSelectionPopover, type SelectionAnchor } from './selectionPopover';
 
+const shortcuts: Partial<Record<MarkdownFormat, string>> = { bold: 'Mod+B', italic: 'Mod+I' };
 const actions = [
   ['bold', 'Gras', Bold],
   ['italic', 'Italique', Italic],
@@ -62,6 +64,7 @@ export interface SelectionActionsProps {
   onFormat: (format: MarkdownFormat) => void;
   onAnnotate?: () => void;
   onTry?: () => void;
+  onReturn?: () => void;
 }
 
 export function SelectionActions({
@@ -72,7 +75,9 @@ export function SelectionActions({
   needsVoice,
   onAnnotate,
   onTry,
-}: SelectionActionsProps) {
+  onReturn,
+  expanded,
+}: SelectionActionsProps & { expanded?: 'annotation' | 'trial' | 'link' }) {
   useLocale();
   return (
     <div
@@ -81,6 +86,12 @@ export function SelectionActions({
       className="selection-actions"
       onMouseDown={(event) => event.preventDefault()}
       onKeyDown={(event) => {
+        if (event.key === 'Escape' && onReturn && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          onReturn();
+          return;
+        }
         const buttons = [...event.currentTarget.querySelectorAll('button')];
         const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
         const next =
@@ -101,7 +112,19 @@ export function SelectionActions({
       }}
     >
       {onAnnotate && (
-        <button type="button" aria-label={t('Annoter la sélection')} onClick={onAnnotate}>
+        <button
+          type="button"
+          aria-label={t('Annoter la sélection')}
+          aria-haspopup="dialog"
+          aria-expanded={expanded === 'annotation'}
+          onClick={(event) => {
+            const draft =
+              expanded === 'annotation' &&
+              event.currentTarget.closest('[role="dialog"]')?.querySelector('textarea');
+            if (draft) draft.focus({ preventScroll: true });
+            else onAnnotate();
+          }}
+        >
           <MessageSquare size={15} strokeWidth={1.6} />
         </button>
       )}
@@ -121,18 +144,42 @@ export function SelectionActions({
         </button>
       )}
       {onTry && (
-        <button type="button" aria-label={t('Essayer une formulation')} onClick={onTry}>
+        <button
+          type="button"
+          aria-label={t('Essayer une formulation')}
+          aria-haspopup="dialog"
+          aria-expanded={expanded === 'trial'}
+          onClick={onTry}
+        >
           <PenLine size={15} strokeWidth={1.6} />
         </button>
       )}
       {actions.map(([format, label, Icon]) => (
-        <button key={format} type="button" aria-label={t(label)}
+        <button
+          key={format}
+          type="button"
+          aria-label={t(label)}
+          aria-haspopup={format === 'link' ? 'dialog' : undefined}
+          aria-expanded={format === 'link' ? expanded === 'link' : undefined}
+          aria-keyshortcuts={ariaShortcut(shortcuts[format])}
+          data-format={format}
           data-format-state={formats?.[format]}
           aria-pressed={format === 'link' ? undefined : formats?.[format]}
-          aria-description={format === 'link' && formats?.link
-            ? t(formats.link === 'mixed' ? 'Sur une partie de la sélection' : 'Sur toute la sélection') : undefined}
-          title={formats?.[format] === 'mixed' ? t('{0} · sélection mixte', { 0: t(label) }) : t(label)}
-          onClick={() => onFormat(format)}>
+          aria-description={
+            format === 'link' && formats?.link
+              ? t(
+                  formats.link === 'mixed'
+                    ? 'Sur une partie de la sélection'
+                    : 'Sur toute la sélection',
+                )
+              : undefined
+          }
+          data-tooltip={
+            formats?.[format] === 'mixed' ? t('{0} · sélection mixte', { 0: t(label) })
+              : t(label) + (shortcuts[format] ? ' · ' + shortcutLabel(shortcuts[format]) : '')
+          }
+          onClick={() => onFormat(format)}
+        >
           <Icon size={15} strokeWidth={1.6} />
         </button>
       ))}

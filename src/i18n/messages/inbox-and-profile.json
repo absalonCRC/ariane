@@ -1,4 +1,13 @@
 {
+  "Aujourd’hui": ["Today", "Hoy"],
+  "Aucune activité": ["No activity", "Sin actividad"],
+  "Jour d’écriture · 0 mot ajouté net": ["Writing day · 0 net words added", "Día de escritura · 0 palabras netas añadidas"],
+  "1 mot ajouté net": ["1 net word added", "1 palabra neta añadida"],
+  "{0} / {1} mots · 1 scène avec un objectif": ["{0} / {1} words · 1 scene with a goal", "{0} / {1} palabras · 1 escena con objetivo"],
+  "Pour fixer un objectif à une scène, ouvrez le compteur de mots en bas du manuscrit.": [
+    "To set a scene goal, open the word counter at the bottom of the manuscript.",
+    "Para fijar un objetivo de escena, abre el contador de palabras al pie del manuscrito."
+  ],
   "Capture": [
     "Capture",
     "Captura"
@@ -283,6 +292,14 @@
     "Capture window unavailable.",
     "Ventana de captura no disponible."
   ],
+  "La boîte de réception est occupée. Réessayez dans un instant.": [
+    "The inbox is busy. Try again in a moment.",
+    "La bandeja de entrada está ocupada. Inténtalo de nuevo en un momento."
+  ],
+  "Espace insuffisant. Libérez de la place sur le disque puis réessayez.": [
+    "Not enough space. Free up some disk space and try again.",
+    "No hay espacio suficiente. Libera espacio en el disco y vuelve a intentarlo."
+  ],
   "Cette boîte de réception nécessite une version plus récente d’ariane.": [
     "This inbox requires a newer version of ariane.",
     "Esta bandeja de entrada necesita una versión más reciente de ariane."
@@ -487,7 +504,11 @@
     "More",
     "Más"
   ],
-  "Suivi local depuis le {0}, dans tous vos projets sur cet appareil. Les suppressions et annulations corrigent le total du jour ; les jours de réécriture restent actifs.": [
+  "Comment l’activité est-elle calculée ?": [
+    "How is writing activity calculated?",
+    "¿Cómo se calcula la actividad?"
+  ],
+  "Suivi local depuis le {0} pour tous vos projets sur cet appareil. Les suppressions et les annulations ajustent le total du jour. Les jours de réécriture comptent aussi.": [
     "Tracked locally since {0}, across all your projects on this device. Deletions and undo adjust the day’s total; rewriting days still count as active.",
     "Seguimiento local desde el {0}, en todos tus proyectos en este dispositivo. Las eliminaciones y deshacer corrigen el total del día; los días de reescritura siguen contando como activos."
   ],

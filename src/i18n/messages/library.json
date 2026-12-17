@@ -1,4 +1,16 @@
 {
+  "Placez le curseur entre deux passages de la scène pour la séparer.": [
+    "Place the cursor between two passages to split the scene.",
+    "Coloca el cursor entre dos pasajes para dividir la escena."
+  ],
+  "{0} — suite": [
+    "{0} — continued",
+    "{0} — continuación"
+  ],
+  "Hors manuscrit": [
+    "Outside the manuscript",
+    "Fuera del manuscrito"
+  ],
   "Inclure dans le manuscrit": [
     "Include in manuscript",
     "Incluir en el manuscrito"
@@ -99,9 +111,9 @@
     "Add to project",
     "Añadir al proyecto"
   ],
-  "Replier la sidebar": [
-    "Collapse sidebar",
-    "Contraer la barra lateral"
+  "Replier le classeur": [
+    "Collapse binder",
+    "Contraer el archivador"
   ],
   "Créer ou ouvrir un projet…": [
     "Create or open a project…",
@@ -239,9 +251,21 @@
     "Open or create a project to import these texts.",
     "Abre o crea un proyecto para importar estos textos."
   ],
-  "{0} textes · {1} ressources copiées": [
-    "{0} texts · {1} resources copied",
-    "{0} textos · {1} recursos copiados"
+  "1 texte": [
+    "1 text",
+    "1 texto"
+  ],
+  "{0} textes": [
+    "{0} texts",
+    "{0} textos"
+  ],
+  "1 ressource copiée": [
+    "1 resource copied",
+    "1 recurso copiado"
+  ],
+  "{0} ressources copiées": [
+    "{0} resources copied",
+    "{0} recursos copiados"
   ],
   "Les textes sont ajoutés au projet courant ; les fichiers source restent à leur emplacement.": [
     "Texts are added to the current project; source files stay in their original location.",

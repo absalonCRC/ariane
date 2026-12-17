@@ -44,7 +44,7 @@ class CapturePreview extends WidgetType {
   constructor(readonly text: string) {
     super();
   }
-  eq(other: CapturePreview) {
+  override eq(other: CapturePreview) {
     return this.text === other.text;
   }
   toDOM(view: EditorView) {

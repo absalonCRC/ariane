@@ -19,8 +19,11 @@ it('saves only edited preparation links and never replays their association on r
   const writes: string[] = [];
   request.mockImplementation(async (type: string, args: Requests['associate']) => {
     if (type === 'links') return links;
+    expect(type).toBe('associate');
+    expect(args.ifAbsent).toBe(false);
     writes.push(args.id);
     if (writes.length === 2) throw Error('Indisponible');
+    return true;
   });
   const host = document.createElement('div');
   const root = createRoot(host);
@@ -63,7 +66,10 @@ it('saves only edited preparation links and never replays their association on r
         />,
       ),
     );
-    for (const field of [...host.querySelectorAll('.preparation-links textarea')].slice(1)) {
+    // A changed synopsis must be saved once, even if a later link needs a retry.
+    const synopsis = host.querySelector('.preparation-form > label textarea')!;
+    const notes = [...host.querySelectorAll('.preparation-links textarea')];
+    for (const field of [synopsis, ...notes.slice(1)]) {
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
           field,
@@ -78,6 +84,7 @@ it('saves only edited preparation links and never replays their association on r
     await submit();
     expect(writes).toEqual(['Le phare', 'Le port', 'Le port']);
     expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ synopsis: 'Mer' }));
     expect(close).toHaveBeenCalledOnce();
     expect(record.mock.calls.map(([event]) => [event.kind, event.sourceId])).toEqual([
       ['updated', 'Le phare'],

@@ -9,6 +9,7 @@ import {
   GutterMarker,
   ViewPlugin,
   gutter,
+  gutters,
   keymap,
   type DecorationSet,
   type ViewUpdate,
@@ -132,7 +133,7 @@ export function outlinePresentation(
     ) {
       super();
     }
-    eq(other: PassageMarker) {
+    override eq(other: PassageMarker) {
       return (
         this.locale === other.locale &&
         this.node.id === other.node.id &&
@@ -145,7 +146,7 @@ export function outlinePresentation(
           other.tags.map((t) => t.id + ':' + t.color + ':' + t.name).join('|')
       );
     }
-    toDOM(view: EditorView) {
+    override toDOM(view: EditorView) {
       const controls = document.createElement('span');
       controls.className = 'outline-controls';
       controls.dataset.outlineAnchor = this.node.id;
@@ -219,6 +220,18 @@ export function outlinePresentation(
       return controls;
     }
   }
+  // Marker replacement loses the previous element's measured position, even
+  // when a tag refresh leaves the document, selection and viewport unchanged.
+  function markersChanged(update: ViewUpdate) {
+    return (
+      update.selectionSet ||
+      update.geometryChanged ||
+      update.startState.field(outline.field) !== update.state.field(outline.field) ||
+      update.transactions.some(
+        (tr) => tr.reconfigured || tr.effects.some((effect) => effect.is(refreshSmartTags)),
+      )
+    );
+  }
   const paint = ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;
@@ -236,13 +249,7 @@ export function outlinePresentation(
           update.startState.field(outline.field) !== update.state.field(outline.field)
         )
           this.decorations = this.build(update.view);
-        if (
-          update.docChanged ||
-          update.selectionSet ||
-          update.viewportChanged ||
-          update.geometryChanged ||
-          update.startState.field(outline.field) !== update.state.field(outline.field)
-        )
+        if (update.docChanged || update.viewportChanged || markersChanged(update))
           this.align(update.view);
       }
       align(view: EditorView) {
@@ -262,7 +269,7 @@ export function outlinePresentation(
                   button,
                   height: caret.bottom - caret.top,
                   top: caret.top - gutter.top,
-                  left: caret.left - gutter.left - 44,
+                  indent: caret.left - gutter.right,
                 },
               ];
             });
@@ -273,10 +280,10 @@ export function outlinePresentation(
             view.dom
               .querySelector('.cm-outline-gutter')
               ?.parentElement?.removeAttribute('aria-hidden');
-            for (const { button, height, top, left } of items) {
+            for (const { button, height, top, indent } of items) {
               button.style.height = height + 'px';
               button.style.marginTop = top + 'px';
-              button.style.transform = `translateX(${left}px)`;
+              button.style.setProperty('--outline-indent', indent + 'px');
             }
           },
         });
@@ -406,6 +413,9 @@ export function outlinePresentation(
         return false;
       },
     }),
+    // The manuscript column owns scrolling. A sticky gutter here sits on top
+    // of the first characters of every line and captures their pointer events.
+    gutters({ fixed: false }),
     gutter({
       class: 'cm-outline-gutter',
       lineMarker(view, line) {
@@ -428,13 +438,7 @@ export function outlinePresentation(
           tagsForNode?.(view.state, node) ?? [],
         );
       },
-      lineMarkerChange: (u) =>
-        u.transactions.some(
-          (tr) => tr.reconfigured || tr.effects.some((effect) => effect.is(refreshSmartTags)),
-        ) ||
-        u.selectionSet ||
-        u.geometryChanged ||
-        u.startState.field(outline.field) !== u.state.field(outline.field),
+      lineMarkerChange: markersChanged,
     }),
   ];
 }

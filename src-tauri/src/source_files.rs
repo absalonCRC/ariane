@@ -294,8 +294,7 @@ mod tests {
             indexing: false.into(),
             cancel: false.into(),
             paused: false.into(),
-            export_cancel: false.into(),
-            exporting: false.into(),
+            exports: Default::default(),
             exit_approved: false.into(),
         };
         let grant = state

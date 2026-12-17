@@ -7,18 +7,24 @@ import type { Span } from './composite';
 class Heading extends WidgetType {
   constructor(
     readonly title: string,
+    readonly first: boolean,
     readonly tags: EffectiveTag[] = [],
     readonly open?: (id: string) => void,
     readonly remove?: (assignment: EffectiveTag) => void,
   ) {
     super();
   }
-  eq(other: Heading) {
-    return other.title === this.title && JSON.stringify(other.tags) === JSON.stringify(this.tags);
+  override eq(other: Heading) {
+    return (
+      other.first === this.first &&
+      other.title === this.title &&
+      JSON.stringify(other.tags) === JSON.stringify(this.tags)
+    );
   }
   toDOM() {
     const el = document.createElement('div');
     el.className = 'scene-heading';
+    if (this.first) el.dataset.first = 'true';
     el.append(document.createTextNode(this.title));
     const list = document.createElement('span');
     list.className = 'scene-heading-tags';
@@ -79,6 +85,7 @@ export function sceneHeadings(
           Decoration.widget({
             widget: new Heading(
               (current[index]?.title ?? s.title) || t('Sans titre'),
+              index === 0,
               tags(s.id),
               open,
               remove,

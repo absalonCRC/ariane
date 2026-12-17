@@ -37,8 +37,10 @@ export function useTitleNotices(workspace: Workspace, memoryPending = false) {
   const contextNotice = useContextMenuNotice();
   const [notices, setNotices] = useState<TitleNotice[]>([]);
   const serial = useRef(0);
+  const startedSaving = useRef<{ path?: string; start: number } | null>(null);
   const timers = useRef(new Map<number, { timer: number | null; kind: NoticeKind }>());
   const projectPath = workspace.p?.path;
+  const pendingConflict = workspace.doc.project?.conflicts?.[0];
   const previousProjectPath = useRef(projectPath);
   const previousVaultNotice = useRef<{ path: string; pending: string } | null>(null);
   const { error, recovery, libraryNotice, surface, exportJob, setLibraryNotice, setError } =
@@ -199,11 +201,29 @@ export function useTitleNotices(workspace: Workspace, memoryPending = false) {
     else removeKind('activity-error');
   }, [workspace.activity?.error, enqueue, removeKind]);
   useEffect(() => {
-    if (workspace.doc.status === 'saving') enqueue('save', 'Enregistrement…', 'info');
-    else if (workspace.doc.status === 'error' && !error)
+    if (workspace.doc.status === 'saving') {
+      startedSaving.current = { path: projectPath, start: performance.now() };
+      enqueue('save', 'Enregistrement…', 'info');
+      return;
+    }
+    const pending = startedSaving.current;
+    startedSaving.current = null;
+    if (
+      workspace.doc.status === 'saved' &&
+      pending &&
+      pending.path === projectPath &&
+      performance.now() - pending.start >= 800 &&
+      !error
+    ) {
+      enqueue('save', 'Enregistré', 'success');
+      const timer = window.setTimeout(() => removeKind('save'), 1250);
+      return () => window.clearTimeout(timer);
+    }
+    if (workspace.doc.status === 'error' && !error && !pendingConflict)
       enqueue('save', 'Modifications non enregistrées', 'error');
     else removeKind('save');
-  }, [projectPath, workspace.doc.status, error, enqueue, removeKind]);
+    return undefined;
+  }, [projectPath, workspace.doc.status, pendingConflict, error, enqueue, removeKind]);
   useEffect(() => {
     if (workspace.doc.versionStatus === 'error' && workspace.doc.status === 'saved')
       enqueue('version', 'Texte enregistré · Réessayer la version automatique', 'error');
@@ -293,6 +313,7 @@ export function useTitleNotices(workspace: Workspace, memoryPending = false) {
     setDialogLoading,
     hasPending:
       !!error ||
+      !!pendingConflict ||
       recovery ||
       notices.some((notice) => notice.kind === 'vault-access') ||
       workspace.doc.status === 'saving' ||
@@ -303,6 +324,7 @@ export function useTitleNotices(workspace: Workspace, memoryPending = false) {
       (surface !== 'export' && exportJob.state !== 'ready'),
     hasError:
       !!error ||
+      !!pendingConflict ||
       workspace.doc.status === 'error' ||
       workspace.doc.versionStatus === 'error' ||
       !!workspace.activity?.error ||

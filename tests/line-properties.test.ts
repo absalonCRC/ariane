@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { Project } from '../src/contracts/project';
 import type { EntityBatch } from '../src/contracts/entities';
 import {
-  lineProperties,
+  lineDetails,
   lineMentions,
   validPropertyValue,
   lineReferenceSection,
@@ -92,7 +92,7 @@ it('resolves inherited fields dynamically without copying them to children and r
   const p = fixture(),
     child = p.sections[0].outline!.nodes[1];
   expect(
-    lineProperties(p, 's', 'b').map(({ field, value, origin }) => [field.id, value, origin]),
+    lineDetails(p, 's', 'b').properties.map(({ field, value, origin }) => [field.id, value, origin]),
   ).toEqual([
     ['name', 'Hérité', 'inherited'],
     ['date', null, 'default'],
@@ -102,30 +102,30 @@ it('resolves inherited fields dynamically without copying them to children and r
   expect(child.properties).toBeUndefined();
   child.properties = { name: 'Saisi' };
   p.sections[0].outline!.nodes[0].properties!.name = 'Modifié';
-  expect(lineProperties(p, 's', 'b')[0]).toMatchObject({ value: 'Saisi', origin: 'direct' });
+  expect(lineDetails(p, 's', 'b').properties[0]).toMatchObject({ value: 'Saisi', origin: 'direct' });
   delete child.properties.name;
-  expect(lineProperties(p, 's', 'b')[0].value).toBe('Modifié');
+  expect(lineDetails(p, 's', 'b').properties[0].value).toBe('Modifié');
   child.parent = null;
-  expect(lineProperties(p, 's', 'b')).toEqual([]);
+  expect(lineDetails(p, 's', 'b').properties).toEqual([]);
   child.tagIds = ['person'];
-  expect(lineProperties(p, 's', 'b')[0]).toMatchObject({ value: 'Inconnu', origin: 'default' });
+  expect(lineDetails(p, 's', 'b').properties[0]).toMatchObject({ value: 'Inconnu', origin: 'default' });
 });
 it('uses only current, unambiguous note mentions for configured fields without inferring semantic relations', () => {
   const p = fixture(),
     batches = [batch(p)],
     child = p.sections[0].outline!.nodes[1];
-  expect(lineProperties(p, 's', 'b', batches)[2]).toMatchObject({
+  expect(lineDetails(p, 's', 'b', batches).properties[2]).toMatchObject({
     origin: 'detected',
     value: [{ kind: 'source', id: 'note-claude', title: 'Claude Nougaro' }],
   });
-  expect(lineProperties(p, 's', 'b', batches)[3].value).toBeNull();
+  expect(lineDetails(p, 's', 'b', batches).properties[3].value).toBeNull();
   child.properties = { mentions: [{ kind: 'source', id: 'manual', title: 'Choix personnel' }] };
-  expect(lineProperties(p, 's', 'b', batches)[2]).toMatchObject({
+  expect(lineDetails(p, 's', 'b', batches).properties[2]).toMatchObject({
     origin: 'direct',
     value: child.properties.mentions,
   });
   child.properties.mentions = null;
-  expect(lineProperties(p, 's', 'b', batches)[2].value).toBeNull();
+  expect(lineDetails(p, 's', 'b', batches).properties[2].value).toBeNull();
   expect(lineMentions(p, 's', 'a', batches)).toEqual([]);
   batches[0].text += ' périmé';
   expect(lineMentions(p, 's', 'b', batches)).toEqual([]);
@@ -160,5 +160,5 @@ it('validates typed defaults and keeps property identities and values across tag
   applyTagOperation(p, { action: 'merge', id: 'person', target: 'target' });
   expect(p.smartTags![0].properties).toEqual(tag.properties);
   expect(p.sections[0].outline!.nodes[0].properties).toEqual(before.outline!.nodes[0].properties);
-  expect(lineProperties(p, 's', 'b')[0].value).toBe('Hérité');
+  expect(lineDetails(p, 's', 'b').properties[0].value).toBe('Hérité');
 });

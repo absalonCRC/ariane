@@ -1,0 +1,111 @@
+.app .writing-layout .tag-filter-view {
+  padding-top: var(--space-4xl);
+  padding-bottom: calc(var(--sidebar-panel-bottom) + var(--space-lg));
+  scroll-padding-block: calc(var(--sidebar-panel-bottom) + var(--space-xs));
+}
+.tag-filter-header {
+  margin-bottom: 24px;
+  font: 13px/1.55 var(--ui);
+}
+.tag-filter-header > button {
+  margin-left: -10px;
+  gap: 7px;
+  color: var(--theme-muted);
+}
+.tag-filter-header h1 {
+  margin: 20px 0 6px;
+  font: 500 clamp(32px, 4vw, 44px)/1.12 var(--literary);
+  overflow-wrap: anywhere;
+}
+.tag-filter-header h1 .smart-tag {
+  padding: 0;
+  font: inherit;
+  color: color-mix(in srgb, var(--tag-color) 56%, var(--theme-ink));
+}
+.tag-filter-header p {
+  color: var(--theme-secondary);
+  margin: 4px 0;
+  font: 500 14px/1.5 var(--ui);
+}
+.tag-filter-header .tag-filter-criteria {
+  font-size: 13px;
+  color: var(--library-active);
+  overflow-wrap: anywhere;
+  margin-block: 4px 10px;
+}
+.tag-filter-header .hint {
+  color: var(--workspace-muted);
+  font: 13px/1.5 var(--ui);
+}
+.tag-filter-passage h2 {
+  font: 500 23px/1.25 var(--literary);
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin: 24px 0 14px;
+}
+.tag-filter-original > .hint {
+  font: italic 16px/1.6 var(--literary);
+  color: var(--workspace-muted);
+}
+.tag-filter-original {
+  position: relative;
+  scroll-margin-block: var(--space-xs);
+  overflow-wrap: anywhere;
+  --control-radius: 10px;
+  transition: background-color var(--motion-fast) var(--motion-ease);
+  font: var(--writing-size)/1.5 var(--manuscript-font, var(--literary));
+  cursor: pointer;
+  padding: var(--space-xs) var(--space-md);
+  margin: calc(-1 * var(--space-xs)) calc(-1 * var(--space-md));
+}
+.tag-filter-original p {
+  margin: 0 0 0.35em;
+}
+.tag-filter-original > :last-child {
+  margin-bottom: 0;
+}
+.tag-filter-original > svg {
+  color: var(--library-active);
+  position: absolute;
+  top: 0.75em;
+  right: 7px;
+  opacity: 0;
+  translate: -2px 2px;
+  transition: opacity var(--motion-fast), translate var(--motion-standard) var(--motion-ease);
+}
+.tag-filter-original:is(:hover, :focus-visible) {
+  background: var(--theme-hover);
+}
+.tag-filter-original:is(:hover, :focus-visible) > svg {
+  opacity: 1;
+  translate: 0;
+}
+.tag-filter-original:focus-visible {
+  outline: 2px solid var(--library-active);
+  outline-offset: -1px;
+}
+.tag-filter-original :is(pre, table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (min-width: 621px) {
+  .tag-filter-original {
+    padding-right: 32px;
+    margin-right: -32px;
+  }
+}
+@media (max-width: 620px) {
+  .tag-filter-original > svg { display: none; }
+}
+@media (max-width: 760px), (max-height: 700px) {
+  .app .writing-layout .tag-filter-view {
+    padding-top: 76px;
+  }
+  .tag-filter-header { margin-bottom: var(--space-md); }
+  .tag-filter-header h1 { margin-top: var(--space-sm); }
+  .tag-filter-passage h2 {
+    margin: var(--space-md) 0 var(--space-sm);
+    padding-top: var(--space-sm);
+  }
+}

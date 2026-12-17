@@ -435,7 +435,8 @@ fn external_resolution_clears_stale_outline_and_keeps_recovery_copy() {
     )
     .unwrap();
     fs::write(scene_path(d.path(), &id), "Outside").unwrap();
-    let resolved = resolve_external(d.path(), &id, false, Some("Pending".into()), None).unwrap();
+    let resolved =
+        resolve_external(d.path(), &id, false, Some("Pending".into()), None, None).unwrap();
     assert_eq!(resolved.sections[0].text, "Outside");
     assert_eq!(resolved.sections[0].outline, None);
     let copies = fs::read_dir(d.path().join("recuperation"))
@@ -510,9 +511,16 @@ fn external_edit_is_preserved() {
     .unwrap_err()
     .starts_with("EXTERNAL"));
     assert_eq!(
-        resolve_external(d.path(), id, false, Some("unsaved local".into()), None)
-            .unwrap()
-            .sections[0]
+        resolve_external(
+            d.path(),
+            id,
+            false,
+            Some("unsaved local".into()),
+            None,
+            None
+        )
+        .unwrap()
+        .sections[0]
             .text,
         "external"
     );

@@ -54,8 +54,19 @@ describe('éditeur d’un dossier vide', () => {
       expect(editor.current?.prepareInsertion()('texte')).toBe(false);
       expect(onWords).toHaveBeenLastCalledWith(0);
       await act(async () => root.render(<Editor {...props} sections={[scene]} ref={editor} />));
-      expect(host.querySelector('.cm-editor')).not.toBeNull();
+      const manuscript = host.querySelector('.cm-content');
+      expect(manuscript?.getAttribute('aria-placeholder')).toBe('Commencez à écrire…');
+      expect(editor.current?.text()).toBe('');
+      expect(onWords).toHaveBeenLastCalledWith(0);
+      await act(async () =>
+        root.render(<Editor {...props} sections={[scene]} ref={editor} immersiveFocus />),
+      );
+      expect(host.querySelector('.cm-content')).toBe(manuscript);
+      expect(manuscript?.hasAttribute('aria-placeholder')).toBe(false);
+      await act(async () => root.render(<Editor {...props} sections={[scene]} ref={editor} />));
+      expect(manuscript?.textContent).toContain('Commencez à écrire…');
       await act(async () => editor.current?.insert('Bonjour'));
+      expect(manuscript?.textContent).not.toContain('Commencez à écrire…');
       expect(editor.current?.text()).toBe('Bonjour');
       expect(onChange.mock.calls.at(-1)?.[0].get('page')).toBe('Bonjour');
       const mounted = host.querySelector('.cm-editor');
@@ -74,6 +85,7 @@ describe('éditeur d’un dossier vide', () => {
         expect(host.querySelector('.scene-heading')?.textContent).toBe(
           continuous ? 'Nouvelle page' : undefined,
         );
+        expect(host.querySelector('.scene-heading[data-first="true"]') !== null).toBe(continuous);
         expect(editor.current?.text()).toBe('Bonjour');
       }
       await act(async () => root.render(<Editor {...props} sections={[]} ref={editor} />));

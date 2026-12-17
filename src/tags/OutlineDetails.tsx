@@ -4,9 +4,9 @@ import type { Project } from '../contracts/project';
 import type { EntityBatch } from '../contracts/entities';
 import type { PropertyValue, PropertyRelation } from '../contracts/lineProperties';
 import { t, useLocale } from '../i18n';
-import { effectiveTags, type EffectiveTag } from './model';
+import type { EffectiveTag } from './model';
 import { TagChip } from './TagChip';
-import { lineProperties, lineMentions, validPropertyValue } from './properties';
+import { lineDetails, validPropertyValue } from './properties';
 import { PropertyInput } from './PropertyInput';
 export function OutlineDetails({
   project,
@@ -56,13 +56,11 @@ export function OutlineDetails({
     index = nodes.findIndex((n) => n.id === nodeId),
     node = nodes[index];
   if (!section || (nodeId !== null && !node)) return null;
-  const properties = lineProperties(project, sectionId, nodeId, batches),
-    mentions = nodeId === null ? [] : lineMentions(project, sectionId, nodeId, batches);
+  const { tags, properties, mentions } = lineDetails(project, sectionId, nodeId, batches);
   if (assignedTag && !properties.some(({ tag }) => tag === assignedTag)) return null;
   const fields = assignedTag
     ? [...properties.filter(({ tag }) => tag === assignedTag), ...properties.filter(({ tag }) => tag !== assignedTag)]
     : properties;
-  const tags = effectiveTags(project.smartTags ?? [], project.sections, sectionId, nodeId);
   return (
     <aside
       className="outline-details"

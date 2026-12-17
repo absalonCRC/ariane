@@ -1,3 +1,4 @@
+import { shortcutLabel } from '../i18n/shortcut';
 import { t } from '../i18n';
 import { immersiveWriting } from './focus';
 import { EditorView } from '@codemirror/view';
@@ -110,8 +111,8 @@ export function editorContext(
     );
   if (showTools && text && editable && withinScene)
     selectionActions.push(
-      { label: t('Gras'), icon: Bold, run: () => format('bold') },
-      { label: t('Italique'), icon: Italic, run: () => format('italic') },
+      { label: t('Gras'), icon: Bold, shortcut: shortcutLabel('Mod+B'), run: () => format('bold') },
+      { label: t('Italique'), icon: Italic, shortcut: shortcutLabel('Mod+I'), run: () => format('italic') },
     );
   if (showTools && text.trim() && text.length <= 500 && onSearch)
     selectionActions.push({

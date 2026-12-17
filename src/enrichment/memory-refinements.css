@@ -8,18 +8,20 @@
 .resume-content .resume-kicker {
   display: block;
   color: var(--theme-muted, #777);
-  font: 11px var(--ui);
+  font: 500 12px/1.5 var(--ui);
   letter-spacing: 0.02em;
 }
 .resume-content .resume-section,
 .resume-content .resume-secondary strong {
   display: block;
   margin: 7px 0 0;
-  font: 18px var(--literary);
+  font: 500 21px/1.2 var(--literary);
+  overflow-wrap: anywhere;
 }
 .resume-content .resume-current blockquote {
   margin: 10px 0 14px;
-  font: 17px/1.45 var(--literary);
+  font: 18px/1.45 var(--literary);
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 .resume-content .resume-secondary .resume-quote {
@@ -30,7 +32,7 @@
 }
 .resume-content .resume-primary {
   padding: 7px 12px;
-  border-radius: 7px;
+  gap: 6px;
   background: var(--theme-ink, #292929);
   color: var(--theme-paper, #fff);
   font: 12px var(--ui);
@@ -43,18 +45,73 @@
   padding: 10px 0;
 }
 
-.note-activity { margin: 24px 0; }
-.note-activity h3 { font: 11px var(--ui); color: var(--theme-muted, #777); }
-.note-activity ol { list-style: none; padding: 0; margin: 16px 0; }
-.note-activity li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding: 9px 0; border-bottom: 1px solid var(--theme-line, #ddd); }
-.note-activity-action, .note-activity time { font: 10px var(--ui); color: var(--theme-muted, #777); }
-.note-activity time { grid-area: 1 / 2; }
+.note-activity { margin: 20px 0; }
+.note-activity h3 {
+  margin: 0 0 10px;
+  color: var(--theme-ink);
+  font: 500 24px/1.2 var(--literary);
+}
+.note-activity ol { list-style: none; padding: 0; margin: 12px 0; }
+.note-activity li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 5px 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--theme-line);
+}
+.note-activity-action, .note-activity time { font: 12px/1.4 var(--ui); color: var(--theme-muted); }
+.note-activity time { grid-area: 1 / 2; font-variant-numeric: tabular-nums; }
 .note-activity li button, .note-activity li strong {
   grid-column: 1 / -1;
-  justify-content: flex-start;
-  min-height: 24px;
-  padding: 0;
+  justify-self: start;
   text-align: left;
-  font: 17px var(--literary);
+  padding: 0;
+  font: 500 19px/1.25 var(--literary);
   overflow-wrap: anywhere;
+}
+.note-activity li button { color: var(--library-active); }
+.note-activity li button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.note-activity > p { font: 13px/1.55 var(--ui); color: var(--theme-muted); }
+.note-activity > button {
+  background: var(--theme-raised);
+  box-shadow: var(--control-shadow);
+  font: 500 13px/1.45 var(--ui);
+}
+
+.reader.memory-reader .hint { font: 13px/1.55 var(--ui); color: var(--theme-muted); }
+.reader.memory-reader .enrichment .source-link { color: var(--library-active); font-size: 13px; }
+.reader.memory-reader .enrichment-passage blockquote { margin: 0 0 10px; font-size: 18px; }
+.reader.memory-reader .search-result {
+  --control-radius: 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 2px 0;
+  gap: 10px;
+  padding: 9px 10px;
+  white-space: normal;
+}
+.reader.memory-reader .search-result strong { font: 500 18px/1.3 var(--literary); overflow-wrap: anywhere; }
+.reader.memory-reader .search-result small { color: var(--theme-muted); font: 12px var(--ui); }
+.reader.memory-reader summary { font: 550 13px/1.5 var(--ui); cursor: pointer; }
+.reader.memory-reader .memory-date { --control-radius: 6px; font-size: 13px; }
+.reader.memory-reader .enrichment-fields button {
+  --control-radius: 6px;
+  padding: 4px 0;
+  color: var(--library-active);
+  text-align: left;
+  border: none;
+  font: 500 15px/1.45 var(--ui);
+}
+.reader.memory-reader:is([data-view='recall'],[data-view='evidence']) > button {
+  gap: 7px;
+  font: 500 13px/1.45 var(--ui);
+  text-align: left;
+}
+.reader.memory-reader:is([data-view='recall'],[data-view='evidence']) > button:first-of-type {
+  color: var(--library-active);
+  background: var(--theme-raised);
+  box-shadow: var(--control-shadow);
+  margin-bottom: 6px;
 }

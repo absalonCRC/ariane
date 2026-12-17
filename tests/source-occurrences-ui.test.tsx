@@ -51,6 +51,8 @@ it('shows separate reference and name counts while keeping precise navigation', 
     expect(host.textContent).toContain('ne confirment ni l’identité ni une association');
     const buttons = host.querySelectorAll<HTMLButtonElement>('.source-occurrences > button');
     expect(buttons).toHaveLength(2);
+    expect(buttons[0].querySelector('mark')?.textContent).toBe('Référence');
+    expect(buttons[1].querySelector('mark')?.textContent).toBe('Élise');
     await act(async () => buttons[0].click());
     expect(locate).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'reference', from: 7, to: text.length }),
@@ -61,6 +63,7 @@ it('shows separate reference and name counts while keeping precise navigation', 
     expect(host.querySelectorAll('.source-occurrences > button:not(.occurrences-more)')).toHaveLength(13);
     await act(async () => host.querySelector<HTMLButtonElement>('.occurrences-more')!.click());
     const last = [...host.querySelectorAll<HTMLButtonElement>('.source-occurrences > button')].at(-1)!;
+    expect(last.querySelector('mark')?.nextSibling?.textContent ?? '').toBe('');
     await act(async () => last.click());
     expect(locate).toHaveBeenLastCalledWith(expect.objectContaining({ from: repeated.text.lastIndexOf('Élise'), kind: 'mention' }));
   } finally {
@@ -123,6 +126,18 @@ it('keeps one reference block after source text when the reader rerenders', asyn
     expect(
       prose!.compareDocumentPosition(references!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    const description = 'Le texte de la source.';
+    const card = { ...source, text: '# Élise\n\n' + description, fields: { Description: description } };
+    await act(async () => root.render(<Reader {...props} source={card} />));
+    expect(host.querySelectorAll('h1, h2')).toHaveLength(1);
+    expect(host.querySelector('.read-prose p')?.textContent).toBe(description);
+    expect(host.querySelector('.reader-fields')).toBeNull();
+    const distinct = { ...card, text: '# Journal\n\nUne nuit.\n\n# Élise' };
+    await act(async () => root.render(<Reader {...props} source={distinct} />));
+    expect([...host.querySelectorAll('.read-prose h1')].map((h) => h.textContent)).toEqual([
+      'Journal', 'Élise',
+    ]);
+    expect(host.querySelector('.reader-fields')?.textContent).toContain(description);
   } finally {
     await act(async () => root.unmount());
   }

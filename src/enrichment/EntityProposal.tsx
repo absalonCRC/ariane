@@ -1,4 +1,6 @@
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
+import { useRef } from 'react';
+import { usePanelFocus } from '../components/usePanelFocus';
 import { t, useLocale, localizeMessage } from '../i18n';
 import { entityKind } from './entityTypes';
 import type { InlineEntitiesController } from './useInlineEntities';
@@ -6,9 +8,12 @@ import type { InlineEntitiesController } from './useInlineEntities';
 export function EntityProposal({ entities }: { entities: InlineEntitiesController }) {
   useLocale();
   const selected = entities.selected;
+  const panel = useRef<HTMLElement>(null);
+  usePanelFocus(panel, !!selected);
   if (!selected) return null;
   return (
     <aside
+      ref={panel}
       className="entity-proposal floating"
       aria-label={t('Identifier cette entité')}
       onKeyDown={(e) => {
@@ -33,10 +38,12 @@ export function EntityProposal({ entities }: { entities: InlineEntitiesControlle
           disabled={entities.busy}
           onClick={() => void entities.choose(candidate.id)}
         >
-          {candidate.title} · {t(entityKind(candidate.kind))}
+          <strong>{candidate.title}</strong>
+          <small>{t(entityKind(candidate.kind))}</small>
         </button>
       ))}
-      <button disabled={entities.busy} onClick={() => void entities.create()}>
+      <button className="entity-proposal-create" disabled={entities.busy} onClick={() => void entities.create()}>
+        <Plus size={15} aria-hidden="true" />
         {entities.busy ? t('Création…') : t('Créer une fiche distincte')}
       </button>
       {entities.error && (

@@ -2,32 +2,33 @@ import type { Project } from '../contracts/project';
 import type { EntityBatch } from '../contracts/entities';
 import type { TagPassage } from './passages';
 import { effectiveTags } from './model';
-import { lineProperties, type LineProperty } from './properties';
+import { lineDetails, type LineProperty } from './properties';
 export function tagTableProjection(
   project: Project,
   passages: TagPassage[],
   batches: EntityBatch[],
 ) {
   const rows = passages.map((passage) => {
-    const tags = effectiveTags(
-      project.smartTags ?? [],
-      project.sections,
-      passage.section,
-      passage.node,
-    );
-    const properties: LineProperty[] = passage.node
-      ? lineProperties(project, passage.section, passage.node, batches)
-      : tags.flatMap(({ tag }) =>
-          (tag.properties ?? []).map((field) => ({
-            field,
-            tag: tag.id,
-            value: field.defaultValue ?? null,
-            origin: 'default' as const,
-          })),
-        );
+    const details = passage.node
+      ? lineDetails(project, passage.section, passage.node, batches)
+      : null;
+    // Legacy passages lack a stable line identity. Only tag defaults can be attributed to them.
+    const tags =
+      details?.tags ?? effectiveTags(project.smartTags ?? [], project.sections, passage.section);
+    const properties =
+      details?.properties ??
+      tags.flatMap(({ tag }) =>
+        (tag.properties ?? []).map((field): LineProperty => ({
+          field,
+          tag: tag.id,
+          value: field.defaultValue ?? null,
+          origin: 'default',
+        })),
+      );
     return {
       passage,
       tags,
+      conflicts: details?.conflicts,
       properties: new Map(properties.map((property) => [property.field.id, property])),
     };
   });

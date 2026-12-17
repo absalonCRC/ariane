@@ -1,10 +1,17 @@
+import type { Annotation } from '../../contracts/annotations';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { EditorHandle, VisibleText } from '../../editor/types';
 import { t } from '../../i18n';
 import type { AnnotationTarget } from '../../project/annotations';
 import type { InlineAnnotationTools } from '../../project/useInlineAnnotations';
 
-type Draft = { id: string; scope: string | undefined; target: AnnotationTarget; note: string };
+type Draft = {
+  previous?: Annotation;
+  id: string;
+  scope: string | undefined;
+  target: AnnotationTarget;
+  note: string;
+};
 
 export function useMarginAnnotations(
   tools: InlineAnnotationTools | undefined,
@@ -16,7 +23,7 @@ export function useMarginAnnotations(
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const pending = useRef<Promise<void> | null>(null);
-  const cancelled = useRef<Draft | null>(null);
+  const settled = useRef<WeakSet<Draft>>(new WeakSet());
   const active = draft && draft.scope === tools?.scope ? draft : null;
   const rows =
     tools && visible && viewport?.bounds
@@ -30,15 +37,17 @@ export function useMarginAnnotations(
 
   const commit = (): Promise<void> => {
     if (pending.current) return pending.current;
-    if (!tools || !active || active === cancelled.current) return Promise.resolve();
-    if (!active.note.trim()) {
+    if (!tools || !active || settled.current.has(active)) return Promise.resolve();
+    if (!active.note.trim() || active.previous?.note === active.note) {
       setDraft(null);
       return Promise.resolve();
     }
     setSaving(true);
     const task = tools
-      .save(active.target, active.note)
+      .save(active.target, active.note, active.previous)
       .then(() => {
+        // Focus may return to CodeMirror before React unmounts the field.
+        settled.current.add(active);
         setDraft((current) =>
           current?.id === active.id && current.scope === active.scope ? null : current,
         );
@@ -78,12 +87,36 @@ export function useMarginAnnotations(
           line.id,
           {
             top: line.top,
-            height: 22 * (notes.length + Number(editing)),
+            height: 22 * (notes.length + Number(editing && !active.previous)),
             content: (
               <div className="margin-annotation-content">
-                {notes.map(({ annotation }) => (
-                  <p key={annotation.id}>{annotation.note}</p>
-                ))}
+                {notes.map(({ annotation }) =>
+                  editing && active.previous?.id === annotation.id ? null : (
+                    <p key={annotation.id}>
+                      <button
+                        type="button"
+                        disabled={!!active || saving}
+                        data-tooltip={t('Modifier l’annotation')}
+                        onClick={() => {
+                          const target = editor.current?.captureMarginLine?.(
+                            line.anchor,
+                            line.text,
+                          );
+                          if (target)
+                            setDraft({
+                              id: line.id,
+                              scope: tools?.scope,
+                              target,
+                              previous: annotation,
+                              note: annotation.note,
+                            });
+                        }}
+                      >
+                        {annotation.note}
+                      </button>
+                    </p>
+                  ),
+                )}
                 {editing && (
                   <div className="margin-annotation-edit" data-text={active.note}>
                     <textarea
@@ -102,7 +135,7 @@ export function useMarginAnnotations(
                         if (event.key === 'Escape' && !saving) {
                           event.preventDefault();
                           event.stopPropagation();
-                          cancelled.current = active;
+                          settled.current.add(active);
                           setDraft(null);
                           editor.current?.focus();
                         } else if (event.key === 'Enter' && !event.shiftKey) {

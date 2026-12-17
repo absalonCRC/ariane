@@ -1,7 +1,51 @@
 {
+  "Aucune entité": ["No entities", "Ninguna entidad"],
+  "Précisez le critère « {0} ».": ["Choose a match for “{0}”.", "Elige una coincidencia para «{0}»."],
+  "Réunir les deux critères dans un même passage": ["Require both matches in the same passage", "Exigir ambos criterios en un mismo pasaje"],
+  "Accepter l’un ou l’autre des critères": ["Match either criterion", "Aceptar cualquiera de los dos criterios"],
+  "Les critères reliés par « Et » sont regroupés avant « Ou ».": ["“And” groups criteria together before “Or” is applied.", "Los criterios unidos por «Y» se agrupan antes de aplicar «O»."],
+  "et": ["and", "y"],
+  "ou": ["or", "o"],
+  "Choisissez un smart-tag ou une entité pour compléter la recherche.": ["Choose a smart tag or an entity to complete the search.", "Elige una etiqueta inteligente o una entidad para completar la búsqueda."],
+  "Suggestions de recherche": ["Search suggestions", "Sugerencias de búsqueda"],
+  "Ce projet ne contient encore aucune entité.": ["There are no entities in this project yet.", "Este proyecto aún no tiene entidades."],
+  "Ce projet ne contient encore aucun smart-tag.": ["There are no smart tags in this project yet.", "Este proyecto aún no tiene etiquetas inteligentes."],
+  "Et": ["And", "Y"],
+  "Ou": ["Or", "O"],
+  "Supprimer la vue « {0} » ?": ["Delete the view “{0}”?", "¿Eliminar la vista «{0}»?"],
+  "Supprimer la vue « {0} »": ["Delete the view “{0}”", "Eliminar la vista «{0}»"],
+  "Modifier la vue « {0} »": ["Edit the view “{0}”", "Editar la vista «{0}»"],
+  "Entités du projet": ["Project entities", "Entidades del proyecto"],
+  "{0} entité": ["{0} entity", "{0} entidad"],
+  "{0} entités": ["{0} entities", "{0} entidades"],
+  "Nouvelle entité": ["New entity", "Nueva entidad"],
+  "Séparez les alias par des virgules": ["Separate aliases with commas", "Separa los alias con comas"],
+  "Choisissez une entité": ["Select an entity", "Selecciona una entidad"],
+  "Personnages, lieux et autres noms": ["Characters, places and other names", "Personajes, lugares y otros nombres"],
+  "Retrouvez ses passages, ses relations et ses sources.": ["Find its passages, relationships and sources.", "Consulta sus pasajes, relaciones y fuentes."],
+  "Regroupez un nom et ses alias pour retrouver chaque apparition dans le manuscrit.": ["Group a name and its aliases to find each mention in the manuscript.", "Agrupa un nombre y sus alias para localizar cada mención en el manuscrito."],
+  "Enregistrez ou annulez les modifications avant la fusion.": ["Save or discard changes before merging.", "Guarda o descarta los cambios antes de fusionar."],
+  "Retirer la relation « {0} » ?": ["Remove the relationship “{0}”?", "¿Quitar la relación «{0}»?"],
+  "Retirer la relation": ["Remove relationship", "Quitar la relación"],
+  "Filtrer les commandes": ["Filter commands", "Filtrar comandos"],
+  "Rechercher une commande…": ["Find a command…", "Buscar un comando…"],
+  "Aucune commande ne correspond à cette recherche.": ["No commands match your search.", "Ningún comando coincide con tu búsqueda."],
+  "Rétablir {0} pour « {1} »": ["Restore {0} for “{1}”", "Restablecer {0} para «{1}»"],
   "Une fois cette option désactivée, un trait fin sous chaque nom reprend la couleur de son type.": [
     "With this option off, each name has a thin underline in its type’s color.",
     "Al desactivar esta opción, cada nombre se subraya con una línea fina del color de su tipo."
+  ],
+  "Effacer la recherche": [
+    "Clear search",
+    "Borrar búsqueda"
+  ],
+  "Occurrence précédente": [
+    "Previous match",
+    "Coincidencia anterior"
+  ],
+  "Occurrence suivante": [
+    "Next match",
+    "Coincidencia siguiente"
   ],
   "{0} sur {1} dans cette scène": [
     "{0} of {1} in this scene",
@@ -251,6 +295,10 @@
     "Invalid search reference.",
     "Referencia de búsqueda inválida."
   ],
+  "Espace": [
+    "Space",
+    "Espacio"
+  ],
   "Raccourci : {0}": [
     "Shortcut: {0}",
     "Atajo: {0}"
@@ -339,9 +387,13 @@
     "This card cannot be edited.",
     "Esta ficha no se puede editar."
   ],
-  "Mentions en attente d’actualisation": [
-    "Mentions awaiting an update",
-    "Menciones pendientes de actualizar"
+  "Les mentions d’un texte restent à analyser.": [
+    "Mentions in one text still need analysis.",
+    "Quedan por analizar las menciones de un texto."
+  ],
+  "Il reste à analyser les mentions de {0} textes.": [
+    "Mentions in {0} texts still need analysis.",
+    "Quedan por analizar las menciones de {0} textos."
   ],
   "Actualiser": [
     "Refresh",

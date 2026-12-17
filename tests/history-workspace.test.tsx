@@ -189,6 +189,9 @@ it('shows the saved reformulations on each side even when the manuscript text is
   );
   await render({ ...project, sections: [{ ...scene, writingAids: [{ ...aid, value: 'Élise reste sur le quai.' }] }] });
   expect(host.querySelector('.history-metadata')?.textContent).toBe('Reformulations modifiées');
+  expect(host.querySelector('.history-identical')?.textContent).toContain(
+    'Texte inchangé · Les essais de formulation diffèrent',
+  );
   const columns = host.querySelectorAll('.history-formulations section');
   expect(columns[0].textContent).toContain('Élise attend.');
   expect(columns[1].textContent).toContain('Élise reste sur le quai.');
@@ -271,6 +274,22 @@ it('follows the active text selected in the library without remounting the compa
   expect(host.querySelector('dialog')).toBeNull();
 });
 
+it('moves to a change with Alt and the arrows without intercepting text fields', async () => {
+  await render();
+  const region = host.querySelector<HTMLElement>('.history-comparison')!;
+  const move = (target: HTMLElement) => target.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }),
+  );
+  const field = region.appendChild(document.createElement('input'));
+  await act(async () => { expect(move(field)).toBe(true); });
+  expect(host.querySelector('.is-current-change')).toBeNull();
+  const scroller = region.querySelector<HTMLElement>('.history-diff-scroll')!;
+  scroller.focus();
+  await act(async () => { expect(move(scroller)).toBe(false); });
+  expect(host.querySelector('.is-current-change')).not.toBeNull();
+  expect(document.activeElement).toBe(scroller);
+});
+
 it('puts version commands in the contextual tools menu and connects them to the comparison', async () => {
   await render();
   expect(toolsHost.querySelector('#version-settings')?.getAttribute('aria-hidden')).toBe('false');
@@ -320,6 +339,8 @@ it('refreshes an open history when a new automatic version is created, without c
     id: 'auto-new',
     name: 'Sauvegarde automatique',
     automatic: true,
+    scope: scene.id,
+    sections: [],
     sessionId: 'session',
     created: '2026-11-05T13:15:44Z',
   };
@@ -340,7 +361,40 @@ it('refreshes an open history when a new automatic version is created, without c
   );
   await act(async () => root.render(<History {...props} versionRevision={1} />));
   expect([...current.options].map((option) => option.value)).toContain('auto-new');
+  expect(current.querySelector('option[value="auto-new"]')?.textContent).toContain(scene.title);
   expect(current.value).toBe('v1');
   await act(async () => button('Historique').click());
   expect(host.textContent).toContain('Séance d’écriture');
+  expect(host.querySelector('.version-session .version-timeline-title')?.textContent).toContain(scene.title);
+  expect(host.querySelector('.version-session .version-timeline-title time')?.textContent).toMatch(/:\d{2}:44/);
+});
+
+it('identifie la portée restaurée, revient à la comparaison avec Échap et conserve le choix après erreur', async () => {
+  const scoped = { ...version, scope: 'a' };
+  request.mockImplementation(async (cmd: string) => {
+    if (cmd === 'versions') return [scoped];
+    if (cmd === 'version') return scoped;
+    if (cmd === 'restore') throw new Error('Dossier indisponible');
+    return undefined;
+  });
+  await render();
+  await act(async () => button('Restaurer cette version').click());
+  const pane = () => host.querySelector('.history-confirm');
+  expect(pane()?.textContent).toContain('Le quai');
+  expect(pane()?.textContent).toContain('Premier jet');
+  await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+  expect(pane()).toBeNull();
+  expect(close).not.toHaveBeenCalled();
+  await act(async () => button('Restaurer cette version').click());
+  await act(async () => button('Confirmer la restauration').click());
+  expect(pane()?.querySelector('[role=alert]')?.textContent).toContain('Dossier indisponible');
+  expect(restore).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  const select = host.querySelector<HTMLSelectElement>('[aria-label="Version de référence"]')!;
+  await act(async () => {
+    select.value = 'current';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(pane()).toBeNull();
+  expect(button('Restaurer cette version').disabled).toBe(true);
 });

@@ -123,18 +123,27 @@ export function useSharedPanel(
       scrolled();
     };
     element.addEventListener('wheel', wheel, { passive: false });
-    const focus = () =>
-      !element.closest('[data-phase="exit"]') &&
-      element.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
-    const reduced =
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const previous = document.activeElement;
+    const focus = () => {
+      if (element.closest('[data-phase="exit"], [inert]')) return;
+      if (document.activeElement !== previous && document.activeElement !== document.body) return;
+      element.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
+    };
+    const motion =
+      typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const settle = () => {
+      if (!motion?.matches || !element.dataset.morphing) return;
+      scrolled();
+      focus();
+    };
     if (
       origin &&
       origin.width > 0 &&
       origin.height > 0 &&
-      !reduced &&
+      !motion?.matches &&
       typeof element.animate === 'function'
     ) {
+      motion?.addEventListener?.('change', settle);
       const destination = element.getBoundingClientRect();
       element.dataset.morphing = 'true';
       const surface = element.animate(
@@ -178,6 +187,7 @@ export function useSharedPanel(
         .catch(() => {});
     } else focus();
     return () => {
+      motion?.removeEventListener?.('change', settle);
       observer?.disconnect();
       anchorObserver?.disconnect();
       rail?.removeEventListener('scroll', reanchor);
@@ -194,8 +204,10 @@ export function useSharedPanel(
     const escape = (event: KeyboardEvent) => {
       if (
         event.key !== 'Escape' ||
+        event.isComposing ||
         event.defaultPrevented ||
-        ref.current?.closest('[data-phase="exit"]')
+        (event.target instanceof Element && event.target.closest('dialog[open]')) ||
+        ref.current?.closest('[data-phase="exit"], [inert], [hidden]')
       )
         return;
       event.preventDefault();

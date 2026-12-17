@@ -1,32 +1,40 @@
 # Utiliser ariane
 
-Ce guide accompagne la branche `codex/0.9.5`. Sur Mac, un projet est un dossier contenant le manuscrit, ses versions et ses sources. Dans l’aperçu Chrome, les projets sont conservés dans le stockage local du navigateur. Les deux environnements permettent d’essayer l’écriture, les smart-tags, les versions et l’export Markdown.
+Sur Mac, un projet est un dossier contenant le manuscrit, ses versions et ses sources. Dans l’aperçu Chrome, les projets sont conservés dans le stockage local du navigateur. Les deux environnements permettent d’essayer l’écriture, les smart-tags, les versions et l’export Markdown.
 
 [Créer ou rouvrir un projet](#créer-ou-rouvrir-un-projet) · [Écrire et reprendre une séance](#régler-la-page-et-reprendre-une-séance) · [Retrouver un passage](#rechercher-dans-le-texte) · [Consulter une source](#sources-et-vaults) · [Comparer des versions](#comparer-des-versions) · [Exporter](#import-et-export) · [Sauvegarder](#sauvegarder-et-restaurer)
 
 ## Créer ou rouvrir un projet
 
-Sur l’accueil, choisissez **Créer un projet** et saisissez son nom. **Détails du projet** permet de nommer la première scène et de choisir la langue du manuscrit. Sur Mac, choisissez aussi le dossier parent. Si vous laissez le titre de la première scène vide, elle s’appellera **Sans titre**. Vous pourrez la renommer dans le classeur.
+Depuis l’accueil, choisissez **Créer un projet** et saisissez son nom. La couverture prend l’initiale du projet. Si vous revenez à l’accueil, le formulaire conserve votre saisie. **Détails du projet** permet de nommer la première scène et de choisir la langue du manuscrit. Sur Mac, choisissez aussi le dossier parent. Si vous laissez le titre de la première scène vide, elle s’appellera **Sans titre**. Vous pourrez la renommer dans le classeur.
 
-Au premier projet, **Modèles locaux** affiche les sept outils et leur état. **Voir les exemples** ouvre leurs démonstrations. Vous pouvez créer le projet dès que son nom est renseigné, puis retrouver ces choix dans les paramètres.
+Si un projet est déjà ouvert, **Créer un projet** dans le menu revient à l’accueil. Appuyez sur **Entrée** pour ouvrir le formulaire. **Revenir au projet** retrouve votre séance. Vous pouvez aussi appuyer sur **Échap** depuis l’accueil. Sélectionner le projet actif dans la liste des projets garde votre travail en place.
+
+Vous pouvez commencer à écrire dès que le projet est créé. Dépliez **Modèles locaux** pour consulter les sept outils et leurs exemples. Ils restent accessibles dans **Paramètres**.
 
 ![Création du projet Le cahier des marées dans Chrome, avec les détails et la liste compacte des modèles](media/guide-creation.jpg)
 
-**Ouvrir un projet** affiche un catalogue avec un champ de recherche. Les projets épinglés apparaissent avant les récents. **Archives** retrouve les projets que vous avez rangés. Sur Mac, **Choisir un dossier…** ouvre aussi un projet absent du catalogue. Depuis le manuscrit, **⌘ O** rouvre le catalogue.
+**Ouvrir un projet** affiche un catalogue avec un champ de recherche. Dans ce champ, **Échap** efface le filtre. Quand le champ est vide, **Échap** retourne à l’accueil. Les projets épinglés apparaissent avant les récents. **Archives** retrouve les projets que vous avez rangés. Sur Mac, **Choisir un dossier…** ouvre aussi un projet absent du catalogue. Depuis le manuscrit, **⌘ O** rouvre le catalogue.
 
 ![Catalogue français dans Chrome, avec un projet épinglé et deux projets récents](media/guide-catalogue.jpg)
 
 ## Régler la page et reprendre une séance
 
-Ouvrez **Aa** pour essayer les polices au survol ou au clavier. Sur le curseur d’interligne, les flèches donnent un aperçu. **Entrée** adopte la valeur et **Échap** annule l’essai. Les paramètres retrouvent le dernier groupe et le dernier contrôle consultés dans la fenêtre.
+Ouvrez **Aa** pour essayer les polices au survol ou au clavier. Dans la barre de mise en forme, utilisez les flèches pour passer d’une commande à l’autre, puis **Entrée** pour l’appliquer à votre sélection. Sur le curseur d’interligne, les flèches donnent un aperçu. **Entrée** adopte la valeur et **Échap** annule l’essai. **Paramètres → Apparence** permet aussi de comparer les polices sur un extrait. Les paramètres retrouvent le dernier groupe et le dernier contrôle consultés dans la fenêtre.
 
-Dans le compteur, choisissez les mots, les caractères ou les lignes. Ouvrez-le pour suivre un objectif de scène en mots, caractères ou phrases, ou le nombre de chapitres modifiés pendant la séance. Le minuteur Pomodoro y est également accessible.
+Cliquez sur la valeur d’un réglage pour saisir un nombre précis. Pour l’interligne, la virgule et le point sont acceptés. **Entrée** valide et **Échap** annule la saisie en cours. Double-cliquez sur un curseur pour rétablir sa valeur par défaut. Après avoir déplacé un curseur à la souris, vous pouvez affiner le réglage avec les flèches. Une fois la saisie ou l’aperçu terminé, **Échap** ferme les réglages et revient à **Aa**.
 
-Dans **Paramètres → Écriture**, renseignez un objectif de mots pour le projet, la séance ou les deux. Le total du projet porte sur les scènes incluses dans le manuscrit. Le total de séance suit les mots ajoutés et retirés dans l’éditeur, y compris par dictée, prédiction ou annulation. La séance reprend à la réouverture du projet. **Terminer la séance** arrête le comptage et **Nouvelle séance** le remet à zéro. Vous pouvez masquer les objectifs dans le compteur.
+Survolez le compteur en bas de la page, cliquez dessus ou rejoignez-le avec **Tab**. La capsule s’agrandit pour afficher les modes de comptage et le minuteur Pomodoro. Les flèches gauche et droite parcourent les commandes. Vous pouvez compter les mots, les caractères ou les lignes. Le bouton de lecture démarre le minuteur, le met en pause puis le reprend au même instant. **Échap** replie les commandes et garde le décompte visible. La loupe et le micro ouvrent la recherche et la dictée dans la même capsule.
+
+Sélectionnez la cible pour définir un objectif de scène en mots, caractères ou phrases. Choisissez **chapitres** pour suivre le nombre de chapitres modifiés pendant la séance. Vérifiez la progression avant d’enregistrer. La capsule se colore de gauche à droite à mesure que vous avancez vers votre objectif. Survolez la cible ou rejoignez-la au clavier pour connaître le nombre restant. À la réouverture, tapez directement le nouvel objectif pour remplacer le précédent. Pour supprimer l’objectif, rouvrez la cible et choisissez **Retirer**.
+
+Dans **Paramètres → Écriture**, renseignez un objectif de mots pour le projet, la séance ou les deux. Le total du projet porte sur les scènes incluses dans le manuscrit. Le total de séance suit les mots ajoutés et retirés dans l’éditeur, y compris par dictée, prédiction ou annulation. La séance reprend à la réouverture du projet. **Terminer la séance** arrête le comptage et **Nouvelle séance** le remet à zéro. Vous pouvez masquer ces objectifs dans le calendrier du profil.
 
 Dans **⌘ K**, **Mot pour demain** attache une intention privée au passage courant. Rouvrez-la depuis la marge ou la palette pour la modifier ou l’effacer. **Revenir à la dernière frappe** retrouve le dernier passage modifié, même après avoir consulté une autre scène. La session mémorise aussi les positions de lecture du manuscrit et du document consulté.
 
 Le focus immersif libère la page pour écrire. Le focus de phrase et le focus de paragraphe atténuent le texte environnant. [Écriture sur Mac](media/current-writing.jpg) · [Focus de phrase](media/current-focus.jpg) · [Apparence sombre](media/current-dark.jpg)
+
+Pour ajouter un lien, sélectionnez un passage et cliquez sur **Lien**. Saisissez l’adresse et validez avec **Entrée**. **Échap** referme le champ sans modifier le texte. Pour corriger une adresse, sélectionnez quelques mots du lien et rouvrez le champ.
 
 ### Blancs, essais de formulation et répétitions
 
@@ -34,7 +42,9 @@ Dans le manuscrit, ouvrez les **Commandes** avec **⌘ K**. **Laisser un blanc**
 
 Sélectionnez une formulation dans un paragraphe et choisissez **Essayer une formulation** dans les commandes ou dans la barre de sélection. Saisissez l’autre formulation. **Original** et **Essai** changent la version affichée dans le paragraphe. Fermez le panneau pour conserver le travail en cours. **Repères d’écriture** rouvre les blancs et essais du texte affiché. Un passage modifié peut être affiché comme **Passage à rattacher**. Sélectionnez le nouveau passage avant d’ouvrir la liste pour y rattacher le repère.
 
-**Adopter l’essai** remplace la formulation en une édition annulable. **Garder l’original** ferme l’essai en conservant le manuscrit. Jusqu’à l’adoption, l’apprentissage, les compteurs et les exports utilisent l’original.
+**Adopter l’essai** remplace la formulation en une édition annulable. **Garder l’original** écarte l’essai. Pour le conserver sans modifier le texte, utilisez la croix ou **Échap**.
+
+Survolez le chevron après la phrase pour voir son rang parmi les formulations. Un clic passe à la suivante, **Maj + clic** à la précédente. Au clavier, placez le focus sur le chevron et utilisez **←** ou **→**. Chaque changement remplace le passage dans le manuscrit. **⌘ Z** rétablit la formulation précédente.
 
 Sélectionnez un mot entier pour souligner ses autres occurrences dans le paragraphe et ses deux voisins. Le soulignement disparaît avec **Échap** ou à la reprise de la frappe.
 
@@ -52,11 +62,15 @@ Ces repères sont calculés dans l’éditeur et sont également disponibles dan
 
 ## Bibliothèque et rangement
 
+Dans un projet, **F6** passe à la zone visible suivante et **Maj + F6** revient à la précédente. Sur certains claviers Mac, maintenez aussi **fn**. Vous pouvez ainsi quitter le manuscrit sans indenter le passage, atteindre la marge ou les commandes et revenir à la sélection. Si vous avez attribué F6 à une commande, ce raccourci personnalisé reste prioritaire.
+
+Classeur replié, survolez le bouton du thème en bas à gauche ou rejoignez-le au clavier. Utilisez les flèches pour parcourir **Smart-tags**, **Versions**, **Profil** et **Paramètres**. **Échap** referme la rangée et revient au thème. Dans une fenêtre étroite, les quatre raccourcis s’alignent au-dessus du bouton.
+
 Ouvrez le classeur avec **⌘ ⇧ B**. Le bandeau du projet donne accès aux projets épinglés, récents et archivés. Archiver un projet change sa place dans le catalogue et conserve son dossier.
 
-**Textes**, **Sources** et **Capture** partagent le classeur. Dans **Textes**, les textes inclus dans le manuscrit participent à la lecture continue, au comptage et à l’export du projet. Le bouton + ajoute une section, un chapitre ou une scène. Le nom se saisit directement sur une nouvelle ligne dans la sidebar : Entrée ou la coche valide, Échap annule. Aucun document vide n’est créé avant validation. Les sections ont une icône de dossier, les chapitres un livre ouvert et les scènes une feuille. Les scènes peuvent rester à la racine, dans une section ou dans un chapitre. Un chapitre ne peut pas être placé sous un autre chapitre, même par déplacement d’une section intermédiaire ; le + de chaque conteneur ajoute directement à cet emplacement. Les anciens dossiers sont présentés comme des sections, sans changer leur contenu. Le clic droit conserve les actions de rangement ; les outils de sélection apparaissent pour une sélection multiple.
+**Textes**, **Sources** et **Capture** partagent le classeur. Les flèches gauche et droite permettent de les parcourir. **Entrée** ou **Espace** ouvre la vue choisie. Dans **Textes**, les textes inclus dans le manuscrit participent à la lecture continue, au comptage et à l’export du projet. Le bouton + ajoute une section, un chapitre ou une scène. Le nom se saisit directement sur une nouvelle ligne dans la sidebar : Entrée ou la coche valide, Échap annule. Aucun document vide n’est créé avant validation. Les sections ont une icône de dossier, les chapitres un livre ouvert et les scènes une feuille. Les scènes peuvent rester à la racine, dans une section ou dans un chapitre. Un chapitre ne peut pas être placé sous un autre chapitre, même par déplacement d’une section intermédiaire ; le + de chaque conteneur ajoute directement à cet emplacement. Les anciens dossiers sont présentés comme des sections, sans changer leur contenu. Le clic droit conserve les actions de rangement ; les outils de sélection apparaissent pour une sélection multiple.
 
-Dans le classeur, laissez le pointeur sur un titre puis parcourez les titres voisins pour lire le début et la fin de leurs textes. Au clavier, ouvrez le menu contextuel avec **⇧ F10** et choisissez **Aperçu de la page**. **⌘ P** précise le chemin des scènes qui portent le même titre.
+Dans le classeur, laissez le pointeur sur un titre puis parcourez les titres voisins pour lire le début et la fin de leurs textes. Au clavier, ouvrez le menu contextuel avec **⇧ F10** et choisissez **Aperçu de la page**. Dans le menu, tapez l’initiale d’une action pour la rejoindre. Pour déplacer un seul élément au même niveau, choisissez **Monter la branche** ou **Descendre la branche**. **⌘ P** affiche un extrait des scènes et précise le chemin des textes qui portent le même titre. Les flèches parcourent les résultats et **Entrée** ouvre le texte choisi.
 
 Dans l’arbre, ⌘-clic sélectionne plusieurs éléments et ⇧-clic une plage visible. « Déplacer… » choisit une section, un chapitre ou la racine ; le glisser-déposer distingue avant, après et dedans. Déposer sur Textes déplace la sélection à la racine du projet. La duplication conserve le texte et les liens documentaires d’une branche.
 
@@ -88,7 +102,7 @@ Sur Mac, **Édition → Réorganiser le texte** permet aussi de réunir une scè
 
 La loupe au bas de la fenêtre ou **⌘ F** ouvre la recherche. La première occurrence du texte ouvert est sélectionnée. Depuis le champ ou l’éditeur, **↑** et **↓** parcourent les occurrences en boucle. Les accents, les ligatures françaises et les deux formes d’apostrophe sont pris en compte. Pour rejoindre une autre scène par son titre, utilisez **⌘ P**.
 
-Les fiches trouvées dans les vaults apparaissent dans de petites cartes flottantes au-dessus du champ, deux à la fois. Elles ne remplacent pas les suggestions et notes déjà présentes dans la marge. **Ajouter à la marge** y conserve volontairement une fiche pour le texte concerné, y compris après fermeture de la recherche et réouverture du projet. Le bouton de retrait enlève ce repère sans supprimer la fiche ni ses autres associations. Dans une fenêtre trop étroite pour afficher la marge habituelle, le repère reste enregistré.
+Les fiches trouvées dans les vaults apparaissent dans la capsule de recherche, deux à la fois. Depuis le champ, **F6** rejoint les fiches. Utilisez **←** et **→** pour les parcourir, **Page précédente** et **Page suivante** pour changer de paire. **Maj + F6** revient au champ. Si la recherche échoue, **Réessayer** relance la requête en cours. Elles ne remplacent pas les suggestions et notes déjà présentes dans la marge. **Ajouter à la marge** y conserve volontairement une fiche pour le texte concerné, y compris après fermeture de la recherche et réouverture du projet. Le bouton de retrait enlève ce repère sans supprimer la fiche ni ses autres associations. Dans une fenêtre trop étroite pour afficher la marge habituelle, le repère reste enregistré.
 
 ![Recherche de « marée » dans Chrome, avec une occurrence sélectionnée dans le manuscrit](media/guide-recherche.jpg)
 
@@ -100,27 +114,35 @@ Dans « Sources du projet », « Nouvelle fiche » crée une note dans le vault 
 
 Sources présente les entités indexées du Vault ariane et des vaults Obsidian connectés, regroupées par leur type. Choisissez un vault, puis dépliez Personne, Lieu ou un autre type présent dans ses données. Les documents sans type restent accessibles sous Note. Le nom d’une entité ouvre le lecteur existant. Les réglages de connexion et d’indexation restent accessibles via « Gérer les vaults… ».
 
-Dans la marge, le nom de chaque fiche prend la couleur de son type. Survolez une mention ou placez-y le focus avec Tab pour lire son type, la raison de sa présence et sa description ou un extrait. Un clic ou la touche Entrée ouvre la fiche complète.
+Au repos, la marge affiche le nom et le type de la première fiche repérée sur une ligne. Survolez cette mention ou rejoignez-la avec Tab pour voir le nombre de fiches détectées et les autres titres. Les flèches haut et bas parcourent les fiches. Un clic ou Entrée ouvre la fiche complète. Au clavier, Échap replie la liste. L’historique conserve les suggestions plus larges, notamment les fiches liées par thème.
 
-Une même fiche peut apparaître en marge de plusieurs lignes si son nom y revient. Dans **Paramètres → Sources et références**, la profondeur règle la recherche de sources liées autour du passage. Les fiches ajoutées volontairement à la marge restent associées au texte lorsque vous fermez la recherche.
+Une même fiche peut apparaître en marge de plusieurs lignes si son nom y revient. Pour régler la profondeur de recherche autour du passage, cliquez sur le niveau en bas à droite, près de **Aa**. Déplacez le curseur ou utilisez les flèches. **Échap** revient au bouton en conservant le niveau choisi. Ce réglage est aussi disponible dans **Paramètres → Sources et références**. **Ajouter à la marge** garde la fiche visible même quand la phrase quitte l’écran.
+
+**Associer à la préparation** crée une note propre à la section. Choisissez **Ouvrir la préparation** pour la modifier. Épingler la fiche ou retirer l’épingle conserve vos notes. Le document du vault reste intact.
 
 [Fiche de Mara Vale ouverte à côté du manuscrit sur Mac](media/current-sources.jpg)
 
 ### Entités automatiques et alias
 
-Une entité détectée reste colorée lorsque vous poursuivez sa phrase ou que son contexte est réanalysé. Modifier le nom lui-même retire la marque jusqu’à sa prochaine reconnaissance. Après sauvegarde et analyse, une entité nouvelle crée sa fiche dans le vault du projet. Si un nom correspond à plusieurs fiches ou ressemble de très près à un nom existant, cliquez sur la mention pour choisir la fiche correspondante ou confirmer une fiche distincte.
+Une entité détectée reste colorée lorsque vous poursuivez sa phrase ou que son contexte est réanalysé. Modifier le nom lui-même retire la marque jusqu’à sa prochaine reconnaissance. Sur Mac, après sauvegarde et analyse, une entité nouvelle crée sa fiche dans le vault du projet. Si un nom correspond à plusieurs fiches ou ressemble de très près à un nom existant, cliquez sur la mention pour choisir la fiche correspondante ou confirmer une fiche distincte.
 
 Dans une fiche du vault du projet, la section **Alias** accepte un nom par ligne. Renseignez sur une seule fiche les anciens noms, surnoms, pseudonymes ou noms historiques à reconnaître. Après **Enregistrer les alias**, ces formes renvoient à cette fiche. Cela fonctionne pour les personnes, les lieux et tous les types de fiches Markdown. Les alias de vaults externes sont lus depuis leurs fichiers et se modifient dans leur application d’origine.
 
 Dans la recherche, `/Gérer les entités` ouvre les identités du projet : occurrences, alias, confirmation, fiches et relations. Les sources externes restent consultables ; seules les fiches du vault ariane sont modifiables. Une fusion manuelle présente ses conséquences et peut être annulée depuis « Fusions précédentes » tant qu’une édition ultérieure n’empêche pas sa restauration sûre.
 
+Dans **Entités**, recherchez une fiche par son nom, son type ou l’un de ses alias. Cliquez sur un extrait pour rejoindre cette occurrence dans le texte. **⌘ Entrée** enregistre les informations d’identité. Les brouillons de fiches, de relations, de smart-tags et d’annotations restent disponibles quand vous changez de page dans le même projet. Validez-les avant de changer de projet, de variante ou de quitter ariane.
+
 Les fiches et les notes complètes proposent « Citée dans ce projet ». La liste rassemble les occurrences littérales du nom, des alias et des références de citation dans les textes actuels, y compris les textes de travail ; la corbeille est exclue. Les noms ambigus restent des occurrences textuelles, pas des identifications confirmées. Cliquer sur un passage ouvre et souligne l’occurrence dans le texte, en conservant la source consultable dans la marge.
 
 Les fiches de sources distinguent les **références explicites** des **mentions du nom**. Une mention littérale ne confirme pas une identité. Les associations choisies par l’auteur restent une information distincte. Les citations et les références sont insérées au curseur et remplacent la sélection éventuelle. Les définitions des notes sont placées en fin de scène. À l’export, les identifiants des notes sont rendus uniques par scène.
 
+Dans le lecteur, **Dans le manuscrit** rejoint les mentions de la source. **Retour à la lecture** retrouve la position que vous aviez quittée. Pour un long document Markdown ou un PDF de plusieurs pages, cliquez sur le numéro, tapez la page voulue et validez avec **Entrée**. **Échap** rétablit le numéro en cours.
+
 ### Annoter ou relier deux passages
 
 Sélectionner un passage puis **Annoter la sélection**, dans la barre de sélection ou le menu Édition, ouvre les annotations dans la marge des sources. Une annotation peut être modifiée, résolue puis rouverte. Elle reste séparée du manuscrit et des exports. Le passage est retrouvé par son texte exact et son contexte ; une annotation ambiguë ou dont le passage a changé est signalée comme introuvable. Les annotations restent dans le projet lors d’une restauration de version ; leur ancrage est alors réévalué.
+
+Dans le panneau **Annotations**, recherchez un mot de la note, du passage ou du titre de la scène. Dans le champ de modification, **⌘ Entrée** enregistre et **Échap** met la note de côté. Utilisez **Reprendre le brouillon** pour la poursuivre ou **Annuler** pour l’abandonner. Quand le contexte a changé, **Rattacher à cet extrait** apparaît si la citation est encore unique et à sa position initiale. Vérifiez le texte avant de confirmer.
 
 Dans **Annoter la sélection**, choisissez **Dicter une annotation** pour déposer la transcription dans la marge. Le module de dictée utilise le micro. Pour relier deux extraits, choisissez **Nouer deux passages**, sélectionnez l’autre extrait, ouvrez **Annoter la sélection**, puis **Relier à cette sélection**. Vous pouvez ajouter une légende. Les boutons **Origine** et **Destination** retrouvent les passages. Si une extrémité doit être rattachée, sélectionnez son nouveau texte puis confirmez dans la marge.
 
@@ -139,19 +161,29 @@ Pour lire une note de bas de page, activez le signe † dans la phrase, au clic,
 
 ## Smart-tags et vues enregistrées
 
-Le catalogue **Smart-tags** rassemble les tags du projet. Donnez à un tag un nom et une couleur. Vous pouvez l’affecter à une scène ou à une ligne. Un tag sur un titre ou un passage parent se transmet aux lignes qu’il contient. Le détail de la ligne distingue les affectations directes de celles héritées. Un tag peut aussi définir des propriétés de texte, de date, de nombre, de relation ou de case à cocher. Renseignez-les dans le détail ou dans la vue en tableau.
+Le catalogue **Smart-tags** rassemble les tags du projet. Donnez à un tag un nom et une couleur. Vous pouvez l’affecter à une scène ou à une ligne. Un tag sur un titre ou un passage parent se transmet aux lignes qu’il contient. Le détail de la ligne distingue les affectations directes de celles héritées. Un tag peut aussi définir des propriétés de texte, de date, de nombre, de relation ou de case à cocher. Renseignez ces propriétés dans le détail de la ligne. Le tableau les affiche à côté du passage. Les lignes vides qui servent d’espacement restent dans le manuscrit. Une ligne vide portant son propre tag ou une propriété figure aussi dans les résultats.
 
 ![Catalogue des smart-tags dans Chrome avec les deux scènes auxquelles le tag Enquête est affecté](media/guide-tags.jpg)
 
-Saisir `#enquête + #à revoir` pour une intersection, `#enquête, #à revoir` pour une union ou `@"Marie Curie" + #enquête` pour combiner identité et tag. ET a priorité sur OU. Utiliser les propositions pour choisir un homonyme. « Afficher les passages » ouvre une vue en consultation ; cliquer sur un passage rejoint son original. Une analyse en attente ne signifie pas qu’aucune mention n’existe.
+Dans la barre de recherche, utilisez **#** pour un smart-tag et **@** pour une entité. Les flèches parcourent les propositions. Appuyez sur **Entrée** pour choisir un nom ou départager deux homonymes.
 
-Donner un nom à une requête puis « Enregistrer la vue » la rend accessible depuis la même barre de recherche. Les IDs conservés permettent de retrouver tags et entités après renommage ; une référence manquante est signalée. La vue peut être renommée, modifiée ou supprimée.
+- `#enquête + #à revoir` demande les deux tags dans le même passage.
+- `#enquête, #à revoir` accepte l’un ou l’autre.
+- `@"Marie Curie" + #enquête` associe une identité à un tag.
+
+Les critères reliés par **Et** sont regroupés avant **Ou**. **Afficher les passages** ouvre une vue en lecture seule. Cliquez sur un extrait ou sélectionnez-le avec les flèches puis **Entrée** pour retrouver son emplacement dans le texte. Quand une analyse est en attente, des mentions peuvent encore apparaître.
+
+Cliquez sur **Enregistrer la vue**, donnez-lui un nom puis validez. Vous retrouverez la vue et ses critères dans la barre de recherche. Elle suit les changements de nom des tags et des entités. Si une référence manque, modifiez la vue pour la remplacer. Vous pouvez aussi renommer ou supprimer la vue.
 
 ## Comparer des versions
+
+Dans le comparateur, **⌥ ↓** et **⌥ ↑** passent d’une modification à l’autre. Si seuls les essais de formulation ont changé, vous pouvez les lire côte à côte. **Revenir au texte** redonne le clavier au manuscrit et retrouve la disposition du classeur utilisée avant la comparaison.
 
 Avant de reprendre une scène, ouvrez **Versions → Nommer une version**. Donnez-lui un nom reconnaissable, revenez au texte et modifiez le passage. Dans **Modifications**, choisissez le brouillon nommé comme référence et le texte courant en regard. Les retraits et les ajouts indiquent ce qui a changé. La comparaison indique aussi quand les deux textes sont identiques.
 
 Sélectionnez une phrase dans l’une des deux versions, puis activez **Aligner ici**. Si elle apparaît une fois dans chaque version, ses deux occurrences se placent à la même hauteur. Le réglage appartient à la comparaison affichée.
+
+Avant une restauration, relisez le nom, la date et la portée de la version. **Échap** revient à la comparaison. Si vous confirmez, ariane conserve d’abord une version du travail actuel.
 
 Dans **Historique**, dépliez une séance pour retrouver ses états automatiques. Dans **Variantes**, partez d’un état complet pour essayer une autre direction. Vous pouvez ensuite intégrer les passages retenus dans le texte principal. [Rétention, restauration et intégration des variantes](versionnement-ecriture.md)
 
@@ -159,9 +191,13 @@ Dans **Historique**, dépliez une séance pour retrouver ses états automatiques
 
 ## Capture rapide et boîte de réception
 
+Si vous lancez deux copies d’ariane qui partagent la même boîte de réception, le Mac tente de vous ramener à la fenêtre déjà ouverte. Si une alerte apparaît, revenez à cette fenêtre. Pour passer à l’autre copie, quittez d’abord la première avec **⌘ Q**.
+
 Tant qu’ariane est lancée, **⌘ ⇧ Espace** ouvre la capture rapide, même depuis une autre application. Le menu **Fichier → Capture rapide** fait la même chose. Le raccourci se change ou se désactive dans **Paramètres → Raccourcis** ; une combinaison réservée est refusée. Quitter ariane désactive ce raccourci jusqu’au prochain lancement.
 
-Écrivez dans la petite fenêtre. **Terminer** ou **⌘ Entrée** enregistre l’idée dans la boîte de réception, ferme la capture et rend la main à l’application précédente. En cas d’erreur, **Réessayer** reprend l’opération. **Échap**, le bouton de fermeture et un second appel du raccourci sauvegardent le brouillon puis masquent la capture. La perte de focus sauvegarde aussi le brouillon. Vous pouvez reprendre sa saisie et son historique d’annulation en rouvrant la capture. Après une relance d’ariane, le texte et la sélection sauvegardés sont restaurés.
+Écrivez dans la petite fenêtre. La coche « Enregistré » confirme la sauvegarde du brouillon après une pause dans la frappe. Vous pouvez terminer sans attendre la coche. **Terminer** ou **⌘ Entrée** enregistre l’idée dans la boîte de réception, ferme la capture et rend la main à l’application précédente. **Échap**, le bouton de fermeture et un second appel du raccourci sauvegardent le brouillon puis masquent la capture. La perte de focus sauvegarde aussi le brouillon. Vous pouvez reprendre sa saisie et son historique d’annulation en rouvrant la capture. Après une relance d’ariane, le texte et la sélection sauvegardés sont restaurés.
+
+Si le brouillon ne s’ouvre pas, **Réessayer** relance la lecture. Si l’enregistrement échoue, votre texte reste dans la fenêtre. Vous pouvez réessayer ou continuer à écrire. Dès que la dernière modification est enregistrée, la coche remplace l’alerte et vous pouvez reprendre la saisie au même endroit. Si la boîte de réception n’a pas pu s’ouvrir, **Réessayer** reprend l’ouverture en gardant la note en brouillon.
 
 Dans ariane, ouvrez **Capture** à côté de **Textes** et **Sources**. Les captures apparaissent dans le classeur et le manuscrit reste visible. Sélectionnez une capture pour l’ouvrir dans l’éditeur en lecture seule. Pour copier son texte dans le manuscrit, glissez-la dans l’éditeur. Un aperçu entre deux repères suit le pointeur et indique l’endroit où le texte sera inséré sur de nouvelles lignes. Cette insertion peut être annulée. Le bouton d’insertion à côté de chaque capture l’ajoute après la ligne du curseur. La capture reste disponible dans la liste. La liste propose les filtres **À ranger** et **Rangées**, ainsi que la recherche. Le bouton **Boîte de réception** de la capture rapide ouvre le même volet dans la fenêtre principale. **Fichier → Boîte de réception** fonctionne aussi depuis l’accueil, avant d’avoir ouvert un projet.
 
@@ -188,6 +224,8 @@ Au premier clic sur le micro, la capsule propose de télécharger Parakeet. Une 
 Un clic bref sur le micro active la dictée continue ; le clic suivant l'arrête. Le texte est inséré par fragments pendant l'enregistrement. Maintenir le bouton active le push-to-talk : le relâchement arrête immédiatement l'enregistrement puis lance la transcription. Le raccourci ⌘ ⇧ M suit les mêmes règles d'appui bref ou maintenu. Aucun double appui ni glissement de verrouillage n'est nécessaire.
 
 Le moteur Parakeet reste chargé pendant les fragments de dictée continue ; ceux-ci sont transcrits directement, sans attendre une mise au propre par le second modèle. Le push-to-talk garde la mise au propre après l'arrêt. Les modèles restent locaux. Si le manuscrit est modifié entre deux fragments, la suite est conservée dans une transcription à copier plutôt que d'écraser le texte. La dictée native n'est pas disponible dans l'aperçu navigateur.
+
+Si le texte a changé pendant la dictée, choisissez **Copier la transcription**. En cas de refus du presse-papiers, sélectionnez le texte et utilisez **⌘ C**. **Échap** et la croix masquent la transcription. Le micro permet de la retrouver pendant la session. Une fois le texte récupéré, choisissez **Supprimer la transcription**, puis **Supprimer définitivement** pour pouvoir lancer une autre dictée.
 
 La dictée utilise Parakeet TDT v3 de NVIDIA (CC BY 4.0, conversion MLX 4 bits par Animas Labs) et Spokenly Cleanup 1 (Apache 2.0). Spokenly indique prendre en charge le français, l’anglais, l’allemand et l’espagnol, avec une qualité moindre hors anglais ; l’italien reste en transcription brute. Les enregistrements et le traitement restent locaux.
 
@@ -221,11 +259,17 @@ Les DOCX sont convertis localement : la mise en page, les commentaires, le suivi
 
 Pour exporter sur Mac, ouvrez **Exporter le manuscrit** avec **⌘ ⇧ E**. Choisissez **Manuscrit entier** ou **Section actuelle**, puis le format **Markdown**, **PDF**, **Word** ou **EPUB**. L’export du manuscrit entier tient compte de l’inclusion des scènes. Vous pouvez fermer le panneau pendant la préparation.
 
+Dépliez **Textes inclus** pour vérifier l’ordre des scènes et les éventuelles exceptions. Le nom proposé reprend celui du projet ou de la section. Si vous fermez la fenêtre, **Voir l’export** dans la notification permet de suivre le travail. **Annuler l’export** interrompt la préparation. Une fois le fichier enregistré sur Mac, **Copier le chemin** permet de retrouver son emplacement.
+
 Les exports PDF, Word et EPUB acceptent les images locales au projet. Les ressources distantes, liens symboliques sortant du projet et fragments HTML/TeX/Typst bruts sont refusés. L’export Markdown conserve le texte.
 
 Dans Chrome, **Exporter le manuscrit** télécharge un fichier Markdown. Pour importer un dossier ou un DOCX, ou produire une édition PDF, Word ou EPUB, ouvrez un projet dans l’application macOS. [Choisir le format et le périmètre sur Mac](media/current-export.jpg)
 
 ## Sauvegarder et restaurer
+
+Si un fichier Markdown du manuscrit a changé en dehors d’ariane, ouvrez la notification en haut de la fenêtre puis **Lire la version externe**. Si vous avez fermé l’alerte, le point de la barre supérieure permet de la retrouver. Vous pouvez aussi ouvrir **Paramètres → Projet et données → Fichiers modifiés ailleurs** et choisir la scène.
+
+La comparaison montre les deux textes. **Première différence** ramène chaque colonne au premier écart. Sélectionnez **Dans ariane** ou **Fichier Markdown** avec les flèches ou à la souris. Le bouton de confirmation indique le texte que vous choisissez. L’autre texte est copié dans le dossier `recuperation/` du projet. Si le fichier est modifié entre-temps, cliquez sur **Actualiser** et relisez les changements avant de confirmer. **Échap** ferme la comparaison sans remplacer le texte.
 
 Dans **Paramètres → Projet et données**, « Sauvegarder le projet » crée un dossier dans la destination de votre choix. Il contient la base du projet, ses versions et variantes, ses fichiers Markdown, ses pièces jointes et le vault appartenant au projet. Conservez le dossier complet avec son inventaire. « Restaurer une copie du projet » vérifie la sauvegarde et crée une copie dans un nouveau dossier. Ouvrez ce dossier avec **Fichier → Ouvrir un projet**. Les commandes de sauvegarde et de restauration des captures figurent sur cette même page.
 

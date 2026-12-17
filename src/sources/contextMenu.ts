@@ -24,6 +24,7 @@ export function sourceContext(
     onRead?: () => unknown;
     onCite?: (quote: string) => unknown;
     onAssociate?: () => unknown;
+    associationLabel?: string;
   } = {},
 ): MenuContent {
   const actions: MenuAction[] = [],
@@ -34,7 +35,7 @@ export function sourceContext(
   if (quote && options.onCite)
     actions.push({ label: t('Citer l’extrait'), icon: Quote, run: () => options.onCite!(quote) });
   if (options.onAssociate)
-    actions.push({ label: t('Associer à la préparation'), icon: Link2, run: options.onAssociate });
+    actions.push({ label: options.associationLabel ?? t('Associer à la préparation'), icon: Link2, run: options.onAssociate });
   if (typeof navigator.clipboard?.writeText === 'function') {
     if (quote)
       copy.push({

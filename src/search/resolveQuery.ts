@@ -3,12 +3,22 @@ import type { SmartTag } from '../contracts/smartTags';
 import type { EntityCatalog } from '../contracts/entityIdentity';
 import { canonicalEntity } from '../entities/model';
 import { parseQuery, normalizeName, quoteName } from './query';
+export const ambiguousReference = 'Plusieurs identités portent ce nom. Choisissez une référence.';
+export class QueryReferenceError extends Error {
+  constructor(
+    readonly index: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export function resolveQuery(
   input: string,
   tags: SmartTag[],
   catalog: EntityCatalog,
   choices: Record<string, string> = {},
 ): StructuredQuery {
+  let index = 0;
   return {
     version: 1,
     groups: parseQuery(input).map((group) =>
@@ -22,18 +32,19 @@ export function resolveQuery(
         const matches = values.filter((v) =>
           v.names.some((n) => normalizeName(n) === normalizeName(term.name)),
         );
-        const chosen = choices[term.kind + ':' + normalizeName(term.name)];
+        const key = term.kind + ':' + normalizeName(term.name);
+        const chosen = choices[index + ':' + key] ?? choices[key];
         const match = chosen
           ? matches.find((v) => v.id === chosen)
           : matches.length === 1
             ? matches[0]
             : undefined;
         if (!match)
-          throw Error(
-            matches.length > 1
-              ? 'Plusieurs identités portent ce nom. Choisissez une référence.'
-              : 'Référence de recherche introuvable.',
+          throw new QueryReferenceError(
+            index,
+            matches.length > 1 ? ambiguousReference : 'Référence de recherche introuvable.',
           );
+        index++;
         return { kind: term.kind, id: match.id };
       }),
     ),
@@ -43,6 +54,7 @@ export function queryLabel(
   query: StructuredQuery,
   tags: SmartTag[],
   catalog: EntityCatalog,
+  words?: { and: string; or: string },
 ): string {
   if (
     query.version !== 1 ||
@@ -62,9 +74,9 @@ export function queryLabel(
                 ? canonicalEntity(catalog, term.id)?.title
                 : undefined;
           if (!name) throw Error('Une référence de cette vue est introuvable.');
-          return (term.kind === 'tag' ? '#' : '@') + quoteName(name);
+          return (term.kind === 'tag' ? '#' : '@') + (words ? name : quoteName(name));
         })
-        .join(' + '),
+        .join(words ? ' ' + words.and + ' ' : ' + '),
     )
-    .join(', ');
+    .join(words ? ' ' + words.or + ' ' : ', ');
 }

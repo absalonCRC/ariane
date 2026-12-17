@@ -32,56 +32,44 @@ pub fn links(root: &Path, section: &str) -> Result<Vec<serde_json::Value>> {
     Ok(out)
 }
 
-fn pin_database(root: &Path) -> Result<rusqlite::Connection> {
+fn pin_database(root: &Path, section: &str) -> Result<rusqlite::Connection> {
     let c = database(root)?;
-    c.execute_batch("CREATE TABLE IF NOT EXISTS margin_pins(section TEXT,source TEXT,PRIMARY KEY(section,source));").app()?;
-    Ok(c)
-}
-fn valid_scene(root: &Path, section: &str) -> Result<()> {
-    let scene = super::section(&database(root)?, section)?.ok_or("Texte introuvable.")?;
+    let scene = super::section(&c, section)?.ok_or("Texte introuvable.")?;
     if scene.kind != "scene" || scene.trashed {
         return Err("Choisissez un texte ouvert pour ajouter une fiche.".into());
     }
-    Ok(())
+    c.execute_batch("CREATE TABLE IF NOT EXISTS margin_pins(section TEXT,source TEXT,PRIMARY KEY(section,source));").app()?;
+    Ok(c)
 }
-pub fn margin_pins(root: &Path, section: &str) -> Result<Vec<crate::model::Source>> {
-    valid_scene(root, section)?;
-    let c = pin_database(root)?;
-    let mut q=c.prepare("SELECT l.payload FROM links l JOIN margin_pins p ON p.section=l.section AND p.source=l.source WHERE l.section=? ORDER BY p.rowid").app()?;
-    let rows = q.query_map([section], |r| r.get::<_, String>(0)).app()?;
-    rows.map(|row| serde_json::from_str(&row.app()?).app())
-        .collect()
+
+// A pin points to the live source. Only an explicit association creates a private copy.
+pub fn margin_pins(root: &Path, section: &str) -> Result<Vec<String>> {
+    let c = pin_database(root, section)?;
+    let mut q = c
+        .prepare("SELECT source FROM margin_pins WHERE section=? ORDER BY rowid")
+        .app()?;
+    let rows = q.query_map([section], |row| row.get(0)).app()?;
+    rows.collect::<std::result::Result<_, _>>().app()
 }
-pub fn pin(
-    root: &Path,
-    section: &str,
-    source: &crate::model::Source,
-) -> Result<Vec<crate::model::Source>> {
-    valid_scene(root, section)?;
-    let mut c = pin_database(root)?;
-    let tx = c.transaction().app()?;
-    tx.execute(
-        "INSERT OR IGNORE INTO links(section,source,payload) VALUES(?,?,?)",
-        rusqlite::params![section, source.id, serde_json::to_string(source).app()?],
-    )
-    .app()?;
-    tx.execute(
-        "INSERT OR IGNORE INTO margin_pins(section,source) VALUES(?,?)",
-        rusqlite::params![section, source.id],
-    )
-    .app()?;
-    tx.commit().app()?;
-    margin_pins(root, section)
-}
-pub fn unpin(root: &Path, section: &str, id: &str) -> Result<Vec<crate::model::Source>> {
-    valid_scene(root, section)?;
-    pin_database(root)?
+
+pub fn pin(root: &Path, section: &str, id: &str) -> Result<()> {
+    pin_database(root, section)?
         .execute(
-            "DELETE FROM margin_pins WHERE section=? AND source=?",
-            rusqlite::params![section, id],
+            "INSERT OR IGNORE INTO margin_pins(section,source) VALUES(?,?)",
+            [section, id],
         )
         .app()?;
-    margin_pins(root, section)
+    Ok(())
+}
+
+pub fn unpin(root: &Path, section: &str, id: &str) -> Result<()> {
+    pin_database(root, section)?
+        .execute(
+            "DELETE FROM margin_pins WHERE section=? AND source=?",
+            [section, id],
+        )
+        .app()?;
+    Ok(())
 }
 
 pub fn cite(root: &Path, id: &str, payload: serde_json::Value) -> Result<()> {
@@ -116,30 +104,34 @@ mod tests {
             &scene.id,
             "other",
             serde_json::json!({"id":"other"}),
-            false,
+            true,
         )
         .unwrap();
-        pin(temp.path(), &scene.id, &source).unwrap();
-        let original = serde_json::to_value(&source).unwrap();
-        let mut edited = original.clone();
+        pin(temp.path(), &scene.id, &source.id).unwrap();
+        assert_eq!(links(temp.path(), &scene.id).unwrap().len(), 1);
+        let mut edited = serde_json::to_value(&source).unwrap();
         edited["text"] = "Notes de préparation".into();
+        let original = serde_json::to_value(&source).unwrap();
+        assert!(associate(temp.path(), &scene.id, &source.id, original.clone(), true).unwrap());
         assert!(associate(temp.path(), &scene.id, &source.id, edited.clone(), false).unwrap());
         assert!(!associate(temp.path(), &scene.id, &source.id, original, true).unwrap());
-        pin(temp.path(), &scene.id, &source).unwrap();
+        pin(temp.path(), &scene.id, &source.id).unwrap();
         assert!(links(temp.path(), &scene.id).unwrap().contains(&edited));
-        assert_eq!(margin_pins(temp.path(), &scene.id).unwrap().len(), 1);
+        assert_eq!(
+            margin_pins(temp.path(), &scene.id).unwrap(),
+            std::slice::from_ref(&source.id)
+        );
         assert_eq!(links(temp.path(), &scene.id).unwrap().len(), 2);
-        assert!(unpin(temp.path(), &scene.id, &source.id)
-            .unwrap()
-            .is_empty());
+        unpin(temp.path(), &scene.id, &source.id).unwrap();
+        assert!(margin_pins(temp.path(), &scene.id).unwrap().is_empty());
         assert_eq!(links(temp.path(), &scene.id).unwrap().len(), 2);
         assert!(file.exists());
-        assert!(pin(temp.path(), "missing", &source).is_err());
+        assert!(pin(temp.path(), "missing", &source.id).is_err());
         database(temp.path())
             .unwrap()
             .execute("UPDATE sections SET trashed=1 WHERE id=?", [&scene.id])
             .unwrap();
-        assert!(pin(temp.path(), &scene.id, &source).is_err());
+        assert!(pin(temp.path(), &scene.id, &source.id).is_err());
     }
     #[test]
     fn pins_are_added_to_existing_projects_without_changing_their_schema_version() {

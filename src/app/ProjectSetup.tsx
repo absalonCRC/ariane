@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, FolderOpen } from 'lucide-react';
 import { t, useLocale } from '../i18n';
 import { native } from '../platform/client';
+import { AnimatedDetails } from '../components/AnimatedDetails';
+import { ProjectCover } from '../project/ProjectCatalog';
 import { RuntimeModuleSettings } from './RuntimeModuleSettings';
 
 export interface NewProjectFields {
@@ -20,7 +22,6 @@ const documentLanguages = [
 ] as const;
 
 export function ProjectSetup({
-  firstProject,
   draft,
   onChange,
   busy,
@@ -28,7 +29,6 @@ export function ProjectSetup({
   onCreate,
   onChooseFolder,
 }: {
-  firstProject: boolean | null;
   draft: NewProjectFields;
   onChange: (fields: Partial<NewProjectFields>) => void;
   busy: boolean;
@@ -42,6 +42,10 @@ export function ProjectSetup({
   useEffect(() => {
     nameInput.current?.focus({ preventScroll: true });
   }, []);
+  useEffect(() => {
+    if (!busy && document.activeElement === document.body && !nameInput.current?.closest('[hidden]'))
+      nameInput.current?.focus({ preventScroll: true });
+  }, [busy]);
   const languageName = documentLanguages.find(([code]) => code === language)?.[1];
   const location = folder?.split('/').filter(Boolean).at(-1) || folder;
   const details = [
@@ -54,10 +58,12 @@ export function ProjectSetup({
   return (
     <main
       className="workspace-screen workspace-page project-setup"
+      aria-busy={busy}
       aria-labelledby="setup-title"
       onKeyDown={(event) => {
         if (
           event.key !== 'Escape' ||
+          event.nativeEvent.isComposing ||
           event.defaultPrevented ||
           busy ||
           event.target instanceof HTMLSelectElement
@@ -68,8 +74,9 @@ export function ProjectSetup({
             ? event.target.closest<HTMLDetailsElement>('details[open]')
             : null;
         if (disclosure) {
-          disclosure.open = false;
-          disclosure.querySelector('summary')?.focus();
+          const summary = disclosure.querySelector('summary');
+          if (summary?.getAttribute('aria-expanded') === 'true') summary.click();
+          summary?.focus({ preventScroll: true });
         } else {
           onBack();
         }
@@ -92,6 +99,7 @@ export function ProjectSetup({
           if (name.trim() && !busy) void onCreate(draft);
         }}
       >
+        <ProjectCover name={name.trim()} />
         <label className="setup-name">
           {t('Nom du projet')}
           <input
@@ -99,7 +107,7 @@ export function ProjectSetup({
             required
             ref={nameInput}
             value={name}
-            disabled={busy}
+            readOnly={busy}
             placeholder={t('Le titre de votre projet')}
             onChange={(event) => onChange({ name: event.target.value })}
           />
@@ -108,12 +116,16 @@ export function ProjectSetup({
           {t('Créer le projet')} <ArrowRight size={15} aria-hidden="true" />
         </button>
       </form>
-      <details className="setup-options">
-        <summary>
-          <ChevronDown size={14} aria-hidden="true" />
-          <span>{t('Détails du projet')}</span>
-          <small>{details}</small>
-        </summary>
+      <AnimatedDetails
+        className="setup-options"
+        summary={
+          <>
+            <ChevronDown size={14} aria-hidden="true" />
+            <span>{t('Détails du projet')}</span>
+            <small>{details}</small>
+          </>
+        }
+      >
         <fieldset disabled={busy}>
           <label>
             {t('Titre de la première scène')}
@@ -153,17 +165,19 @@ export function ProjectSetup({
             </div>
           )}
         </fieldset>
-      </details>
-      <details className="setup-models" open={firstProject === true}>
-        <summary>
-          <span>{t('Modèles locaux')}</span>
-          <ChevronDown size={16} aria-hidden="true" />
-          <small>
-            {t('Ces outils sont facultatifs. Vous pouvez aussi les ajouter dans les paramètres.')}
-          </small>
-        </summary>
+      </AnimatedDetails>
+      <AnimatedDetails
+        className="setup-options setup-models"
+        summary={
+          <>
+            <ChevronDown size={14} aria-hidden="true" />
+            <span>{t('Modèles locaux')}</span>
+            <small>{t('Dictée, lecture et révision · Facultatif')}</small>
+          </>
+        }
+      >
         <RuntimeModuleSettings documentLanguage={language} setup />
-      </details>
+      </AnimatedDetails>
     </main>
   );
 }

@@ -1,4 +1,8 @@
-import { MarginTextSize } from '../components/MarginTextSize';
+import {
+  ArchiveRestore, BookOpen, DatabaseBackup, Feather, Folder, GitBranch, Keyboard,
+  Monitor, PackageOpen, Share, Tags,
+} from 'lucide-react';
+import { navigateOptions } from '../components/buttonNavigation';
 import { WritingGoals } from '../components/WritingGoals';
 import { useRuntimeModels } from './runtimeModels';
 import { RuntimeModuleSettings } from './RuntimeModuleSettings';
@@ -10,7 +14,8 @@ import { consumeShortcutSettings } from './commands/shortcuts';
 import { EntityPreferences } from '../enrichment/EntityPreferences';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { t, useLocale } from '../i18n';
-import { ReadingComfort } from '../components/ReadingComfort';
+import { ReadingComfort, TextSizes } from '../components/ReadingComfort';
+import { TypographyModes } from '../components/TypographyModes';
 import { WritingModes } from '../components/WritingModes';
 import { depthLevel } from '../components/depthLevels';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -21,12 +26,12 @@ import { choosePath } from './choosePath';
 import type { Theme } from './useTheme';
 import { WorkspaceScreen } from '../components/WorkspaceScreen';
 const pages = [
-  ['appearance', 'Apparence'],
-  ['writing', 'Écriture'],
-  ['sources', 'Sources et références'],
-  ['project', 'Projet et données'],
-  ['models', 'Modèles locaux'],
-  ['shortcuts', 'Raccourcis'],
+  ['appearance', 'Apparence', Monitor],
+  ['writing', 'Écriture', Feather],
+  ['sources', 'Sources et références', BookOpen],
+  ['project', 'Projet et données', Folder],
+  ['models', 'Modèles locaux', PackageOpen],
+  ['shortcuts', 'Raccourcis', Keyboard],
 ] as const;
 type PreferencePage = (typeof pages)[number][0];
 type PreferenceLocation = { page: PreferencePage; control?: string; inner: number; outer: number };
@@ -43,6 +48,7 @@ export function Preferences({
   theme,
   onTheme,
   project,
+  externalChanges,
   sources,
   onExport,
   onHistory,
@@ -58,6 +64,7 @@ export function Preferences({
   theme: Theme;
   onTheme: (value: Theme) => void;
   project: Project;
+  externalChanges?: ReactNode;
   sources: ReactNode;
   onExport: () => void;
   onHistory: () => void;
@@ -68,6 +75,7 @@ export function Preferences({
 }) {
   useLocale();
   const models = useRuntimeModels();
+  const [sampleFont, setSampleFont] = useState<Values['font'] | null>(null);
   const [expandedTool, setExpandedTool] = useState<string>();
   const [page, setPage] = useState<PreferencePage>(() => {
     const saved = locations.get(project.path)?.page;
@@ -75,6 +83,20 @@ export function Preferences({
   });
   const mixedScope = page === 'appearance' || (native && (page === 'writing' || page === 'project'));
   const texts = page === 'project' ? project.sections.filter((s) => s.kind === 'scene' && !s.trashed) : [];
+  const projectTab = useRef<HTMLButtonElement>(null);
+  const pending = project.conflicts?.length ?? 0;
+  const priorPending = useRef(pending);
+  useEffect(() => {
+    const resolved = pending < priorPending.current;
+    priorPending.current = pending;
+    if (!resolved || page !== 'project') return;
+    const active = document.activeElement;
+    if (active !== document.body && active !== projectTab.current?.closest('.workspace-screen')) return;
+    // The trigger of the comparison no longer exists once its scene is resolved.
+    const next = projectTab.current?.closest('.settings-workspace')
+      ?.querySelector<HTMLButtonElement>('.mirror-open');
+    (next ?? projectTab.current)?.focus({ preventScroll: true });
+  }, [page, pending]);
   const detach = useRef<() => void>(undefined);
   const rememberPage = useCallback((inner: HTMLDivElement | null) => {
     detach.current?.();
@@ -84,9 +106,12 @@ export function Preferences({
     const prior = locations.get(project.path);
     const location = prior?.page === page ? prior : { page, inner: 0, outer: 0 };
     locations.set(project.path, location);
+    const savedControl = location.control;
     const frame = requestAnimationFrame(() => {
-      if (location.control) {
-        const target = Array.from(inner.querySelectorAll<HTMLElement>(controls)).find(el => controlKey(el) === location.control);
+      // During the first frame a user can already move to a new control.
+      const active = document.activeElement;
+      if (savedControl && location.control === savedControl && (active === document.body || active === outer)) {
+        const target = Array.from(inner.querySelectorAll<HTMLElement>(controls)).find(el => controlKey(el) === savedControl);
         (target ?? outer?.querySelector<HTMLElement>('nav [aria-current="page"]'))?.focus({ preventScroll: true });
       }
       inner.scrollTop = location.inner;
@@ -104,13 +129,14 @@ export function Preferences({
       outer?.removeEventListener('scroll', scroll, true);
     };
   }, [project.path, page]);
-  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupAction, setBackupAction] = useState<'backup' | 'restore'>();
+  const backupBusy = !!backupAction;
   const [backupResult, setBackupResult] = useState('');
   const restoreAbort = useRef<AbortController | null>(null);
   useEffect(() => () => restoreAbort.current?.abort(), []);
   const backup = async (restore: boolean) => {
     if (backupBusy) return;
-    setBackupBusy(true);
+    setBackupAction(restore ? 'restore' : 'backup');
     setBackupResult('');
     try {
       const path = restore
@@ -132,12 +158,12 @@ export function Preferences({
     } catch (error) {
       onError(error);
     } finally {
-      setBackupBusy(false);
+      setBackupAction(undefined);
     }
   };
   const backupCaptures = async (restore: boolean) => {
     if (backupBusy) return;
-    setBackupBusy(true);
+    setBackupAction(restore ? 'restore' : 'backup');
     setBackupResult('');
     const operation = new AbortController();
     restoreAbort.current = operation;
@@ -190,7 +216,7 @@ export function Preferences({
       if (!operation.signal.aborted) onError(error);
     } finally {
       restoreAbort.current = null;
-      setBackupBusy(false);
+      setBackupAction(undefined);
     }
   };
   return (
@@ -203,14 +229,23 @@ export function Preferences({
       capsuleTrail={[t(pages.find(([id]) => id === page)![1])]}
     >
       <div className="settings-workspace">
-        <nav aria-label={t('Catégories de paramètres')}>
-          {pages.map(([id, label]) => (
+        <nav
+          aria-label={t('Catégories de paramètres')}
+          onKeyDown={(event) => {
+            const items = Array.from(event.currentTarget.querySelectorAll('button'));
+            const columns = items.findIndex((item) => item.offsetTop > items[0].offsetTop);
+            navigateOptions(event, columns > 0 ? columns : 1);
+          }}
+        >
+          {pages.map(([id, label, Icon]) => (
             <button
               key={id}
+              ref={id === 'project' ? projectTab : undefined}
               aria-current={page === id ? 'page' : undefined}
               disabled={backupBusy}
-              onClick={() => setPage(id)}
+              onClick={() => { setSampleFont(null); setPage(id); }}
             >
+              <Icon size={15} strokeWidth={1.6} aria-hidden="true" />
               {t(label)}
             </button>
           ))}
@@ -223,7 +258,7 @@ export function Preferences({
           {page === 'appearance' && (
             <>
               <h2>{t('Apparence')}</h2>
-              <div className="settings-columns">
+              <div className="settings-columns appearance-columns">
                 <section className="settings-group">
                   <h3>{t('Interface')}</h3>
                   <p className="settings-description">
@@ -243,7 +278,8 @@ export function Preferences({
                             className={'theme-sample theme-sample-' + choice}
                             aria-hidden="true"
                           >
-                            Aa
+                            <span>Aa</span>
+                            <i />
                           </span>
                           {{ light: t('Clair'), dark: t('Sombre'), system: t('Système') }[choice]}
                         </button>
@@ -253,47 +289,30 @@ export function Preferences({
                 </section>
                 <section className="settings-group">
                   <h3>{t('Texte de ce projet')}</h3>
-                  <label>
-                    {t('Typographie')}
-                    <select
-                      value={value.font}
-                      onChange={(e) => onChange({ font: e.target.value as Values['font'] })}
-                    >
-                      <option value="literary">{t('Littéraire · EB Garamond')}</option>
-                      <option value="sans">{t('Sans empattement · Figtree')}</option>
-                      <option value="mono">{t('Chasse fixe · Source Code Pro')}</option>
-                    </select>
-                  </label>
-                  <label>
-                    {t('Taille du texte · {0} px', { 0: value.fontSize })}
-                    <input
-                      aria-label={t('Taille du texte')}
-                      type="range"
-                      min="17"
-                      max="30"
-                      value={value.fontSize}
-                      onChange={(e) => onChange({ fontSize: +e.target.value })}
-                    />
-                  </label>
-                  <MarginTextSize value={value} onChange={onChange} />
+                  <TypographyModes
+                    value={value.font}
+                    onChange={(font) => onChange({ font })}
+                    onPreview={setSampleFont}
+                    showNames
+                  />
+                  <TextSizes value={value} onChange={onChange} />
                   <ReadingComfort value={value} onChange={onChange} />
                 </section>
+                <figure className="settings-type-preview">
+                  <figcaption>{t('Aperçu de la page')}</figcaption>
+                  <p
+                    className={'font-mode-' + (sampleFont ?? value.font)}
+                    style={{
+                      fontSize: value.fontSize,
+                      lineHeight: value.lineHeight ?? 1.5,
+                      width: ((value.columnWidth ?? 750) / 900) * 100 + '%',
+                      maxWidth: value.columnWidth ?? 750,
+                    }}
+                  >
+                    {t('Au bord du chemin, la lumière du matin glissait entre les branches.')}
+                  </p>
+                </figure>
               </div>
-              <p
-                className="settings-type-preview"
-                style={{
-                  fontFamily: {
-                    literary: 'var(--writing-serif)',
-                    sans: 'var(--writing-sans)',
-                    mono: 'var(--writing-mono)',
-                  }[value.font],
-                  fontSize: value.fontSize,
-                  lineHeight: value.lineHeight ?? 1.5,
-                  maxWidth: value.columnWidth ?? 750,
-                }}
-              >
-                {t('La page s’ouvre. Une phrase trouve son rythme.')}
-              </p>
             </>
           )}
           {page === 'writing' && (
@@ -304,8 +323,8 @@ export function Preferences({
               </p>}
               <div className="settings-columns">
                 <section className="settings-group">
-                  <h3>{t('Manuscrit')}</h3>
-                  <WritingModes value={value} onChange={onChange} />
+                  <h3>{t('Dans le manuscrit')}</h3>
+                  <WritingModes value={value} onChange={onChange} showNames />
                   {value.typewriter && (
                     <label className="preference-toggle">
                       <span>
@@ -330,48 +349,54 @@ export function Preferences({
                       onChange={(e) => onChange({ revision: e.target.checked })}
                     />
                   </label>
+                  <div className="writing-selects">
+                    <label>
+                      {t('Compteur')}
+                      <select
+                        value={value.countMode}
+                        onChange={(e) =>
+                          onChange({ countMode: e.target.value as Values['countMode'] })
+                        }
+                      >
+                        <option value="words">{t('Mots')}</option>
+                        <option value="characters">{t('Caractères')}</option>
+                        <option value="lines">{t('Lignes')}</option>
+                      </select>
+                    </label>
+                    <label>
+                      {t('Langue du document')}
+                      <select
+                        value={value.language}
+                        onChange={(e) => onChange({ language: e.target.value })}
+                      >
+                        <option value="fr">Français</option>
+                        <option value="en">English</option>
+                        <option value="es">Español</option>
+                        <option value="de">Deutsch</option>
+                        <option value="it">Italiano</option>
+                        {!['fr', 'en', 'es', 'de', 'it'].includes(value.language) && (
+                          <option value={value.language}>{value.language}</option>
+                        )}
+                      </select>
+                    </label>
+                  </div>
                 </section>
                 <section className="settings-group">
-                  <h3>{t('Document')}</h3>
+                  <h3>{t('Objectifs d’écriture')}</h3>
                   <WritingGoals value={value} onChange={onChange} />
-                  <label>
-                    {t('Compteur')}
-                    <select
-                      value={value.countMode}
-                      onChange={(e) =>
-                        onChange({ countMode: e.target.value as Values['countMode'] })
-                      }
-                    >
-                      <option value="words">{t('Mots')}</option>
-                      <option value="characters">{t('Caractères')}</option>
-                      <option value="lines">{t('Lignes')}</option>
-                    </select>
-                  </label>
-                  <label>
-                    {t('Langue du document')}
-                    <select
-                      value={value.language}
-                      onChange={(e) => onChange({ language: e.target.value })}
-                    >
-                      <option value="fr">Français</option>
-                      <option value="en">English</option>
-                      <option value="es">Español</option>
-                      <option value="de">Deutsch</option>
-                      <option value="it">Italiano</option>
-                      {!['fr', 'en', 'es', 'de', 'it'].includes(value.language) && (
-                        <option value={value.language}>{value.language}</option>
-                      )}
-                    </select>
-                  </label>
-
                 </section>
               </div>
             </>
           )}
-          {page === 'writing' && native && <section className="settings-group">
+          {page === 'writing' && native && <section className="settings-group application-settings">
             <h3>{t('Application')}</h3>
-            <CapturePreferences onError={onError} />
-            <PredictionSettings projectPath={project.path} onError={onError} />
+            <div className="settings-columns">
+              <div>
+                <h3>{t('Capture rapide')}</h3>
+                <CapturePreferences onError={onError} />
+              </div>
+              <PredictionSettings projectPath={project.path} onError={onError} />
+            </div>
           </section>}
           {page === 'sources' && (
             <>
@@ -379,8 +404,7 @@ export function Preferences({
               <div className="settings-columns">
                 <section className="settings-group">
                   <label>
-                    {t('Profondeur ·')}
-                    {depthLevel(value.depth).label}
+                    <span>{t('Profondeur ·')} {depthLevel(value.depth).label}</span>
                     <input
                       aria-label={t('Profondeur des sources')}
                       aria-valuetext={t('Niveau {0} : {1}', {
@@ -443,8 +467,9 @@ export function Preferences({
               <h2>{t('Projet et données')}</h2>
               <div className="settings-columns">
                 <section className="settings-group">
+                  <h3>{t('Projet')}</h3>
                   <dl className="project-information">
-                    <dt>{t('Projet')}</dt>
+                    <dt>{t('Nom du projet')}</dt>
                     <dd>{project.name}</dd>
                     <dt>{t('Emplacement')}</dt>
                     <dd>{native ? project.path : t('Aperçu local de ce navigateur')}</dd>
@@ -456,6 +481,13 @@ export function Preferences({
                       })}
                     </dd>
                   </dl>
+                  {externalChanges && (
+                    <section className="backup-group" inert={backupBusy}>
+                      <h3>{t('Fichiers modifiés ailleurs')}</h3>
+                      <p>{t('Ouvrez une scène pour comparer les textes avant de choisir celui à conserver.')}</p>
+                      <div className="mirror-list">{externalChanges}</div>
+                    </section>
+                  )}
                 </section>
                 <section className="settings-group">
                   <h3>{t('Enregistrement')}</h3>
@@ -465,30 +497,43 @@ export function Preferences({
                     )}
                   </p>
                   <div className="settings-actions">
-                    <button onClick={onHistory}>{t('Ouvrir les versions')}</button>
-                    {onTags && <button onClick={onTags}>{t('Gérer les smart-tags')}</button>}
-                    <button onClick={onExport}>{t('Exporter le manuscrit')}</button>
+                    <button disabled={backupBusy} onClick={onHistory}><GitBranch size={15} aria-hidden="true" />{t('Ouvrir les versions')}</button>
+                    {onTags && <button disabled={backupBusy} onClick={onTags}><Tags size={15} aria-hidden="true" />{t('Gérer les smart-tags')}</button>}
+                    <button disabled={backupBusy} onClick={onExport}><Share size={15} aria-hidden="true" />{t('Exporter le manuscrit')}</button>
                   </div>
                   {native && (
                     <>
-                      <div className="settings-actions">
-                        <button disabled={backupBusy} onClick={() => void backup(false)}>
-                          {t('Sauvegarder le projet')}
-                        </button>
-                        <button disabled={backupBusy} onClick={() => void backup(true)}>
-                          {t('Restaurer une copie du projet')}
-                        </button>
-                        <button disabled={backupBusy} onClick={() => void backupCaptures(false)}>
-                          {t('Sauvegarder les captures')}
-                        </button>
-                        <button disabled={backupBusy} onClick={() => void backupCaptures(true)}>
-                          {t('Restaurer les captures')}
-                        </button>
-                      </div>
-                      <p className="settings-description">
-                        {t('La sauvegarde comprend les captures et leurs réglages. Sauvegardez vos projets séparément.')}
-                      </p>
-                      {backupResult && <p role="status">{backupResult}</p>}
+                      <section className="backup-group">
+                        <h3>{t('Sauvegarde du projet')}</h3>
+                        <p>{t('La restauration crée un nouveau dossier. Le projet ouvert reste intact et les vaults externes restent à leur emplacement.')}</p>
+                        <div className="settings-actions">
+                          <button disabled={backupBusy} onClick={() => void backup(false)}>
+                            <DatabaseBackup size={15} aria-hidden="true" />
+                            {t('Sauvegarder le projet')}
+                          </button>
+                          <button disabled={backupBusy} onClick={() => void backup(true)}>
+                            <ArchiveRestore size={15} aria-hidden="true" />
+                            {t('Restaurer une copie du projet')}
+                          </button>
+                        </div>
+                        {backupResult && <p className="backup-result" role="status">{backupResult}</p>}
+                      </section>
+                      <section className="backup-group">
+                        <h3>{t('Captures de tous les projets')}</h3>
+                        <p>{t('La restauration fusionne les captures. En cas de conflit, les deux textes sont conservés.')}</p>
+                        <div className="settings-actions">
+                          <button disabled={backupBusy} onClick={() => void backupCaptures(false)}>
+                            <DatabaseBackup size={15} aria-hidden="true" />
+                            {t('Sauvegarder les captures')}
+                          </button>
+                          <button disabled={backupBusy} onClick={() => void backupCaptures(true)}>
+                            <ArchiveRestore size={15} aria-hidden="true" />
+                            {t('Restaurer les captures')}
+                          </button>
+                        </div>
+                      </section>
+                      {backupBusy && <p role="status">{t(backupAction === 'restore'
+                        ? 'Restauration en cours…' : 'Sauvegarde en cours…')}</p>}
                     </>
                   )}
                   <h3>{t('Confidentialité')}</h3>

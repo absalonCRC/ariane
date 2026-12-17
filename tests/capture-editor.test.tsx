@@ -72,7 +72,12 @@ it('keeps the document, UTF-16 selection and undo history through preference cha
     await act(async () => render());
     const dom = host.querySelector<HTMLElement>('.cm-editor')!,
       view = EditorView.findFromDOM(dom)!;
+    expect(view.contentDOM.getAttribute('aria-label')).toBe('Texte de la capture');
     expect(view.state.selection.main.head).toBe(6);
+    await act(async () => view.dispatch({ selection: { anchor: 6 }, userEvent: 'select.pointer' }));
+    expect(change).not.toHaveBeenCalled();
+    await act(async () => view.dispatch({ selection: { anchor: 4, head: 6 } }));
+    expect(change).toHaveBeenLastCalledWith('Été 🌿', { anchor: 4, head: 6 });
     await act(async () =>
       view.dispatch({
         changes: { from: 6, insert: ' demain' },
@@ -107,6 +112,13 @@ it('keeps the document, UTF-16 selection and undo history through preference cha
     expect(change).not.toHaveBeenCalled();
     await act(async () => render(0.25, false));
     expect(audio.destroy).toHaveBeenCalled();
+    expect(host.querySelector('.cm-editor')).toBe(dom);
+    const other = document.createElement('button');
+    host.append(other);
+    other.focus();
+    await act(async () => render(0.25, true, true));
+    await act(async () => render(0.25, true, false));
+    expect(document.activeElement).toBe(other);
     expect(host.querySelector('.cm-editor')).toBe(dom);
   } finally {
     await act(async () => root.unmount());

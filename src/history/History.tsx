@@ -1,32 +1,36 @@
-import { useMemo } from 'react';
+import { Dialog } from '../components/Dialog';
+import { shortcutLabel } from '../i18n/shortcut';
+import { positionHighlight } from '../components/controlHighlight';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { usePhraseAlignment } from './usePhraseAlignment';
 import { ComparisonRows } from './ComparisonRows';
 import { ComparisonFormulations } from './ComparisonFormulations';
 import { WorkspacePageHeading } from '../components/WorkspacePageHeading';
-import { localizeMessage, t, localeTag } from '../i18n';
+import { localizeMessage, t } from '../i18n';
 import { createPortal } from 'react-dom';
 import { request } from '../platform/client';
 import type { Version } from '../contracts/history';
 import type { HistoryProps } from './types';
 import { useHistory } from './useHistory';
 import { HistoryTools } from './HistoryTools';
-import { Plus, ArrowDown, ArrowUp } from 'lucide-react';
-import { VersionTimeline } from './VersionTimeline';
+import {
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Columns2,
+  GitBranch,
+  History as HistoryIcon,
+  Plus,
+} from 'lucide-react';
+import { VersionTimeline, versionDate } from './VersionTimeline';
 import { Variants } from './Variants';
 import '../styles/history-refinements.css';
 
-function versionLabel(version: Version) {
-  const created = new Date(version.created);
-  const date = Number.isNaN(created.getTime())
-    ? version.created
-    : new Intl.DateTimeFormat(localeTag(), {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(created);
-  return `${version.name === 'Sauvegarde automatique' ? t('Sauvegarde automatique') : version.name} · ${date}`;
+function versionLabel(version: Version, titles: ReadonlyMap<string, string>) {
+  const date = versionDate(version.created, version.automatic);
+  const title = version.automatic && version.scope && titles.get(version.scope);
+  const name = version.automatic ? t('Sauvegarde automatique') : version.name;
+  return title ? `${date} · ${title} · ${name}` : `${name} · ${date}`;
 }
 export function History(p: HistoryProps) {
   const {
@@ -65,6 +69,8 @@ export function History(p: HistoryProps) {
     view,
     setView,
     confirm,
+    restoreError,
+    setRestoreError,
     setConfirm,
     changeIndex,
     diffRef,
@@ -87,6 +93,11 @@ export function History(p: HistoryProps) {
     switchBranch,
     nextChange,
   } = useHistory(p);
+  // The version index only carries the scope ID. Resolve its current title without loading snapshots.
+  const scopeTitles = useMemo(
+    () => new Map(p.project.sections.map((section) => [section.id, section.title])),
+    [p.project.sections],
+  );
   const alignmentContext = useMemo(
     () => ({}),
     [p.project.path, leftId, rightId, selected?.id, rows, view, tab],
@@ -95,6 +106,30 @@ export function History(p: HistoryProps) {
     showComparison &&
     !!selected?.left && !!selected.right && !loading && !error && !incompatible && !busy;
   const alignment = usePhraseAlignment(diffRef, alignmentContext, canAlign);
+  const tabList = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const list = tabList.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !active) return;
+    const place = () => positionHighlight(list, active);
+    place();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    for (const child of list.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [tab]);
+  function cancelRestore() {
+    if (busy) return;
+    setConfirm(null);
+    setRestoreError('');
+  }
+  const changedTrials = metadata.includes(t('Reformulations modifiées'));
+  const tabs = [
+    { value: 'changes', icon: Columns2, label: t('Modifications') },
+    { value: 'history', icon: HistoryIcon, label: t('Historique') },
+    { value: 'variants', icon: GitBranch, label: t('Variantes') },
+  ] as const;
   return (
     <section className="history-editor" aria-label={t('Versions du texte')} data-view={view}>
       {p.toolsHost &&
@@ -105,12 +140,35 @@ export function History(p: HistoryProps) {
             setCreating={setCreating}
             onlyChanged={onlyChanged}
             setOnlyChanged={setOnlyChanged}
-            loading={loading}
+            loading={loading || !!error || loaded.left?.id !== leftId}
             loaded={loaded}
             setConfirm={setConfirm}
           />,
           p.toolsHost,
         )}
+      {confirm && confirm === loaded.left && confirm.id === leftId && (
+        <Dialog modal title={t('Restaurer cette version ?')} onClose={cancelRestore}>
+          <div className="history-confirm">
+            <strong>{confirm.automatic ? t('Sauvegarde automatique') : confirm.name}</strong>
+            <time dateTime={confirm.created}>{versionDate(confirm.created, true)}</time>
+            <p className="restore-scope">
+              {confirm.scope
+                ? t('Section et ses scènes') + ' · ' +
+                  (confirm.sections.find((s) => s.id === confirm.scope)?.title ||
+                   scopeTitles.get(confirm.scope) || t('Sans titre'))
+                : t('Tout le projet') + ' · ' + p.project.name}
+            </p>
+            <p>{t('Une version de l’état actuel sera conservée avant la restauration.')}</p>
+            {restoreError && <p role="alert" className="error-text">{localizeMessage(restoreError)}</p>}
+            <div className="dialog-actions">
+              <button autoFocus disabled={busy} onClick={cancelRestore}>{t('Annuler')}</button>
+              <button className="primary" disabled={busy || loading} onClick={() => void restore()}>
+                {busy ? t('Restauration en cours…') : t('Confirmer la restauration')}
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       <WorkspacePageHeading
         title={t('Versions')}
         subtitle={p.project.name}
@@ -129,19 +187,16 @@ export function History(p: HistoryProps) {
           </button>
         }
       />
-      <nav className="history-tabs" aria-label={t('Parcourir les versions')}>
-        {(['changes', 'history', 'variants'] as const).map((value) => (
+      <nav ref={tabList} className="history-tabs" aria-label={t('Parcourir les versions')}>
+        {tabs.map(({ value, icon: Icon, label }) => (
           <button
             key={value}
             aria-current={tab === value ? 'page' : undefined}
             disabled={busy}
             onClick={() => setTab(value)}
           >
-            {value === 'changes'
-              ? t('Modifications')
-              : value === 'history'
-                ? t('Historique')
-                : t('Variantes')}
+            <Icon size={14} aria-hidden="true" />
+            {label}
           </button>
         ))}
       </nav>
@@ -200,6 +255,7 @@ export function History(p: HistoryProps) {
       {tab === 'history' && (
         <VersionTimeline
           versions={versions}
+          scopeTitles={scopeTitles}
           busy={busy}
           onCompare={(v) => {
             setLeftId(v.id);
@@ -276,7 +332,22 @@ export function History(p: HistoryProps) {
             ))}
           </nav>
         )}
-        <section className="history-comparison" aria-label={t('Comparaison des versions')}>
+        <section
+          className="history-comparison"
+          aria-label={t('Comparaison des versions')}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          onKeyDown={(event) => {
+            if (
+              loading || error || incompatible || !changes.length || event.defaultPrevented ||
+              !event.altKey || event.shiftKey || event.metaKey || event.ctrlKey ||
+              event.nativeEvent.isComposing || !['ArrowUp', 'ArrowDown'].includes(event.key) ||
+              (event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')
+            ) return;
+            event.preventDefault();
+            event.stopPropagation();
+            nextChange(event.key === 'ArrowUp' ? -1 : 1);
+          }}
+        >
           {!loading && !versions.length && !loaded.left && !error ? (
             <div className="history-first-version">
               <h2>{t('Aucune version enregistrée')}</h2>
@@ -293,7 +364,7 @@ export function History(p: HistoryProps) {
             <>
               <div className="history-controls">
                 <label>
-                  {t('Version de référence')}
+                  <span>{t('Version de référence')}</span>
                   <select
                     aria-label={t('Version de référence')}
                     value={leftId}
@@ -303,13 +374,13 @@ export function History(p: HistoryProps) {
                     <option value="current">{t('Texte actuel')}</option>
                     {comparisonVersions.map((v) => (
                       <option key={v.id} value={v.id}>
-                        {versionLabel(v)}
+                        {versionLabel(v, scopeTitles)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  {t('Comparer avec')}
+                  <span>{t('Comparer avec')}</span>
                   <select
                     aria-label={t('Version comparée')}
                     value={rightId}
@@ -319,7 +390,7 @@ export function History(p: HistoryProps) {
                     <option value="current">{t('Texte actuel')}</option>
                     {comparisonVersions.map((v) => (
                       <option key={v.id} value={v.id}>
-                        {versionLabel(v)}
+                        {versionLabel(v, scopeTitles)}
                       </option>
                     ))}
                   </select>
@@ -433,6 +504,7 @@ export function History(p: HistoryProps) {
                             type="button"
                             disabled={loading || !!error || !!incompatible || !changes.length}
                             aria-label={t('Modification précédente')}
+                            data-tooltip={t('Modification précédente') + ' · ' + shortcutLabel('Alt+ArrowUp')}
                             onClick={() => nextChange(-1)}
                           >
                             <ArrowUp size={14} />
@@ -441,6 +513,7 @@ export function History(p: HistoryProps) {
                             type="button"
                             disabled={loading || !!error || !!incompatible || !changes.length}
                             aria-label={t('Modification suivante')}
+                            data-tooltip={t('Modification suivante') + ' · ' + shortcutLabel('Alt+ArrowDown')}
                             onClick={() => nextChange(1)}
                           >
                             <ArrowDown size={14} />
@@ -449,22 +522,6 @@ export function History(p: HistoryProps) {
                       )}
                     </div>
                   )}
-                </div>
-              )}
-              {confirm && (
-                <div className="history-confirm" role="alert">
-                  <p>
-                    {t('Restaurer « {0} » {1} ? L’état actuel sera conservé avant restauration.', {
-                      0: confirm.name,
-                      1: confirm.scope ? t('pour sa section') : t('pour tout le projet'),
-                    })}
-                  </p>
-                  <button disabled={busy} onClick={() => setConfirm(null)}>
-                    {t('Annuler')}
-                  </button>
-                  <button disabled={busy} onClick={() => void restore()}>
-                    {t('Confirmer la restauration')}
-                  </button>
                 </div>
               )}
               {loading ? (
@@ -490,7 +547,10 @@ export function History(p: HistoryProps) {
                   {identicalText && (
                     <div className="history-identical">
                       <p role="status">
-                        {metadata.length
+                        <CheckCircle2 size={19} aria-hidden="true" />
+                        {changedTrials
+                          ? t('Texte inchangé · Les essais de formulation diffèrent')
+                          : metadata.length
                           ? t('Aucune différence dans le texte')
                           : t('Aucune différence')}
                       </p>
@@ -499,6 +559,7 @@ export function History(p: HistoryProps) {
                         aria-expanded={showComparison}
                         onClick={() => setShowIdentical(!showComparison)}
                       >
+                        <Columns2 size={15} aria-hidden="true" />
                         {showComparison
                           ? t('Masquer les deux textes')
                           : t('Voir les textes côte à côte')}

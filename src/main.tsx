@@ -15,7 +15,9 @@ import './styles/interaction-refinements.css';
 import './styles/entities.css';
 import './styles/capture.css';
 import './styles/workspace-pages.css';
+import './styles/reading-controls.css';
 import './styles/project-setup.css';
+import './styles/revision-controls.css';
 document.documentElement.lang = getLocale();
 const surface = new URLSearchParams(location.search).has('capture')
   ? import('./capture/CaptureApp').then((m) => m.CaptureApp)

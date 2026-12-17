@@ -33,12 +33,13 @@ export function PreviewButton<T extends string | boolean>({
       data-tooltip={label}
       aria-pressed={active}
       onPointerEnter={(event) => {
-        if (event.pointerType !== 'touch') show();
+        if (!event.buttons && event.pointerType !== 'touch') show();
       }}
       onPointerLeave={hide}
       onFocus={show}
       onBlur={hide}
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         if (event.key === 'Escape' && previewing && onPreview) {
           hide();
           event.preventDefault();

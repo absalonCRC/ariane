@@ -446,6 +446,7 @@ export function useMemory(workspace: MemoryInput, entitiesEnabled = true) {
     resume,
     showResume,
     error: error || entityError,
+    entityAnalysisEnabled: native && entitiesEnabled && !!doc.settings.enrichment && !entityError,
     entityError,
     entityRevision,
     suggestion,

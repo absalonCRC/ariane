@@ -105,7 +105,24 @@ const rolling = ViewPlugin.fromClass(
       if (!layer) return commit();
       const finish = () => {
         this.cleanup?.();
-        if (!commit()) view.dispatch({ effects: cover.of(null) });
+        const before = view.coordsAtPos(range.to, -1)?.bottom;
+        if (!commit()) {
+          view.dispatch({ effects: cover.of(null) });
+          return;
+        }
+        // Only ease the following paragraphs. Never transform the caret or its line.
+        if (before == null || !view.dom.animate) return;
+        const end = range.from + after.length;
+        const current = view.coordsAtPos(end, -1)?.bottom;
+        if (current == null || Math.abs(before - current) < 1) return;
+        const { node } = view.domAtPos(end, -1);
+        let line = (node instanceof Element ? node : node.parentElement)?.closest('.cm-line')?.nextElementSibling;
+        const y = Math.max(-40, Math.min(40, before - current));
+        for (let i = 0; i < 12 && line?.matches('.cm-line'); i++, line = line.nextElementSibling) {
+          line.animate([{ translate: '0 ' + y + 'px' }, { translate: 'none' }], {
+            duration: 180, easing: 'ease-out',
+          });
+        }
       };
       const timer = setTimeout(finish, 260);
       this.cleanup = () => {

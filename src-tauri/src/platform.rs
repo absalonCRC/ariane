@@ -125,6 +125,39 @@ pub fn menu_for_language(app: &AppHandle, language: &str) -> tauri::Result<Menu<
     Ok(menu)
 }
 
+/// A successful activation hands the launch back to the running copy. No files are sent.
+#[cfg(all(target_os = "macos", not(feature = "performance-harness")))]
+pub fn handle_profile_error(error: &std::io::Error) -> bool {
+    use std::ffi::{c_char, CStr, CString};
+    extern "C" {
+        fn ariane_activate_existing_copy() -> bool;
+        fn ariane_startup_language() -> *const c_char;
+        fn ariane_startup_alert(title: *const c_char, detail: *const c_char);
+    }
+    let busy = error.kind() == std::io::ErrorKind::WouldBlock;
+    // Called on the main thread. The bridge returns a static language code and
+    // copies both UTF-8 strings before returning from the system alert.
+    if busy && unsafe { ariane_activate_existing_copy() } {
+        return true;
+    }
+    let language = unsafe { CStr::from_ptr(ariane_startup_language()) }
+        .to_str()
+        .unwrap_or("fr");
+    let reason = error.to_string();
+    let (title, detail) = if busy {
+        (
+            "ariane est déjà ouverte",
+            "Revenez à la fenêtre ouverte ou quittez ariane avant de relancer cette copie.",
+        )
+    } else {
+        ("Impossible d’ouvrir le profil", reason.as_str())
+    };
+    let title = CString::new(translate(title, language)).unwrap_or_default();
+    let detail = CString::new(translate(detail, language)).unwrap_or_default();
+    unsafe { ariane_startup_alert(title.as_ptr(), detail.as_ptr()) };
+    false
+}
+
 // The same catalog serves React and the native menu bar.
 fn text(value: &str, language: &str) -> String {
     let plain = value.replace('&', "");
@@ -148,6 +181,10 @@ fn text(value: &str, language: &str) -> String {
         "Select All" => "Tout sélectionner",
         other => other,
     };
+    translate(source, language)
+}
+
+fn translate(source: &str, language: &str) -> String {
     if language == "fr" {
         return source.to_owned();
     }

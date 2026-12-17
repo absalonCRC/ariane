@@ -34,9 +34,14 @@ it('handles malformed local identity and persists an edited pen name independent
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   localStorage.setItem(identityKey, '{bad');
   expect(readIdentity()).toEqual({ name: '', intention: '' });
-  const show = HTMLDialogElement.prototype.showModal, hide = HTMLDialogElement.prototype.close;
-  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  const show = HTMLDialogElement.prototype.showModal,
+    hide = HTMLDialogElement.prototype.close;
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host),
@@ -90,6 +95,17 @@ it('handles malformed local identity and persists an edited pen name independent
         .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
     );
     expect(readIdentity().name).toBe('Camille');
+    expect(document.activeElement).toBe(edit);
+    await act(async () => edit.click());
+    await act(async () =>
+      host
+        .querySelector('textarea')!
+        .dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(host.querySelector('.writer-form')).toBeNull();
+    expect(document.activeElement).toBe(edit);
     expect(host.querySelector('.writer-introduction h2')?.textContent).toBe('Camille');
   } finally {
     await act(async () => root.unmount());

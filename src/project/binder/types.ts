@@ -7,6 +7,7 @@ import type { Settings as ProjectSettings } from '../../contracts/settings';
 export interface BinderProps {
   dark?: boolean;
   historyMode?: boolean;
+  continuous?: boolean;
   drawer?: boolean;
   inbox?: {
     active: boolean;

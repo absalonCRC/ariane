@@ -1,7 +1,14 @@
 import { t, useLocale } from '../i18n';
 import type { Settings } from '../contracts/settings';
+import { navigateOptions } from './buttonNavigation';
 import { PreviewButton } from './PreviewButton';
 type FocusMode = Settings['focus'];
+const focusLabels = {
+  none: 'Aucune',
+  paragraph: 'Paragraphe',
+  sentence: 'Phrase',
+  word: 'Mot',
+};
 function FocusModeIcon({ mode }: { mode: FocusMode }) {
   return (
     <svg viewBox="0 0 24 20" width="20" height="18" fill="none" aria-hidden="true">
@@ -30,42 +37,44 @@ export function WritingModes({
   onChange,
   onFocusPreview,
   onScrollPreview,
+  showNames = false,
 }: {
   value: Settings;
   onChange: (patch: Partial<Settings>) => void;
   onFocusPreview?: (mode: FocusMode | null) => void;
   onScrollPreview?: (mode: boolean | null) => void;
+  showNames?: boolean;
 }) {
   useLocale();
   return (
     <>
       <div className="settings-row" role="group" aria-label={t('Concentration')}>
-        <span className="settings-label">{t('Concentration')}</span>
-        <div className="segmented mode-options focus-mode-options">
-          {(
-            [
-              ['none', 'Aucune'],
-              ['paragraph', 'Paragraphe'],
-              ['sentence', 'Phrase'],
-              ['word', 'Mot'],
-            ] as const
-          ).map(([mode, label]) => (
+        <span className="settings-label">
+          {t('Concentration')}
+          {!showNames && <small>{t(focusLabels[value.focus])}</small>}
+        </span>
+        <div onKeyDown={navigateOptions} className="segmented mode-options focus-mode-options">
+          {(Object.keys(focusLabels) as FocusMode[]).map((mode) => (
             <PreviewButton
               key={mode}
               value={mode}
-              label={t(label)}
+              label={t(focusLabels[mode])}
               active={value.focus === mode}
               onSelect={() => onChange({ focus: mode })}
               onPreview={onFocusPreview}
             >
               <FocusModeIcon mode={mode} />
+              {showNames && <span>{t(focusLabels[mode])}</span>}
             </PreviewButton>
           ))}
         </div>
       </div>
       <div className="settings-row" role="group" aria-label={t('Défilement')}>
-        <span className="settings-label">{t('Défilement')}</span>
-        <div className="segmented mode-options scroll-mode-options">
+        <span className="settings-label">
+          {t('Défilement')}
+          {!showNames && <small>{t(value.typewriter ? 'Machine à écrire' : 'Classique')}</small>}
+        </span>
+        <div onKeyDown={navigateOptions} className="segmented mode-options scroll-mode-options">
           {(
             [
               [false, 'Classique'],
@@ -81,6 +90,7 @@ export function WritingModes({
               onPreview={onScrollPreview}
             >
               <ScrollModeIcon typewriter={mode} />
+              {showNames && <span>{t(label)}</span>}
             </PreviewButton>
           ))}
         </div>

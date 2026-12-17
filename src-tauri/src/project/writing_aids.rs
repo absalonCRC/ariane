@@ -198,7 +198,7 @@ mod tests {
         assert_eq!(joined.sections[0].writing_aids[1].from, Some(10));
         let mirror = root.join("manuscrit").join(format!("{id}.md"));
         std::fs::write(mirror, "Texte externe").unwrap();
-        let resolved = project::resolve_external(&root, &id, false, None, None).unwrap();
+        let resolved = project::resolve_external(&root, &id, false, None, None, None).unwrap();
         assert_eq!(resolved.sections[0].writing_aids[1].from, None);
         assert_eq!(resolved.sections[0].writing_aids[1].value, trial.value);
     }

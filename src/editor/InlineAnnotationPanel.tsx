@@ -86,6 +86,18 @@ export function InlineAnnotationPanel({
         >
           <textarea
             autoFocus={list}
+            readOnly={busy}
+            onKeyDown={(event) => {
+              if (
+                event.nativeEvent.isComposing ||
+                event.key !== 'Enter' ||
+                !(event.metaKey || event.ctrlKey)
+              )
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.form?.requestSubmit();
+            }}
             aria-label={t('À vérifier ou à faire')}
             placeholder={t('À vérifier ou à faire')}
             value={note}

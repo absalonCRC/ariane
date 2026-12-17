@@ -69,9 +69,9 @@ export function ManuscriptEditor({
   children,
 }: Props) {
   const { openTagFilter, removeTagAssignment, tagRemovalLabel } = filters;
-  const titleTags = selected
-    ? effectiveTags(project.smartTags ?? [], project.sections, selected.id).map(({ tag }) => tag)
-    : [];
+  const assignments = selected ? effectiveTags(project.smartTags ?? [], project.sections, selected.id) : [];
+  const titleTags = assignments.map(({ tag }) => tag);
+  const titleAssignment = (id: string) => assignments.find(({ tag }) => tag.id === id);
   return (
     <WritingSurface
       titleTagInput={
@@ -88,19 +88,11 @@ export function ManuscriptEditor({
                 : undefined,
               open: openTagFilter,
               remove: (id) => {
-                const assignment = effectiveTags(
-                  project.smartTags ?? [],
-                  project.sections,
-                  selected.id,
-                ).find(({ tag }) => tag.id === id);
-                if (assignment) return removeTagAssignment(assignment);
+                const assignment = titleAssignment(id);
+                return assignment && removeTagAssignment(assignment);
               },
               removalLabel: (id) => {
-                const assignment = effectiveTags(
-                  project.smartTags ?? [],
-                  project.sections,
-                  selected.id,
-                ).find(({ tag }) => tag.id === id);
+                const assignment = titleAssignment(id);
                 return assignment ? tagRemovalLabel(assignment) : '';
               },
               onError: fail,
@@ -126,7 +118,7 @@ export function ManuscriptEditor({
             section,
             node,
           ).find(({ tag }) => tag.id === id);
-          if (assignment) return removeTagAssignment(assignment);
+          return assignment && removeTagAssignment(assignment);
         },
         onTagWork: doc.trackTagWork,
         onTagProperties: (section, node, tag) => {
@@ -153,9 +145,7 @@ export function ManuscriptEditor({
       }}
       onScroll={scrollActivity.onScroll}
       onScrollEnd={scrollActivity.onScrollEnd}
-      onTitle={(title) => {
-        if (selected) return update({ ...selected, title }).catch(fail);
-      }}
+      onTitle={(title) => selected && update({ ...selected, title }).catch(fail)}
       onChooseTexts={onChooseTexts}
       onAdd={onAdd}
     >

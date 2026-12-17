@@ -4,7 +4,7 @@ import { useGoalProgress } from '../project/useGoalProgress';
 import { WritingLandmarks } from './writing/WritingLandmarks';
 import { WorkspaceMargin } from './writing/WorkspaceMargin';
 import { useSelectionReading } from './writing/useSelectionReading';
-import { WorkspaceSidebar } from './chrome/WorkspaceSidebar';
+import { SidebarTrigger, WorkspaceSidebar } from './chrome/WorkspaceSidebar';
 import { WorkspaceHome } from './chrome/WorkspaceHome';
 import { WorkspaceTitle, workspaceTitleView } from './chrome/WorkspaceTitle';
 import { WritingFooter } from './chrome/WritingFooter';
@@ -18,7 +18,9 @@ import { WorkspaceInbox } from './workspace/WorkspaceInbox';
 import { useManuscriptFilters } from './writing/useManuscriptFilters';
 import { nativeBindings } from './commands/shortcuts';
 import { useEntityManager } from '../entities/useEntityManager';
+import { useEntityDrafts } from '../entities/drafts';
 import { EntityManager } from '../entities/EntityManager';
+import { ArianeSymbol } from '../components/ArianeWordmark';
 import { WindowDragRegion } from '../components/WindowDragRegion';
 import { useNoteObservations } from '../notes/useNoteObservations';
 import { WorkspaceHeader } from './chrome/WorkspaceHeader';
@@ -30,13 +32,11 @@ import { EntityProposal } from '../enrichment/EntityProposal';
 import { t, useLocale } from '../i18n';
 import { useCallback, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useInlineAnnotations } from '../project/useInlineAnnotations';
-import { ChevronRight } from 'lucide-react';
 import { request, native } from '../platform/client';
 import { modelNotifications } from './modelNotifications';
 import { RuntimeModelsProvider, useRuntimeModels } from './runtimeModels';
 import { Annotations } from '../project/AnnotationMargin';
 import { WorkspaceSourcePanels } from './writing/WorkspaceSourcePanels';
-import { trackSidebarPointer } from '../project/sidebarPointer';
 import { FloatingVaultResults } from '../sources/FloatingVaultResults';
 import { useWorkspace } from './useWorkspace';
 import { useMemory } from '../enrichment/useMemory';
@@ -49,6 +49,7 @@ import { WorkspaceScreenHost } from '../components/WorkspaceScreen';
 import { countVaultNotes } from '../sources/countNotes';
 import type { AnnotationRecorder } from '../voice/types';
 import { useScrollActivity } from '../components/useScrollActivity';
+import { useWorkspaceNavigation } from './workspace/useWorkspaceNavigation';
 import { useChromeObstructions } from '../components/useChromeObstructions';
 const History = lazy(() => import('../history/History').then((m) => ({ default: m.History })));
 export function App() {
@@ -72,6 +73,7 @@ function WorkspaceApp() {
     newProject: workspace.newProject,
     surface: workspace.surface,
     historyMode: workspace.historyMode,
+    paletteOpen: !!workspace.palette,
     editor: workspace.editor,
     setBinder: workspace.setBinder,
     setSurface: workspace.setSurface,
@@ -80,6 +82,7 @@ function WorkspaceApp() {
     fail: workspace.fail,
   });
   const { pageActive, pageBusy, inboxOpen } = pages;
+  const entityDrafts = useEntityDrafts(workspace.p, workspace.doc.session);
   const manager = useEntityManager(
     workspace.p?.path,
     workspace.sourceVersion + workspace.doc.generation,
@@ -103,6 +106,7 @@ function WorkspaceApp() {
     editor: workspace.editor,
     reader: workspace.reader,
     memoryView: memory.view,
+    entityAnalysisEnabled: memory.entityAnalysisEnabled,
     annotationsOpen: workspace.annotationsOpen,
     manager,
     batches: inlineEntities.batches,
@@ -163,7 +167,7 @@ function WorkspaceApp() {
       workspace.surface,
       workspace.doc.settings.immersiveFocus,
       workspace.reader?.id,
-      pageActive,
+      pageActive, workspace.newProject,
     ].join('|'),
     workspace.fail,
   );
@@ -192,6 +196,8 @@ function WorkspaceApp() {
   const [characters, setCharacters] = useState(0);
   const controls = useWritingControls(workspace.surface, workspace.palette, workspace.setSurface);
   const [appRoot, setAppRoot] = useState<HTMLDivElement | null>(null);
+  const keyboardBinder = useRef(false);
+  useWorkspaceNavigation(appRoot);
   useChromeObstructions(appRoot, workspace.binder, workspace.historyMode);
   const [searchPosition, setSearchPosition] = useState<SearchPosition | null>(null);
   const {
@@ -233,30 +239,27 @@ function WorkspaceApp() {
     !!doc.settings.immersiveFocus && surface === 'none' && !pageActive && !inboxOpen && !documentOpen &&
     !workspace.annotationsOpen && !workspace.historyMode && !newProject && !workspace.newSection;
   const drawerOpen = binder && pages.drawer && !focusActive;
-  const { filteredTag, lineDetailVisible } = focusActive ? {} : filters;
+  const { activeFilter, lineDetailVisible } = focusActive ? {} : filters;
   useEffect(() => {
-    if (focusActive) {
-      closeEntityPanels();
-      controls.setVoiceOpen(false);
-    }
-  }, [focusActive]);
+    if (focusActive) closeEntityPanels();
+    if (focusActive || newProject) controls.setVoiceOpen(false);
+  }, [focusActive, newProject]);
   const pinSection = workspace.editor.current?.context()?.section ?? workspace.scenes[0]?.id;
   const rail = useDocumentaryRail({
     project: p,
     active,
     pinSection,
+    sourceVersion: workspace.sourceVersion,
     continuous: doc.settings.continuous,
     activity: workspace.activity,
     bounds: workspace.marginBounds,
     groups: workspace.groups, sourceCatalog: manager.sources, batches: inlineEntities.batches, scenes, viewport: workspace.viewport,
-    card,
-    groupOpen: workspace.groupOpen,
-    setGroupOpen: workspace.setGroupOpen,
     memory,
   });
   const { marginPins, railVisible, layout: { railLeft, railWidth } } = rail;
   const renderCapsule = (view?: TitleView) => (
     <WorkspaceTitle
+      allowHover={!menu}
       project={p ?? undefined}
       view={view}
       selected={selected}
@@ -282,10 +285,7 @@ function WorkspaceApp() {
       }}
     />
   );
-  const currentView = workspaceTitleView(pages, filters, workspace.historyMode, () => {
-    workspace.setHistoryMode(false);
-    setSurface('none');
-  });
+  const currentView = workspaceTitleView(pages, filters, workspace.historyMode, workspace.leaveVersions);
   const inbox = inboxOpen ? (
     <WorkspaceInbox
       project={p}
@@ -296,7 +296,7 @@ function WorkspaceApp() {
       onClose={pages.closeCapture}
       onOpenFiled={() => pages.setInboxOpen(false)}
       listTarget={pages.inboxListHost}
-      canInsert={!!p && !newProject && !pageActive && !workspace.historyMode && !filteredTag && scenes.length > 0 && !chromeBusy}
+      canInsert={!!p && !newProject && !pageActive && !workspace.historyMode && !activeFilter && scenes.length > 0 && !chromeBusy}
       onCaptureDrag={pages.setCaptureDragging} onInsertCapture={pages.insertCapture}
       returnLabel={!p || newProject ? t('Accueil') : undefined}
       onError={fail}
@@ -313,25 +313,27 @@ function WorkspaceApp() {
   ) : null;
   if (!workspace.ready)
     return (
-      <div className="boot" aria-label={t('Ouverture du projet')}>
+      <div className="boot" aria-label={t('Ouverture du projet')} aria-busy="true">
+        <ArianeSymbol />
         <WindowDragRegion onError={fail} />
         <div className="window-title">
           {renderCapsule({ title: t('Ouverture du projet'), home: true })}
         </div>
       </div>
     );
-  if (!p || newProject)
-    return (
-      <ViewTitleCapsuleProvider value={renderCapsule}>
-        <WorkspaceHome pages={pages} inbox={inbox} beforeOpen={workspace.activity.flush} onOpen={activate}
-          onOpenExisting={(path) => workspace.openProject(path, undefined, 'home')}
-          onError={fail} onReturn={newProject && p ? () => setNewProject(false) : undefined} />
-      </ViewTitleCapsuleProvider>
-    );
+  const home = (!p || newProject) && (
+    <WorkspaceHome pages={pages} inbox={inbox} currentPath={p?.path}
+      beforeOpen={workspace.prepareProjectChange} onOpen={workspace.openCreatedProject}
+      onOpenExisting={(path) => workspace.openProject(path, undefined, 'home')}
+      onError={fail} onReturn={newProject && p ? () => setNewProject(false) : undefined} />
+  );
+  if (!p) return <ViewTitleCapsuleProvider value={renderCapsule}>{home}</ViewTitleCapsuleProvider>;
   return (
     <ViewTitleCapsuleProvider value={renderCapsule}>
+      {home}
       <div
         ref={setAppRoot}
+        hidden={newProject} inert={newProject}
         style={
           { '--column-width': (doc.settings.columnWidth ?? 750) + 'px',
             '--margin-font-size': marginFontSize(doc.settings.marginFontSize) + 'px' } as React.CSSProperties
@@ -361,19 +363,10 @@ function WorkspaceApp() {
           <span />
         </div>
         {!binder && (
-          <button
-            className="edge-trigger"
-            aria-label={t('Déplier la sidebar')}
-            data-hint={t('Bibliothèque · ⌘ ⇧ B')}
-            data-hint-placement="sidebar-edge"
-            aria-description={t('Bibliothèque · ⌘ ⇧ B')}
-            aria-controls="project-sidebar"
-            aria-expanded={false}
-            onClick={() => setBinder(true)}
-            onPointerMove={trackSidebarPointer}
-          >
-            <ChevronRight size={17} strokeWidth={1.5} aria-hidden="true" />
-          </button>
+          <SidebarTrigger
+            command={commands.find((command) => command.id === 'binder')}
+            onOpen={(keyboard) => { keyboardBinder.current = keyboard; setBinder(true); }}
+          />
         )}
         {!workspace.historyMode && !focusActive && !pageActive && !drawerOpen && (
           <HistoryEdge
@@ -388,7 +381,6 @@ function WorkspaceApp() {
         )}
         <WorkspaceHeader
           libraryBusy={chromeBusy}
-          binder={binder}
           historyMode={workspace.historyMode}
           pageMode={pageActive}
           immersiveFocus={doc.settings.immersiveFocus}
@@ -404,7 +396,7 @@ function WorkspaceApp() {
           historyMode={workspace.historyMode}
           busy={chromeBusy}
           binder={binder}
-          focusActive={focusActive} drawerOpen={drawerOpen}
+          focusActive={focusActive} drawerOpen={drawerOpen} keyboardBinder={keyboardBinder}
           setBinder={setBinder}
           appearance={workspace.appearance}
           pages={pages}
@@ -415,7 +407,7 @@ function WorkspaceApp() {
           fail={fail}
           update={update}
           onOperation={workspace.operate}
-          onOpenProject={workspace.openProject}
+          onOpenProject={(path, section) => workspace.openProject(path, section, 'binder')}
           sourceVersion={workspace.sourceVersion}
           reveal={workspace.revealInBinder}
           onRevealed={() => workspace.setRevealInBinder(0)}
@@ -448,7 +440,7 @@ function WorkspaceApp() {
             selected={selected}
             doc={doc}
             editor={editor}
-            hidden={workspace.historyMode || !!filteredTag}
+            hidden={workspace.historyMode || !!activeFilter}
             filters={filters}
             scrollActivity={scrollActivity}
             input={{
@@ -458,7 +450,7 @@ function WorkspaceApp() {
                 workspace.historyMode ||
                 workspace.libraryBusy ||
                 branches.busy ||
-                !!filteredTag,
+                !!activeFilter,
               immersiveFocus: focusActive,
               noteCreate: createNote,
               entities: inlineEntities.batches,
@@ -488,7 +480,7 @@ function WorkspaceApp() {
                 setCard(null);
               },
               selectionTools: {
-                ...speech.toolbar, hidden: focusActive || searching || pageActive || workspace.historyMode || !!filteredTag,
+                ...speech.toolbar, hidden: focusActive || searching || pageActive || workspace.historyMode || !!activeFilter,
                 annotations: inlineAnnotations.tools && { ...inlineAnnotations.tools, openMargin: () => workspace.openAnnotations(true), selectInMargin: workspace.annotationsOpen },
               },
               onWords: workspace.setWords,
@@ -506,7 +498,7 @@ function WorkspaceApp() {
           >
             <EntityProposal entities={inlineEntities} />
           </ManuscriptEditor>
-          {filteredTag && <FilteredManuscript
+          {activeFilter && <FilteredManuscript
             project={p}
             filters={filters}
             batches={inlineEntities.batches}
@@ -526,11 +518,7 @@ function WorkspaceApp() {
                 checkpoint={doc.checkpoint}
                 versionRevision={doc.versionRevision}
                 onBusyChange={setHistoryBusy}
-                onClose={() => {
-                  workspace.setHistoryMode(false);
-                  setVariantsRequest(0);
-                  setSurface('none');
-                }}
+                onClose={workspace.leaveVersions}
                 toolsHost={controls.versionToolsHost}
                 toolsOpen={surface === 'settings'}
                 onCloseTools={() => {
@@ -566,10 +554,10 @@ function WorkspaceApp() {
           />
           {workspace.annotationsOpen &&
             !workspace.historyMode &&
-            !filteredTag &&
+            !activeFilter &&
             !lineDetailVisible && (
               <Annotations
-                key={p.path + ':' + branches.state?.activeBranch}
+                key={p.path + ':' + branches.state?.activeBranch + ':' + workspace.doc.generation}
                 recorder={recorder}
                 onChange={inlineAnnotations.invalidate}
                 branch={branches.state?.activeBranch}
@@ -595,7 +583,7 @@ function WorkspaceApp() {
             visible={
               !pageActive &&
               !workspace.historyMode &&
-              !filteredTag &&
+              !activeFilter &&
               !lineDetailVisible &&
               !reader &&
               !focusActive &&
@@ -603,8 +591,7 @@ function WorkspaceApp() {
             }
             clearViews={() => {
               closeEntityPanels();
-              filters.setTagFilter(null);
-              filters.setQueryFilter(null);
+              filters.setFilter(null);
               workspace.setReader(null);
               workspace.setAnnotationsOpen(false);
               workspace.setSurface('none');
@@ -614,7 +601,7 @@ function WorkspaceApp() {
           <WorkspaceMargin
             rail={rail} viewport={workspace.viewport} annotationTools={inlineAnnotations.tools}
             settings={doc.settings}
-            hidden={pageActive || focusActive || workspace.historyMode || !!filteredTag || !!lineDetailVisible}
+            hidden={pageActive || focusActive || workspace.historyMode || !!activeFilter || !!lineDetailVisible}
             annotationsOpen={workspace.annotationsOpen}
             reader={reader}
             words={words}
@@ -642,11 +629,13 @@ function WorkspaceApp() {
             card={card}
             setCard={setCard}
             reader={reader}
+            onReturnToText={() => editor.current?.signalPassage?.()}
             setReader={setReader}
             read={read}
             cite={cite}
             fail={fail}
             marginPinFor={rail.marginPinFor}
+            associated={rail.associated}
             locateSourceMatch={workspace.locateSourceMatch}
             registerCitation={workspace.registerCitation}
             locatePassage={workspace.locatePassage}
@@ -677,7 +666,7 @@ function WorkspaceApp() {
             historyMode={workspace.historyMode}
             hasScenes={scenes.length > 0}
             paletteOpen={!!workspace.palette}
-            focusActive={focusActive}
+            focusActive={focusActive || newProject}
             surface={surface}
             setSurface={setSurface}
             onToggleSettings={() => {
@@ -689,9 +678,9 @@ function WorkspaceApp() {
             }}
             scene={selected} onUpdateScene={workspace.update} onError={fail}
             counts={{
-              words: filteredTag ? filters.filterCounts.words : words,
-              characters: filteredTag ? filters.filterCounts.characters : characters,
-              lines: filteredTag ? filters.filterCounts.lines : lines,
+              words: activeFilter ? filters.filterCounts.words : words,
+              characters: activeFilter ? filters.filterCounts.characters : characters,
+              lines: activeFilter ? filters.filterCounts.lines : lines,
               notes: countVaultNotes([...workspace.sources, ...marginPins.sources]),
               notesStatus: workspace.sourceStatus,
             }}
@@ -702,7 +691,7 @@ function WorkspaceApp() {
               onInstall: () => catalog.offer({ key: 'voice', id: 'voice' }),
               onActivity: memory.setRecording,
               onOpen: () => {
-                filters.setTagFilter(null);
+                filters.setFilter(null);
                 setPalette(null);
                 workspace.setHistoryMode(false);
                 if (surface === 'settings') setSurface('none');
@@ -712,27 +701,27 @@ function WorkspaceApp() {
           >
             <WorkspacePalette
               position={searchPosition}
+              sourcesEmpty={searching && !/^[#@/]/.test(workspace.searchQuery.trim()) &&
+                !workspace.vaultSearch.busy && !workspace.vaultSearch.error && !marginPins.error &&
+                !workspace.vaultSearch.sources.length}
               mode={workspace.palette}
               project={p}
               manager={manager}
-              query={workspace.searchQuery}
               initialQuery={workspace.initialSearch}
               onTextSearch={workspace.setSearchQuery}
-              onQuery={setSearch}
               panel={controls.panelNode}
               retainContent={controls.panelMode === 'none'}
               editor={editor}
               commands={commands}
-              select={select}
-              canSplit={!pageActive && !filteredTag}
+              select={(id) => select(id, false, 'palette')}
+              canSplit={!pageActive && !activeFilter}
               historyMode={workspace.historyMode}
               captureSplitPreview={workspace.captureSplitPreview}
               splitPreview={workspace.splitPreview}
               confirmSplitPreview={workspace.confirmSplitPreview}
               onOpenQuery={(query, name) => {
                 setSearch(null);
-                filters.setTagFilter(null);
-                filters.setQueryFilter({ path: p.path, query, name });
+                filters.setFilter({ query, name, mode: 'text' });
                 setSurface('none');
                 setReader(null);
                 setCard(null);
@@ -749,36 +738,43 @@ function WorkspaceApp() {
                 setCard(null);
                 editor.current?.focus();
               }}
-            />
-            {searching && !/^[#@]/.test(workspace.searchQuery.trim()) && (
-              <FloatingVaultResults
-                query={workspace.searchQuery}
-                sources={workspace.vaultSearch.sources}
-                busy={workspace.vaultSearch.busy}
-                error={workspace.vaultSearch.error || marginPins.error}
-                colors={doc.settings.entityColors}
-                pinned={rail.pinIds}
-                pinning={marginPins.busy}
-                canPin={!!pinSection}
-                onOpen={(source) => void read(source)}
-                onPin={rail.pinSource}
-              />
-            )}
+            >
+              {searching && !/^[#@/]/.test(workspace.searchQuery.trim()) && (
+                <FloatingVaultResults
+                  query={workspace.searchQuery}
+                  sources={workspace.vaultSearch.sources}
+                  hasTextMatches={searchPosition?.query === workspace.searchQuery && searchPosition.total > 0}
+                  combinedStatus={searchPosition?.query === workspace.searchQuery}
+                  busy={workspace.vaultSearch.busy}
+                  error={workspace.vaultSearch.error || marginPins.error}
+                  onRetry={workspace.vaultSearch.error ? workspace.vaultSearch.retry : undefined}
+                  colors={doc.settings.entityColors}
+                  pinned={rail.pinIds}
+                  pinning={marginPins.busy}
+                  canPin={!!pinSection}
+                  onOpen={(source) => void read(source)}
+                  onPin={rail.pinSource}
+                />
+              )}
+            </WorkspacePalette>
           </WritingFooter>
         </div>
         <WorkspaceScreenHost value={pages.pageHostContext}>
-          {inbox}
+          {!newProject && inbox}
           {surface === 'entities' && (
             <EntityManager
+              key={entityDrafts.scope}
+              drafts={entityDrafts}
               project={p}
               manager={manager}
               batches={inlineEntities.batches}
               onClose={workspace.close}
               onError={fail}
               onChanged={() => workspace.setSourceVersion((v) => v + 1)}
-              onPassage={(section, node, quote) => {
+              onPassage={(section, node, quote, from) => {
                 workspace.close();
-                void workspace.locatePassage(section, node, quote);
+                if (from === undefined) void workspace.locatePassage(section, node, quote);
+                else void workspace.locateSourceMatch({ section, from }, quote, 'source');
               }}
               onSource={(id) => void read(id, workspace.close)}
             />
@@ -786,7 +782,7 @@ function WorkspaceApp() {
           <WorkspaceDialogs
             goalProgress={goalProgress}
             onTagFilter={filters.openTagFilter}
-            onCloseManuscriptFilter={filters.closeTagFilter}
+            onCloseManuscriptFilter={filters.closeFilter}
             onTagProperties={filters.openProperties}
             onNotice={titleNotices.notify}
             onLoading={titleNotices.setDialogLoading}

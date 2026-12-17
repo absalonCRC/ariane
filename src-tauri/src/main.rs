@@ -1,4 +1,4 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-fn main() {
-    ariane_lib::run();
+fn main() -> std::process::ExitCode {
+    ariane_lib::run()
 }

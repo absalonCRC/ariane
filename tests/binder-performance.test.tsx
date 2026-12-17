@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { Binder } from '../src/project/Binder';
+import { moveSelection } from '../src/project/tree';
 import { visibleTree } from '../src/project/visibleTree';
 import type { Section } from '../src/contracts/project';
 const sections: Section[] = Array.from({ length: 2000 }, (_, i) => ({
@@ -68,4 +69,24 @@ it('preserves sibling order and removes only collapsed descendants', () => {
     ['2', 0],
   ]);
   expect(visibleTree(values, new Set(['0'])).map((r) => r.section.id)).toEqual(['0', '2']);
+});
+
+it('checks the full selected subtree including chapter constraints and recycled children', () => {
+  const values: Section[] = [
+    { ...sections[0], kind: 'folder' },
+    { ...sections[1], kind: 'folder', parent: '0' },
+    { ...sections[2], kind: 'chapter', parent: '1', trashed: true },
+    { ...sections[3], kind: 'chapter' },
+    { ...sections[4], kind: 'folder', parent: '3' },
+    { ...sections[5], kind: 'folder' },
+    ...sections.slice(6),
+  ];
+  const move = moveSelection(values, ['0', '1', '6']);
+  expect(values.filter(s => move.allows(s.id)).map(s => s.id)).toEqual(['5']);
+  expect(move.allows(null)).toBe(true);
+  expect(move.allows('missing')).toBe(false);
+  expect(move.path(values[4]).map(item => item.id)).toEqual(['3', '4']);
+  const scenes = moveSelection(values, ['6', '7']);
+  expect(scenes.allows('4')).toBe(true);
+  expect(scenes.allows('2')).toBe(false);
 });

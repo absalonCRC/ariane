@@ -87,7 +87,6 @@ class ContourMarker implements LayerMarker {
     readonly width: number,
     readonly height: number,
     readonly color: string,
-    readonly secondary: boolean,
     readonly delay: number,
     readonly stroke: Stroke,
   ) {}
@@ -99,7 +98,6 @@ class ContourMarker implements LayerMarker {
       this.width === other.width &&
       this.height === other.height &&
       this.color === other.color &&
-      this.secondary === other.secondary &&
       this.delay === other.delay &&
       this.stroke === other.stroke
     );
@@ -116,12 +114,23 @@ class ContourMarker implements LayerMarker {
     return element;
   }
   update(element: HTMLElement, previous: LayerMarker) {
-    if (
-      !(previous instanceof ContourMarker) ||
-      previous.key !== this.key ||
-      previous.stroke !== this.stroke
-    )
-      return false;
+    if (!(previous instanceof ContourMarker)) return false;
+    if (previous.key !== this.key || previous.stroke !== this.stroke) {
+      // Only move the ring between nearby occurrences. Reflow and distant
+      // jumps retain the ordinary draw-in, as do the markers for sources.
+      const dx = previous.left - this.left;
+      const dy = previous.top - this.top;
+      if (!this.key.startsWith('cm-text-search-match ') ||
+          !previous.key.startsWith('cm-text-search-match ') ||
+          this.delay || previous.delay || Math.hypot(dx, dy) > 230 ||
+          Math.abs(previous.width - this.width) > 12 || !element.animate ||
+          this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        return false;
+      element.animate([
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px)', opacity: .4 },
+        { transform: 'translate(0, 0)', opacity: .85 },
+      ], { duration: 150, easing: 'cubic-bezier(.18,.76,.22,1)' });
+    }
     this.paint(element);
     return true;
   }
@@ -131,7 +140,6 @@ class ContourMarker implements LayerMarker {
     element.style.width = this.width + 'px';
     element.style.height = this.height + 'px';
     element.style.color = this.color;
-    element.style.opacity = this.secondary ? '0.48' : '0.85';
     element.style.setProperty('--match-contour-delay', this.delay + 'ms');
     element.firstElementChild!.firstElementChild!.setAttribute(
       'd',
@@ -145,7 +153,7 @@ export const matchContours = layer({
   class: 'cm-match-contours',
   update: () => false,
   markers(view) {
-    const groups = new Map<string, { rects: Rect[]; color: string; secondary: boolean }>();
+    const groups = new Map<string, { rects: Rect[]; color: string }>();
     const window = view.dom.ownerDocument.defaultView!;
     for (const mark of view.contentDOM.querySelectorAll<HTMLElement>('[data-match-contour]')) {
       const key = mark.dataset.matchContour!;
@@ -153,8 +161,9 @@ export const matchContours = layer({
       if (!group) {
         group = {
           rects: [],
-          color: window.getComputedStyle(mark).color,
-          secondary: mark.matches('.cm-text-search-match:not(.current)'),
+          color: mark.classList.contains('cm-text-search-match')
+            ? 'var(--theme-accent)'
+            : window.getComputedStyle(mark).color,
         };
         groups.set(key, group);
       }
@@ -177,7 +186,7 @@ export const matchContours = layer({
         : bounds.right - scroller.clientWidth * view.scaleX) -
       scroller.scrollLeft * view.scaleX;
     const top = bounds.top - scroller.scrollTop * view.scaleY;
-    return [...groups].flatMap(([key, { rects, color, secondary }]) =>
+    return [...groups].flatMap(([key, { rects, color }]) =>
       mergeMatchRects(rects).map((rect, index) => {
         const fragment = `${key}:${index}`;
         const stroke = previous?.get(fragment) ?? newStroke();
@@ -193,7 +202,6 @@ export const matchContours = layer({
           pixel(rect.right - rect.left + padX * 2),
           pixel(h + padY * 2),
           color,
-          secondary,
           Math.min(index * 30, 90),
           stroke,
         );

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { usePresenceExiting } from '../components/Presence';
 import type { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { Check, Undo2, X } from 'lucide-react';
+import { Check, Trash2, X } from 'lucide-react';
 import { Dialog } from '../components/Dialog';
 import { t } from '../i18n';
 import { blankMarker, formulationColors, writingAidLimit } from '../project/writingAids';
@@ -399,7 +399,7 @@ export function WritingAidDialog({
                 {t('Essai')}
               </button>
             </div>
-            <button type="button" aria-label={t('Fermer')} onClick={() => onClose()}>
+            <button type="button" aria-label={t('Fermer')} data-tooltip={t('Fermer et conserver l’essai')} onClick={() => onClose()}>
               <X size={15} aria-hidden="true" />
             </button>
           </div>
@@ -417,16 +417,18 @@ export function WritingAidDialog({
             <button
               type="button"
               aria-label={t('Garder l’original')}
+              data-tooltip={t('Écarter cet essai et garder l’original')}
               onClick={() => {
                 if (!view.state.readOnly) changeAid(view, aid, true, true);
                 onClose();
               }}
             >
-              <Undo2 size={15} aria-hidden="true" />
+              <Trash2 size={15} aria-hidden="true" />
             </button>
             <button
               type="submit"
               aria-label={t('Adopter l’essai')}
+              data-tooltip={t('Adopter l’essai')}
               disabled={!aid.value.trim() || aid.value === aid.quote}
             >
               <Check size={16} aria-hidden="true" />

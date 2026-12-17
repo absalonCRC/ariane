@@ -1,4 +1,19 @@
 {
+  "ariane est déjà ouverte": [
+    "ariane is already open",
+    "ariane ya está abierta"
+  ],
+  "Revenez à la fenêtre ouverte ou quittez ariane avant de relancer cette copie.": [
+    "Return to the open window or quit ariane before launching this copy again.",
+    "Vuelve a la ventana abierta o sal de ariane antes de abrir esta copia de nuevo."
+  ],
+  "Impossible d’ouvrir le profil": [
+    "Couldn’t open the profile",
+    "No se ha podido abrir el perfil"
+  ],
+  "Le convertisseur ne répond plus. Réessayez ou exportez le texte en Markdown.": ["The converter stopped responding. Try again or export as Markdown.", "El conversor no responde. Vuelve a intentarlo o exporta el texto en Markdown."],
+  "La conversion s’est interrompue. Réessayez ou exportez le texte en Markdown.": ["The conversion stopped. Try again or export as Markdown.", "La conversión se interrumpió. Vuelve a intentarlo o exporta el texto en Markdown."],
+  "Conversion impossible. {0}": ["Conversion failed. {0}", "No se pudo convertir el documento. {0}"],
   "Les liens symboliques ne sont pas acceptés à l’import.": [
     "Symbolic links cannot be imported.",
     "No se pueden importar enlaces simbólicos."

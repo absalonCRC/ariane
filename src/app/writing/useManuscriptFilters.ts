@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { FilterPosition } from '../../contracts/writingSession';
-import type { StructuredQuery } from '../../contracts/structuredQuery';
+import type { PassageFilter } from '../../tags/TagFilterView';
 import type { Project } from '../../contracts/project';
 import type { EntityBatch } from '../../contracts/entities';
 import type { Source } from '../../contracts/sources';
@@ -25,6 +25,7 @@ interface FilterInput {
   editor: RefObject<EditorHandle | null>;
   reader: Source | null;
   memoryView: MemoryView | null;
+  entityAnalysisEnabled: boolean;
   annotationsOpen: boolean;
   manager: Pick<EntityManagerController, 'catalog' | 'batches' | 'sources'>;
   batches: EntityBatch[];
@@ -41,6 +42,7 @@ export function useManuscriptFilters({
   editor,
   reader,
   memoryView,
+  entityAnalysisEnabled,
   annotationsOpen,
   manager,
   batches,
@@ -52,28 +54,13 @@ export function useManuscriptFilters({
   const [, rerender] = useState(0);
   const position = project?.settings.filterPosition;
   const tagViewMode = position?.mode ?? 'text';
-  function save(next: FilterPosition | null) {
-    if (!project) return;
+  function setFilter(next: FilterPosition | null) {
+    if (!project || (!next && !project.settings.filterPosition)) return;
     stageSettings({ filterPosition: next });
     rerender((n) => n + 1);
   }
-  function setQueryFilter(next: { path: string; query: StructuredQuery; name?: string } | null) {
-    if (!project) return;
-    if (next?.path === project.path) save({ query: next.query, name: next.name, mode: 'text' });
-    else if (project.settings.filterPosition && 'query' in project.settings.filterPosition)
-      save(null);
-  }
-  function setTagFilter(next: { project: string; id: string } | null) {
-    if (!project) return;
-    if (next?.project === project.path) save({ tag: next.id, mode: 'text' });
-    else if (project.settings.filterPosition && 'tag' in project.settings.filterPosition)
-      save(null);
-  }
-  function setTagViewMode(
-    change: 'text' | 'table' | ((mode: 'text' | 'table') => 'text' | 'table'),
-  ) {
-    if (position)
-      save({ ...position, mode: typeof change === 'function' ? change(tagViewMode) : change });
+  function toggleFilterMode() {
+    if (position) setFilter({ ...position, mode: position.mode === 'text' ? 'table' : 'text' });
   }
   const [lineDetail, setLineDetail] = useState<{
     project: string;
@@ -87,17 +74,22 @@ export function useManuscriptFilters({
     setLineDetail({ project: project.path, section, node, tag });
   };
   const lineDetailVisible =
-    lineDetail !== null && project !== null && lineDetail.project === project.path &&
+    lineDetail !== null &&
+    project !== null &&
+    lineDetail.project === project.path &&
     project.sections.some(
       (s) =>
-        !s.trashed && s.id === lineDetail.section &&
+        !s.trashed &&
+        s.id === lineDetail.section &&
         (lineDetail.node === null
           ? !lineDetail.tag || s.tagIds?.includes(lineDetail.tag)
           : s.outline?.nodes.some(
-              (n) => n.id === lineDetail.node && (!lineDetail.tag || n.tagIds?.includes(lineDetail.tag)),
+              (n) =>
+                n.id === lineDetail.node && (!lineDetail.tag || n.tagIds?.includes(lineDetail.tag)),
             )),
     ) &&
-    (!lineDetail.tag || project.smartTags?.some((tag) => tag.id === lineDetail.tag && tag.properties?.length)) &&
+    (!lineDetail.tag ||
+      project.smartTags?.some((tag) => tag.id === lineDetail.tag && tag.properties?.length)) &&
     !historyMode;
   useEffect(() => {
     setLineDetail(null);
@@ -107,82 +99,67 @@ export function useManuscriptFilters({
   }, [historyMode]);
   const tagId = position && 'tag' in position ? position.tag : null;
   const singleTag = tagId ? project?.smartTags?.find((tag) => tag.id === tagId) : undefined;
-  const structuredFilter =
-    project && position && 'query' in position
-      ? { path: project.path, query: position.query, name: position.name }
-      : null;
-  let queryLabelText = '',
-    queryError = '';
-  let projected = emptyPassages;
-  let ambiguous = 0,
-    pendingAnalysis = 0;
-  if (structuredFilter && project) {
+  let activeFilter: PassageFilter | null = null;
+  if (project && singleTag) {
+    activeFilter = { kind: 'tag', tag: singleTag, passages: taggedPassages(project, singleTag.id) };
+  } else if (project && position && 'query' in position) {
+    const { query, name } = position;
+    let label = t('Recherche structurée');
     try {
-      queryLabelText = queryLabel(structuredFilter.query, project.smartTags ?? [], manager.catalog);
-      const evaluated = evaluateQuery(
+      label = queryLabel(query, project.smartTags ?? [], manager.catalog, {and: t('et'), or: t('ou')}) || label;
+      const { passages, ambiguous, pending } = evaluateQuery(
         project,
-        structuredFilter.query,
+        query,
         manager.catalog,
-        [
-          ...batches,
-          ...manager.batches.filter(
-            (b) => !batches.some((l) => l.section === b.section && l.text === b.text),
-          ),
-        ],
+        [...batches, ...manager.batches],
         manager.sources,
       );
-      projected = evaluated.passages;
-      ambiguous = evaluated.ambiguous;
-      pendingAnalysis = evaluated.pending;
+      const notice = ambiguous
+        ? t('Des mentions homonymes restent à résoudre : {0}', { 0: ambiguous })
+        : pending && entityAnalysisEnabled
+          ? pending === 1
+            ? t('Les mentions d’un texte restent à analyser.')
+            : t('Il reste à analyser les mentions de {0} textes.', { 0: pending })
+          : undefined;
+      activeFilter = { kind: 'query', name, label, passages, notice };
     } catch (e) {
-      queryError = localizeMessage(e);
+      activeFilter = {
+        kind: 'query',
+        name,
+        label,
+        passages: emptyPassages,
+        notice: localizeMessage(e),
+      };
     }
   }
-  const filteredTag = structuredFilter
-    ? {
-        id: 'structured',
-        name: structuredFilter.name ?? queryLabelText ?? t('Recherche structurée'),
-        color: '#74786a',
-        category: '',
-      }
-    : singleTag;
-  const filterPassages = structuredFilter
-    ? projected
-    : project && singleTag
-      ? taggedPassages(project, singleTag.id)
-      : emptyPassages;
+  const filterPassages = activeFilter?.passages ?? emptyPassages;
   const filterCounts = useMemo(() => {
     const text = filterPassages.map((passage) => passage.text).join('\n');
     return {
       ...measureText({ id: 'filter', version: 0, text }),
-      lines: text ? text.split('\n').length : 0,
+      lines: filterPassages.length ? text.split('\n').length : 0,
     };
   }, [filterPassages]);
   useEffect(() => {
-    if (tagId && !singleTag) setTagFilter(null);
+    if (tagId && !singleTag) setFilter(null);
   }, [tagId, singleTag]);
   const location = useRef({ path: project?.path, active });
   useEffect(() => {
     if (location.current.path === project?.path && location.current.active !== active && position)
-      save(null);
+      setFilter(null);
     location.current = { path: project?.path, active };
   }, [project?.path, active]);
   useEffect(() => {
-    if (palette || historyMode) {
-      setTagFilter(null);
-      setQueryFilter(null);
-    }
+    if (palette || historyMode) setFilter(null);
   }, [palette, historyMode]);
   const openTagFilter = (id: string) => {
-    setQueryFilter(null);
-    setLineDetail(null);
     if (!project) return;
+    setLineDetail(null);
     enterTagFilter();
-    setTagFilter({ project: project.path, id });
+    setFilter({ tag: id, mode: 'text' });
   };
-  const closeTagFilter = () => {
-    setTagFilter(null);
-    setQueryFilter(null);
+  const closeFilter = () => {
+    setFilter(null);
     requestAnimationFrame(() => editor.current?.focus());
   };
   useEffect(() => {
@@ -211,20 +188,13 @@ export function useManuscriptFilters({
     setLineDetail,
     openProperties,
     lineDetailVisible,
-    setTagFilter,
-    setQueryFilter,
+    activeFilter,
+    setFilter,
     tagViewMode,
-    setTagViewMode,
-    filteredTag,
-    structuredFilter,
-    filterPassages,
+    toggleFilterMode,
     filterCounts,
-    queryLabelText,
-    queryError,
-    ambiguous,
-    pendingAnalysis,
     openTagFilter,
-    closeTagFilter,
+    closeFilter,
     removeTagAssignment,
     tagRemovalLabel,
   };

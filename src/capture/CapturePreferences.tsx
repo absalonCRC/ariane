@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { shortcutLabel } from '../i18n/shortcut';
 import { t } from '../i18n';
 import { request } from '../platform/client';
 import {
@@ -19,6 +20,7 @@ export function CapturePreferences({ onError }: { onError: (e: unknown) => void 
       .finally(() => setBusy(false));
   };
   const error = captureShortcutError();
+  const active = activeCaptureShortcut();
   const access = captureSourceAccess();
   useEffect(() => {
     if (error) onError(error);
@@ -66,9 +68,9 @@ export function CapturePreferences({ onError }: { onError: (e: unknown) => void 
       <p className="settings-description">
         {t('Le volume est partagé. Le son du manuscrit reste réglable par projet.')}
       </p>
-      {activeCaptureShortcut() !== value.shortcut && (
+      {active !== value.shortcut && (
         <p className="settings-description">
-          {t('Raccourci actif : {0}', { 0: activeCaptureShortcut() ?? t('Non attribué') })}
+          {t('Raccourci actif : {0}', { 0: active ? shortcutLabel(active) : t('Non attribué') })}
         </p>
       )}
       {access && (!access.accessibility || !access.screen) && (

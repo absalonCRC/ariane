@@ -43,6 +43,13 @@ it('reveals the actions after a sustained theme hover without opening the sideba
     expect(dock.dataset.expanded).toBe('false');
     await act(async () => {
       over();
+      theme.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      theme.click();
+      vi.advanceTimersByTime(600);
+    });
+    expect(dock.dataset.expanded).toBe('false');
+    await act(async () => {
+      over();
       vi.advanceTimersByTime(500);
     });
     expect(dock.dataset.expanded).toBe('true');
@@ -89,6 +96,60 @@ it('reveals the actions after a sustained theme hover without opening the sideba
     expect(vi.getTimerCount()).toBe(0);
     host.remove();
     vi.useRealTimers();
+  }
+});
+
+it('follows keyboard focus across the row, bypasses the hidden trash and returns to the theme', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const action = vi.fn();
+  try {
+    await act(async () =>
+      root.render(
+        <SidebarDock expanded={false} dark={false} onToggleTheme={action}>
+          <BinderActions trash={false} onSurface={action} onTrash={action} />
+        </SidebarDock>,
+      ),
+    );
+    const hub = host.querySelector<HTMLButtonElement>('.theme-switcher')!;
+    const press = async (key: string) => {
+      await act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+      });
+    };
+    await act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      hub.focus();
+    });
+    expect(host.querySelector('.binder-footer')?.getAttribute('data-expanded')).toBe('true');
+    for (const name of ['Smart-tags', 'Versions', 'Profil', 'Paramètres']) {
+      await press('ArrowRight');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(name);
+    }
+    await press('ArrowLeft');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Profil');
+    await press('Home');
+    expect(document.activeElement).toBe(hub);
+    await press('End');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Paramètres');
+    await press('Escape');
+    expect(document.activeElement).toBe(hub);
+    expect(host.querySelector('.binder-footer-project')?.hasAttribute('inert')).toBe(true);
+    await press('ArrowRight');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Smart-tags');
+    expect(host.querySelector('.binder-footer-project')?.hasAttribute('inert')).toBe(false);
+    await press('Escape');
+    await press('End');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Paramètres');
+    expect(action).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
   }
 });
 

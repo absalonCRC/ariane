@@ -25,7 +25,6 @@ it('uses the right edge for history and removes the former header action', async
       <>
         <WorkspaceHeader
           libraryBusy={false}
-          binder={false}
           historyMode={false}
           immersiveFocus={false}
           onToggleFocus={() => {}}
@@ -39,7 +38,8 @@ it('uses the right edge for history and removes the former header action', async
   );
   expect(host.querySelector('.app-header .resume-trigger')).toBeNull();
   expect(host.querySelector('.app-header [aria-label="Reprendre le fil"]')).toBeNull();
-  expect(host.querySelector('.focus-mode-trigger')).not.toBeNull();
+  expect(host.querySelector('.header-right > .menu-control + .focus-mode-trigger:last-child')).not.toBeNull();
+  expect(host.querySelector('.app-wordmark')).toBeNull();
   const edge = host.querySelector<HTMLButtonElement>('.history-edge-trigger')!;
   expect(edge.getAttribute('aria-expanded')).toBe('false');
   expect(edge.getAttribute('aria-controls')).toBe('project-activity-history');
@@ -74,7 +74,8 @@ it('shows Historique beside the pointer without opening the panel on hover', asy
     toJSON: () => ({}),
   });
   await act(async () => {
-    edge.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, clientY: 260 }));
+    edge.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, clientY: 154 }));
+    expect(edge.style.getPropertyValue('--sidebar-chevron-y')).toBe('118px');
     edge.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientY: 260 }));
     vi.advanceTimersByTime(350);
   });

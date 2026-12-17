@@ -1,8 +1,24 @@
 import { t, useLocale, localeTag } from '../i18n';
-import { Fragment, useEffect, useState } from 'react';
-import { Archive, Pin, Inbox } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Archive, ArchiveRestore, Pin, Inbox, Search, X } from 'lucide-react';
 import { request } from '../platform/client';
+import { normalizedTerm } from '../editor/normalizedSearch';
 import type { ProjectEntry } from '../contracts/project';
+
+export function ProjectCover({ name }: { name: string }) {
+  // Keep the binding with the title when the list is filtered or sorted.
+  let tone = 0;
+  for (const letter of name) tone = (tone + letter.charCodeAt(0)) % 5;
+  return (
+    <span
+      className="project-cover"
+      data-tone={tone}
+      data-initial={Array.from(name.normalize().trim())[0]}
+      aria-hidden="true"
+    />
+  );
+}
+
 export function ProjectCatalog({
   onOpen,
   onError,
@@ -22,6 +38,11 @@ export function ProjectCatalog({
   const [entries, setEntries] = useState<ProjectEntry[]>([]);
   const [archived, setArchived] = useState(false);
   const [query, setQuery] = useState('');
+  const filter = useRef<HTMLInputElement>(null);
+  function clearFilter() {
+    setQuery('');
+    filter.current?.focus({ preventScroll: true });
+  }
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -55,11 +76,9 @@ export function ProjectCatalog({
       setBusy(false);
     }
   }
+  const term = normalizedTerm(query);
   const values = entries
-    .filter(
-      (e) =>
-        e.archived === archived && e.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
-    )
+    .filter((e) => e.archived === archived && (!term || normalizedTerm(e.name).includes(term)))
     .sort(
       (a, b) => Number(b.pinned) - Number(a.pinned) || b.lastOpened.localeCompare(a.lastOpened),
     );
@@ -71,13 +90,33 @@ export function ProjectCatalog({
       inert={disabled}
     >
       {searchable && (
-        <input
-          autoFocus={autoFocusFilter}
-          aria-label={t('Filtrer les projets')}
-          placeholder={t('Retrouver un projet…')}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div className="catalog-filter">
+          <Search size={17} aria-hidden="true" />
+          <input
+            ref={filter}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !query || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              clearFilter();
+            }}
+            autoFocus={autoFocusFilter}
+            aria-label={t('Filtrer les projets')}
+            placeholder={t('Retrouver un projet…')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              className="icon-button catalog-clear"
+              aria-label={t('Effacer la recherche')}
+              onClick={clearFilter}
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       )}
       <div className="library-tabs">
         <button aria-pressed={!archived} onClick={() => setArchived(false)}>
@@ -90,7 +129,7 @@ export function ProjectCatalog({
       {loading ? (
         <p className="hint">{t('Ouverture…')}</p>
       ) : !values.length ? (
-        <p className="hint">
+        <p className="hint" role="status">
           {query
             ? t('Aucun projet correspondant.')
             : archived
@@ -113,6 +152,7 @@ export function ProjectCatalog({
                 onClick={() => onOpen(entry.path)}
                 title={entry.name + '\n' + entry.path}
               >
+                <ProjectCover name={entry.name} />
                 <strong>{entry.name}</strong>
                 {(searchable || !entry.available) && (
                   <small>
@@ -120,7 +160,9 @@ export function ProjectCatalog({
                       ? t('Dossier introuvable · Ouvrez son nouvel emplacement')
                       : entry.pinned
                         ? t('Épinglé')
-                        : new Date(entry.lastOpened).toLocaleDateString(localeTag())}
+                        : new Date(entry.lastOpened).toLocaleDateString(localeTag(), {
+                            dateStyle: 'long',
+                          })}
                   </small>
                 )}
               </button>
@@ -129,10 +171,11 @@ export function ProjectCatalog({
                 disabled={busy}
                 aria-label={(entry.pinned ? t('Désépingler ') : t('Épingler ')) + entry.name}
                 data-tooltip={entry.pinned ? t('Désépingler') : t('Épingler')}
+                data-project-pin=""
                 aria-pressed={entry.pinned}
                 onClick={() => void change(entry, { pinned: !entry.pinned })}
               >
-                <Pin size={13} />
+                <Pin size={searchable ? 16 : 13} aria-hidden="true" />
               </button>
               <button
                 className="icon-button"
@@ -141,7 +184,11 @@ export function ProjectCatalog({
                 data-tooltip={(entry.archived ? t('Désarchiver ') : t('Archiver ')).trimEnd()}
                 onClick={() => void change(entry, { archived: !entry.archived })}
               >
-                <Archive size={13} />
+                {entry.archived ? (
+                  <ArchiveRestore size={searchable ? 16 : 13} aria-hidden="true" />
+                ) : (
+                  <Archive size={searchable ? 16 : 13} aria-hidden="true" />
+                )}
               </button>
             </div>
           </Fragment>

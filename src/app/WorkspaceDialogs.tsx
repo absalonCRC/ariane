@@ -1,16 +1,19 @@
+import { FolderOpen, Plus } from 'lucide-react';
 import { t, useLocale } from '../i18n';
 import { ImportProject } from '../project/ImportProject';
 import { ManuscriptDialog } from '../project/ManuscriptDialog';
 import { Presence } from '../components/Presence';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import type { Workspace } from './useWorkspace';
 import { choosePath } from './choosePath';
 import { native } from '../platform/client';
 import { ProjectCatalog } from '../project/ProjectCatalog';
+import { ExternalConflict } from '../project/ExternalConflict';
 import { Preparation } from '../project/Preparation';
 import { Preferences } from './Preferences';
 import { WriterProfile } from '../profile/WriterProfile';
 import { Dialog } from '../components/Dialog';
+import type { SmartTag } from '../contracts/smartTags';
 import { TagManager } from '../tags/TagManager';
 const Library = lazy(() => import('../sources/Library').then((m) => ({ default: m.Library })));
 
@@ -57,6 +60,8 @@ export function WorkspaceDialogs({
     active,
     setNewProject,
   } = workspace;
+  // Keep unsaved tag forms only for this open document and branch.
+  const tagDrafts = useMemo(() => new Map<string, SmartTag>(), [p?.path, p?.activeBranch, doc.session]);
   if (!p) return null;
   return (
     <Suspense fallback={<LoadingNotice onLoading={onLoading} />}>
@@ -78,18 +83,29 @@ export function WorkspaceDialogs({
       )}
       {surface === 'tags' && (
         <TagManager
+          key={doc.session}
+          drafts={tagDrafts}
           project={p}
           onError={fail}
           onOperation={async (operation) => {
             const context = workspace.editor.current?.context(),
               path = p.path;
-            const previous = operation.action === 'assign' && !operation.node
-              ? doc.ref.current?.sections.find((section) => section.id === operation.section)?.tagIds
-              : undefined;
+            const previous =
+              operation.action === 'assign' && !operation.node
+                ? doc.ref.current?.sections.find((section) => section.id === operation.section)
+                    ?.tagIds
+                : undefined;
             await doc.tagOperation(operation);
-            if (operation.action === 'assign' && !operation.node && doc.ref.current?.path === path) {
+            if (
+              operation.action === 'assign' &&
+              !operation.node &&
+              doc.ref.current?.path === path
+            ) {
               const tag = doc.ref.current.smartTags?.find(
-                (tag) => tag.properties?.length && operation.tagIds.includes(tag.id) && !previous?.includes(tag.id),
+                (tag) =>
+                  tag.properties?.length &&
+                  operation.tagIds.includes(tag.id) &&
+                  !previous?.includes(tag.id),
               );
               if (tag) {
                 close();
@@ -127,6 +143,12 @@ export function WorkspaceDialogs({
       {surface === 'preferences' && (
         <Preferences
           project={p}
+          externalChanges={p.conflicts?.length ? p.conflicts.map(id => (
+            <ExternalConflict key={id} compact doc={doc} id={id} onResolved={next =>
+              workspace.setError(message => message === 'EXTERNAL:' + id
+                ? (next ? 'EXTERNAL:' + next : '') : message)
+            } />
+          )) : undefined}
           flush={doc.flush}
           onError={fail}
           onNotice={onNotice}
@@ -188,8 +210,8 @@ export function WorkspaceDialogs({
         {surface === 'prepare' && selected && (
           <Preparation
             onNoteActivity={workspace.activity.record}
-            key={JSON.stringify([p.path, selected.id])}
             projectPath={p.path}
+            key={JSON.stringify([p.path, selected.id])}
             section={selected}
             onClose={close}
             onSave={update}
@@ -210,31 +232,42 @@ export function WorkspaceDialogs({
       <Presence>
         {surface === 'projects' && (
           <Dialog key={p.path} title={t('Vos projets')} onClose={close}>
-            <button
-              onClick={() => {
-                close();
-                void doc.flush().then(() => setNewProject(true)).catch(fail);
-              }}
-            >
-              {t('Créer un projet')}
-            </button>
-            {native && (
+            <div className="library-toolbar">
               <button
-                onClick={async () => {
-                  try {
-                    const path = await choosePath('open', {
-                      title: t('Ouvrir un projet ariane'),
-                    });
-                    if (typeof path === 'string') await workspace.openProject(path);
-                  } catch (e) {
-                    fail(e);
-                  }
+                onClick={() => {
+                  close();
+                  void doc.flush().then(() => {
+                    if (doc.ref.current?.path === p.path && doc.ref.current.activeBranch === p.activeBranch)
+                      setNewProject(true);
+                  }).catch(fail);
                 }}
               >
-                {t('Ouvrir un dossier…')}
+                <Plus size={16} aria-hidden="true" />
+                {t('Créer un projet')}
               </button>
-            )}
-            <ProjectCatalog currentPath={p.path} onOpen={workspace.openProject} onError={fail} />
+              {native && (
+                <button
+                  onClick={async () => {
+                    try {
+                      const path = await choosePath('open', {
+                        title: t('Ouvrir un projet ariane'),
+                      });
+                      if (typeof path === 'string') await workspace.openProject(path);
+                    } catch (e) {
+                      fail(e);
+                    }
+                  }}
+                >
+                  <FolderOpen size={16} aria-hidden="true" />
+                  {t('Ouvrir un dossier…')}
+                </button>
+              )}
+            </div>
+            <ProjectCatalog
+              currentPath={p.path}
+              onOpen={(path) => path === p.path ? close() : workspace.openProject(path)}
+              onError={fail}
+            />
           </Dialog>
         )}
       </Presence>

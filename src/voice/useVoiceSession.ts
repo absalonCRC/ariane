@@ -176,7 +176,11 @@ export function useVoiceSession({
   }
   async function begin(mode: Mode = 'press', deliver?: Session['deliver']) {
     if (disabled) return;
-    if (session.current || finishing.current || pending) return;
+    if (session.current || finishing.current) return;
+    if (pending) {
+      onOpen();
+      return;
+    }
     if (native && needsInstall && onInstall) {
       press.current = null;
       onInstall();

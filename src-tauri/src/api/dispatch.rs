@@ -9,12 +9,23 @@ pub async fn dispatch(
 ) -> Result<serde_json::Value> {
     crate::ipc::validate(&request)?;
     authorize(window.label(), &request)?;
-    let permit = crate::ipc::admit(request["type"].as_str().ok_or("Commande invalide")?).await?;
+    let kind = request["type"].as_str().ok_or("Commande invalide")?;
+    let export = if kind == "export" {
+        Some(
+            app.state::<AppState>()
+                .exports
+                .reserve(request["job"].as_str())?,
+        )
+    } else {
+        None
+    };
+    let permit = crate::ipc::admit(kind).await?;
     let request: Request = serde_json::from_value(request).app()?;
     let label = window.label().to_owned();
     let app2 = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
+        let _export = export;
         let state = app2.state::<AppState>();
         match request {
             Request::AppReady => {
@@ -82,6 +93,8 @@ mod tests {
             "inboxSourceSettings",
             "projectBackup",
             "projectRestoreCopy",
+            "export",
+            "cancelExport",
             "connectVault",
             "installRuntime",
             "resetPrediction",

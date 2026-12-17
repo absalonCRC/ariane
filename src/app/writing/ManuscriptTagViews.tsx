@@ -13,7 +13,7 @@ interface TagViewProps {
   project: Project;
   batches: EntityBatch[];
   filters: ManuscriptFilters;
-  locatePassage: (section: string, node: string | null, quote: string) => Promise<void>;
+  locatePassage: (section: string, node: string | null, quote: string, position?: { offset: number; cursor: number }) => Promise<void>;
   read: (id: string, beforeOpen?: () => void) => Promise<void>;
   fail: (error: unknown) => void;
 }
@@ -26,72 +26,49 @@ export function FilteredManuscript({
   fail,
   projectRef,
 }: TagViewProps & { projectRef: RefObject<Project | null> }) {
-  const { filteredTag, openTagFilter, removeTagAssignment, tagRemovalLabel } = filters;
   const {
-    structuredFilter,
-    tagViewMode,
-    filterPassages,
-    queryLabelText,
-    queryError,
-    ambiguous,
-    pendingAnalysis,
-    setTagFilter,
-    setQueryFilter,
-    closeTagFilter,
+    activeFilter, tagViewMode, setFilter, closeFilter, openTagFilter, removeTagAssignment, tagRemovalLabel,
   } = filters;
-  if (!filteredTag) return null;
+  if (!activeFilter) return null;
   return (
     <TagFilterView
-      key={p.path + ':' + filteredTag.id}
+      key={p.path + ':' + (activeFilter.kind === 'tag' ? activeFilter.tag.id : 'query')}
       project={p}
-      tag={filteredTag}
-      heading={
-        structuredFilter
-          ? (structuredFilter.name ?? queryLabelText ?? t('Recherche structurée'))
-          : undefined
-      }
-      notice={
-        structuredFilter && (queryError || ambiguous > 0 || pendingAnalysis > 0)
-          ? queryError ||
-            (ambiguous
-              ? t('Des mentions homonymes restent à résoudre : {0}', { 0: ambiguous })
-              : t('Mentions en attente d’actualisation'))
-          : undefined
-      }
+      filter={activeFilter}
       mode={tagViewMode}
-      passages={filterPassages}
       batches={batches}
       onTag={openTagFilter}
-      onRemove={structuredFilter ? undefined : removeTagAssignment}
+      onRemove={activeFilter.kind === 'tag' ? removeTagAssignment : undefined}
       removalLabel={tagRemovalLabel}
       onError={fail}
       onRelation={(relation) => {
         if (relation.kind === 'line') {
-          setTagFilter(null);
+          setFilter(null);
           const section = lineReferenceSection(p, relation.section, relation.node);
           if (section) void locatePassage(section, relation.node, relation.title);
           else fail(t('La ligne liée n’est plus disponible.'));
-        } else void read(relation.id, () => setTagFilter(null));
+        } else void read(relation.id, () => setFilter(null));
       }}
-      onClose={closeTagFilter}
+      onClose={closeFilter}
       onOpen={(passage) => {
         const live = projectRef.current;
         const original =
-          live?.path === p.path
+          live?.path === p.path && live.activeBranch === p.activeBranch
             ? live.sections.find((s) => s.id === passage.section && !s.trashed)
             : undefined;
         if (
           !original ||
-          (passage.node && !original.outline?.nodes.some((n) => n.id === passage.node))
+          (passage.node ? !original.outline?.nodes.some((n) => n.id === passage.node)
+            : !original.text.startsWith(passage.text, passage.from))
         ) {
           fail(t('La ligne liée n’est plus disponible.'));
           return;
         }
-        setTagFilter(null);
-        setQueryFilter(null);
-        requestAnimationFrame(
-          () => void locatePassage(passage.section, passage.node, passage.text),
-        );
+        setFilter(null);
+        // Selection opens the scene alone. Old scenes have no persisted node
+        // IDs, so restore the exact UTF-16 cursor even for repeated paragraphs.
+        if (passage.node) void locatePassage(passage.section, passage.node, passage.text);
+        else void locatePassage(passage.section, null, passage.text, { cursor: passage.from, offset: 0 });
       }}
     />
   );
@@ -118,9 +95,9 @@ export function ManuscriptLineDetails({
     openTagFilter,
     removeTagAssignment,
     tagRemovalLabel,
-    filteredTag,
+    activeFilter,
   } = filters;
-  if (!lineDetailVisible || !lineDetail || filteredTag) return null;
+  if (!lineDetailVisible || !lineDetail || activeFilter) return null;
   return (
     <OutlineDetails
       key={JSON.stringify([p.path, lineDetail.section, lineDetail.node])}
@@ -140,13 +117,14 @@ export function ManuscriptLineDetails({
           });
         if (editor.current?.setLineProperty(lineDetail.section, lineDetail.node, field, value))
           setLineDetail((current) => (current ? { ...current } : current));
+        return;
       }}
       onClose={(returnFocus = true) => {
         setLineDetail(null);
         if (!returnFocus) return;
         const title =
           lineDetail.node === null && !p.settings.continuous
-            ? document.querySelector<HTMLInputElement>('.manuscript-column .document-title:not([readonly])')
+            ? document.querySelector<HTMLTextAreaElement>('.manuscript-column .document-title:not([readonly])')
             : null;
         if (title) title.focus({ preventScroll: true });
         else editor.current?.focus();

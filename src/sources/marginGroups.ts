@@ -8,29 +8,23 @@ import type { MarginGroup } from './marginLayout';
 export function marginGroups(
   viewport: VisibleText | null,
   entries: { block: SuggestionLine; sources: Source[] }[],
-  openGroup: string | number | null,
 ) {
   if (!viewport) return [];
-  const groups = entries.flatMap(({ block, sources }) => {
+  return entries.flatMap(({ block, sources }) => {
     const line = viewport.paragraphs.find((paragraph) => {
       if (paragraph.from === undefined || paragraph.from < block.from || paragraph.from >= block.to)
         return false;
       return block.text.slice(paragraph.from - block.from).startsWith(paragraph.text);
     });
-    if (!line || !Number.isFinite(line.top) || !sources.length) return [];
+    // Wider retrieval also returns links, shared tags and semantic suggestions.
+    // Only literal matches belong to the line; the activity journal keeps the rest.
+    const mentions = sources.filter(source => source.score === 100);
+    if (!line || !Number.isFinite(line.top) || !mentions.length) return [];
     return [{
-      id: suggestionLineKey(block), top: line.top, sources,
+      id: suggestionLineKey(block), top: line.top, sources: mentions,
       anchor: { section: block.section, node: block.node, from: block.lineOffset, to: block.lineEnd },
     }];
   }).sort((a, b) => a.top - b.top);
-  let bottom = -Infinity;
-  return groups.map((group) => {
-    const top = Math.max(bottom, group.top);
-    bottom = top + (openGroup === group.id
-      ? Math.min(group.sources.length * 54, 250) + 34
-      : Math.min(group.sources.length, 2) * 54 + (group.sources.length > 2 ? 24 : 0)) + 12;
-    return { ...group, top };
-  });
 }
 
 export function mergeDetectedSources(
@@ -42,16 +36,30 @@ export function mergeDetectedSources(
 ) {
   if (!viewport || !batches.length || !catalog.length) return groups;
   const lines = visibleSuggestionLines(sections, viewport);
+  // Historical batches accumulate while reading. Only the sampled sections can
+  // have anchors here, even when two scenes have identical text.
+  const visible = new Map<string, SuggestionLine[]>();
+  for (const line of lines) {
+    const sectionLines = visible.get(line.section);
+    if (sectionLines) sectionLines.push(line);
+    else visible.set(line.section, [line]);
+  }
+  if (!visible.size) return groups;
   const byId = new Map(groups.map((group) => [group.id, { ...group, sources: [...group.sources] }]));
   const sources = new Map(catalog.map((source) => [source.id, source]));
   for (const batch of batches) {
+    const sectionLines = visible.get(batch.section);
+    if (!sectionLines) continue;
     const section = sections.find((item) => item.id === batch.section);
     if (!section || section.text !== batch.text) continue;
+    const first = sectionLines[0].lineOffset;
+    const end = sectionLines[sectionLines.length - 1].lineEnd;
     for (const mention of batch.mentions) {
+      if (mention.from < first || mention.from >= end) continue;
       const source = mention.sourceId && sources.get(mention.sourceId);
       if (!source) continue;
-      const line = lines.find((item) =>
-        item.section === batch.section && item.lineOffset <= mention.from && mention.from < item.lineEnd,
+      const line = sectionLines.find((item) =>
+        item.lineOffset <= mention.from && mention.from < item.lineEnd,
       );
       if (!line) continue;
       const paragraph = viewport.paragraphs.find((item) =>
