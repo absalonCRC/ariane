@@ -25,10 +25,12 @@ fn build_catalog() {
 fn main() {
     build_catalog();
     if env::var_os("CARGO_CFG_TARGET_OS").as_deref() == Some("macos".as_ref()) {
-        let source = "native/capture_source.m";
-        println!("cargo:rerun-if-changed={source}");
+        let sources = ["native/capture_source.m", "native/startup.m"];
+        for source in sources {
+            println!("cargo:rerun-if-changed={source}");
+        }
         cc::Build::new()
-            .file(source)
+            .files(sources)
             .flag("-fobjc-arc")
             .flag("-fblocks")
             .compile("ariane_capture_source");

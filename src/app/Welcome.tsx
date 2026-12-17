@@ -1,10 +1,10 @@
-import { ArrowRight, FolderOpen } from 'lucide-react';
+import { ArrowRight, BookOpen, FolderOpen } from 'lucide-react';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { t, useLocale } from '../i18n';
 import { ProjectSetup, type NewProjectFields } from './ProjectSetup';
 import { ProjectCatalog } from '../project/ProjectCatalog';
 import { WorkspacePageHeading } from '../components/WorkspacePageHeading';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { choosePath } from './choosePath';
 import { native, request } from '../platform/client';
 import type { Project } from '../contracts/project';
@@ -17,8 +17,12 @@ export function Welcome({
   onError,
   beforeOpen,
   hidden = false,
+  currentPath,
+  onReturn,
 }: {
   beforeOpen?: () => Promise<void>;
+  currentPath?: string;
+  onReturn?: () => void;
   onOpen: (p: Project) => void;
   onOpenExisting: (path: string) => Promise<void>;
   onError: (e: unknown) => void;
@@ -29,13 +33,24 @@ export function Welcome({
   const lastWord = heading.lastIndexOf(' ') + 1;
   const [draft, setDraft] = useState<NewProjectFields | null>(null);
   const [screen, setScreen] = useState<'none' | 'create' | 'open'>('none');
-  const [returned, setReturned] = useState(false);
+  const [returned, setReturned] = useState(!!currentPath);
   const createTrigger = useRef<HTMLButtonElement>(null);
   const openTrigger = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
+  function beginCreation() {
+    setDraft(
+      (previous) => previous ?? { name: '', initialTitle: '', language: locale, folder: null },
+    );
+    setScreen('create');
+  }
+  useLayoutEffect(() => {
+    if (currentPath && !hidden) createTrigger.current?.focus({ preventScroll: true });
+  }, [currentPath, hidden]);
   const menuAction = useRef<(id: string) => void>(() => {});
   menuAction.current = (id) => {
-    if (!busy && id === 'open-project') setScreen('open');
+    if (busy || hidden) return;
+    if (id === 'open-project') setScreen('open');
+    if (id === 'new-project') createTrigger.current?.focus({ preventScroll: true });
   };
   useEffect(() => {
     if (!native) return;
@@ -94,22 +109,17 @@ export function Welcome({
       setBusy(false);
     }
   }
-  async function openProject(path: string) {
+  async function openProject(path?: string) {
     setBusy(true);
     try {
-      await onOpenExisting(path);
+      const selected = path ?? (await choosePath('open', { title: t('Ouvrir un projet ariane') }));
+      if (selected === null) return;
+      if (selected === currentPath && onReturn) onReturn();
+      else await onOpenExisting(selected);
     } catch (e) {
       onError(e);
     } finally {
       setBusy(false);
-    }
-  }
-  async function chooseFolder() {
-    try {
-      const path = await choosePath('open', { title: t('Ouvrir un projet ariane') });
-      if (typeof path === 'string') await openProject(path);
-    } catch (e) {
-      onError(e);
     }
   }
   function backToHome() {
@@ -120,7 +130,36 @@ export function Welcome({
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   }
   return (
-    <div className="welcome" hidden={hidden}>
+    <div
+      className="welcome"
+      hidden={hidden}
+      onKeyDown={(event) => {
+        if (
+          screen !== 'none' ||
+          !onReturn ||
+          busy ||
+          event.key !== 'Escape' ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.target instanceof HTMLSelectElement
+        )
+          return;
+        event.preventDefault();
+        onReturn();
+      }}
+    >
+      {onReturn && (
+        <button
+          className="return-project"
+          disabled={busy}
+          onClick={onReturn}
+          aria-label={t('Revenir au projet')}
+          title={t('Revenir au projet')}
+        >
+          <BookOpen size={15} aria-hidden="true" />
+          <span>{t('Revenir au projet')}</span>
+        </button>
+      )}
       <LanguageSwitcher compact />
       <ViewTitleCapsule
         view={{
@@ -164,13 +203,14 @@ export function Welcome({
             busy={busy}
             actions={
               native && (
-                <button disabled={busy} onClick={() => void chooseFolder()}>
+                <button disabled={busy} onClick={() => void openProject()}>
                   <FolderOpen size={15} aria-hidden="true" /> {t('Choisir un dossier…')}
                 </button>
               )
             }
           />
           <ProjectCatalog
+            currentPath={currentPath}
             autoFocusFilter={!hidden}
             disabled={busy}
             onOpen={openProject}
@@ -178,10 +218,15 @@ export function Welcome({
           />
         </main>
       ) : (
-        <main className="welcome-intro" data-returned={returned || undefined} aria-labelledby="welcome-title">
+        <main
+          className="welcome-intro"
+          data-returned={returned || undefined}
+          aria-labelledby="welcome-title"
+        >
           <ArianeSymbol draw />
           <h1 id="welcome-title">
-            {heading.slice(0, lastWord)}<em>{heading.slice(lastWord)}</em>
+            {heading.slice(0, lastWord)}
+            <em>{heading.slice(lastWord)}</em>
           </h1>
           <p>
             {native
@@ -189,17 +234,7 @@ export function Welcome({
               : t('Un projet réunit vos scènes et vos notes dans ce navigateur.')}
           </p>
           <div className="welcome-actions">
-            <button
-              className="primary"
-              ref={createTrigger}
-              onClick={() => {
-                setDraft(
-                  (previous) =>
-                    previous ?? { name: '', initialTitle: '', language: locale, folder: null },
-                );
-                setScreen('create');
-              }}
-            >
+            <button className="primary" ref={createTrigger} onClick={beginCreation}>
               {t('Créer un projet')} <ArrowRight size={15} aria-hidden="true" />
             </button>
             <button ref={openTrigger} onClick={() => setScreen('open')}>

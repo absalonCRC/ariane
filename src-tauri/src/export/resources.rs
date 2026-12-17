@@ -1,20 +1,37 @@
 use crate::error::{AppResult, Result};
 use serde_json::Value;
-use std::{path::Path, process::Command};
+use std::{
+    io::{BufReader, Seek},
+    path::Path,
+    process::Command,
+    sync::atomic::AtomicBool,
+};
 
-pub(super) fn prepare(root: &Path, resources: &Path, input: &Path) -> Result<tempfile::NamedTempFile> {
+pub(super) fn prepare(
+    root: &Path,
+    resources: &Path,
+    input: &Path,
+    cancel: &AtomicBool,
+) -> Result<tempfile::NamedTempFile> {
     // Parse under Pandoc's sandbox before any writer can fetch an image.
-    let parsed = Command::new(resources.join("engine/pandoc"))
-        .current_dir(root)
-        .arg(input)
-        .args(["--from", "markdown+footnotes+citations", "--to", "json", "--sandbox"])
-        .env("DYLD_LIBRARY_PATH", resources.join("engine"))
-        .output()
-        .app()?;
-    if !parsed.status.success() {
-        return Err(format!("Lecture du manuscrit impossible : {}", String::from_utf8_lossy(&parsed.stderr)));
-    }
-    let mut document: Value = serde_json::from_slice(&parsed.stdout).app()?;
+    let mut parsed = tempfile::tempfile_in(root).app()?;
+    let mut command = Command::new(resources.join("engine/pandoc"));
+    command.arg(input).args([
+        "--from",
+        "markdown+footnotes+citations",
+        "--to",
+        "json",
+        "--sandbox",
+    ]);
+    super::converter::run(
+        &mut command,
+        root,
+        resources,
+        cancel,
+        parsed.try_clone().app()?.into(),
+    )?;
+    parsed.rewind().app()?;
+    let mut document: Value = serde_json::from_reader(BufReader::new(parsed)).app()?;
     let canonical = root.canonicalize().app()?;
     validate(&mut document, &canonical)?;
     let mut output = tempfile::Builder::new().prefix(".export-").suffix(".json").tempfile_in(root).app()?;

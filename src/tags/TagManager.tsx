@@ -1,5 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Merge, Plus, Trash2 } from 'lucide-react';
+import { CatalogSearch } from '../components/CatalogSearch';
+import { navigateOptions } from '../components/buttonNavigation';
+import { labelSearch } from '../editor/normalizedSearch';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, Merge, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { Project } from '../contracts/project';
 import type { SmartTag, TagOperation } from '../contracts/smartTags';
 import { WorkspaceScreen, useWorkspaceDetail } from '../components/WorkspaceScreen';
@@ -7,26 +10,32 @@ import { t, localizeMessage, useLocale } from '../i18n';
 import { nextTagColor, tagUsageCounts } from './model';
 import { TagPropertyEditor } from './TagPropertyEditor';
 export function TagManager({
+  drafts,
   project,
   onOperation,
   onClose,
   onFilter,
   onError,
 }: {
+  drafts?: Map<string, SmartTag>;
   project: Project;
   onOperation: (operation: TagOperation) => Promise<void>;
   onClose: () => void;
   onFilter?: (id: string) => void;
   onError: (error: unknown) => void;
 }) {
-  useLocale();
-  const [draft, setDraft] = useState<SmartTag | null>(null),
+  const locale = useLocale();
+  const local = useRef(new Map<string, SmartTag>());
+  const pending = drafts ?? local.current;
+  const [draft, setDraft] = useState<SmartTag | null>(() => [...pending.values()].at(-1) ?? null),
+    [saved, setSaved] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const [query, setQuery] = useState(''),
     [category, setCategory] = useState(''),
     [target, setTarget] = useState(''),
     [assignSection, setAssignSection] = useState('');
+  const list = useRef<HTMLDivElement>(null);
   const [removal, setRemoval] = useState(false);
   const details = useWorkspaceDetail<HTMLElement>(draft?.id);
   const maintenanceButton = useRef<HTMLButtonElement>(null);
@@ -47,13 +56,43 @@ export function TagManager({
   const usageCounts = useMemo(() => tagUsageCounts(all), [all]);
   const categories = [...new Set(tags.map((tag) => tag.category).filter(Boolean))].sort();
   const activeCategory = categories.includes(category) ? category : '';
-  const search = query.trim().toLowerCase();
+  const search = query.trim().replace(/^#/, '');
+  const matches = labelSearch(search);
   const visibleTags = tags
-    .filter((tag) =>
-      (!activeCategory || tag.category === activeCategory) &&
-      (tag.name + ' ' + tag.category).toLowerCase().includes(search),
+    .filter(
+      (tag) =>
+        (!activeCategory || tag.category === activeCategory) &&
+        matches([tag.name, tag.category, ...(tag.properties ?? []).map((field) => field.name)]),
     )
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
+  const original = tags.find((tag) => tag.id === draft?.id);
+  const unsaved = [...pending.values()].find((item) => !tags.some((tag) => tag.id === item.id));
+  const dirty = !!draft && pending.has(draft.id);
+  function choose(tag: SmartTag | null) {
+    setDraft(tag && (pending.get(tag.id) ?? tag));
+    setSaved(false);
+    setError('');
+    setRemoval(false);
+    setTarget('');
+    setAssignSection('');
+  }
+  function change(tag: SmartTag) {
+    pending.delete(tag.id);
+    if (JSON.stringify(tag) !== JSON.stringify(original)) pending.set(tag.id, tag);
+    setDraft(tag);
+    setSaved(false);
+    setError('');
+    setRemoval(false);
+  }
+  function create() {
+    if (draft && !original) {
+      details.current?.querySelector<HTMLInputElement>('form input')?.focus();
+      return;
+    }
+    choose(
+      unsaved ?? { id: crypto.randomUUID(), name: '', color: nextTagColor(tags), category: '' },
+    );
+  }
   const references = useMemo(
     () =>
       draft
@@ -83,8 +122,14 @@ export function TagManager({
     setError('');
     try {
       await onOperation(operation);
-      if (operation.action === 'save') setDraft({ ...operation.tag });
-      else if (operation.action !== 'assign') setDraft(null);
+      if (operation.action === 'save') {
+        pending.delete(operation.tag.id);
+        setDraft(operation.tag);
+        setSaved(true);
+        setCategory('');
+        setQuery('');
+      } else if (operation.action === 'assign') setAssignSection('');
+      else choose(null);
       setRemoval(false);
       setTarget('');
     } catch (error) {
@@ -108,47 +153,61 @@ export function TagManager({
       <div className="tag-workspace">
         <aside className="tag-catalog" aria-label={t('Smart-tags du projet')}>
           <div className="tag-catalog-heading">
-            <span>
-              {t('{0} smart-tag{1}', { 0: tags.length, 1: tags.length === 1 ? '' : 's' })}
+            <span role="status">
+              {search || activeCategory
+                ? visibleTags.length + ' / ' + tags.length
+                : t('{0} smart-tag{1}', { 0: tags.length, 1: tags.length === 1 ? '' : 's' })}
             </span>
-            <button
-              disabled={busy}
-              onClick={() => {
-                setDraft({
-                  id: crypto.randomUUID(),
-                  name: '',
-                  color: nextTagColor(tags),
-                  category: '',
-                });
-                setRemoval(false);
-              }}
-            >
+            <button disabled={busy} onClick={create}>
               <Plus size={15} aria-hidden="true" />
-              {t('Nouveau tag')}
+              {unsaved ? t('Reprendre le brouillon') : t('Nouveau tag')}
             </button>
           </div>
           {(tags.length > 0 || query) && (
-            <input
-              aria-label={t('Rechercher un smart-tag')}
-              placeholder={t('Rechercher un smart-tag')}
+            <CatalogSearch
+              label={t('Rechercher un smart-tag')}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={setQuery}
+              disabled={busy}
+              onResult={(activate) => {
+                const first = list.current?.querySelector(
+                  'button:enabled',
+                ) as HTMLButtonElement | null;
+                first?.focus();
+                if (activate) first?.click();
+              }}
             />
           )}
           {categories.length > 0 && (
             <select
+              disabled={busy}
               aria-label={t('Catégorie')}
               value={activeCategory}
               onChange={(e) => setCategory(e.target.value)}
             >
               <option value="">{t('Toutes les catégories')}</option>
-              {categories.map((name) => <option key={name}>{name}</option>)}
+              {categories.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
             </select>
           )}
-          <div className="tag-admin-list">
+          <div
+            className="tag-admin-list"
+            ref={list}
+            onKeyDown={(event) => navigateOptions(event, 1)}
+          >
             {(search || activeCategory) && !visibleTags.length && (
               <p className="tag-list-empty" role="status">
                 {t('Aucun résultat')}
+                <button
+                  onClick={() => {
+                    setQuery('');
+                    setCategory('');
+                    list.current?.parentElement?.querySelector('input')?.focus();
+                  }}
+                >
+                  {t('Réinitialiser les filtres')}
+                </button>
               </p>
             )}
             {visibleTags.map((tag) => (
@@ -156,11 +215,7 @@ export function TagManager({
                 key={tag.id}
                 disabled={busy}
                 aria-current={draft?.id === tag.id ? 'true' : undefined}
-                onClick={() => {
-                  setDraft({ ...tag });
-                  setRemoval(false);
-                  setTarget('');
-                }}
+                onClick={() => choose(tag)}
               >
                 <span
                   className="smart-tag"
@@ -169,8 +224,14 @@ export function TagManager({
                   #{tag.name}
                 </span>
                 <small>
-                  {tag.category || t('Sans catégorie')} · {usageCounts.get(tag.id) ?? 0}
+                  {pending.has(tag.id) ? t('Brouillon') : tag.category || t('Sans catégorie')}
                 </small>
+                <span
+                  className="tag-usage"
+                  aria-label={t('{0} affectations directes', { 0: usageCounts.get(tag.id) ?? 0 })}
+                >
+                  {usageCounts.get(tag.id) ?? 0}
+                </span>
               </button>
             ))}
           </div>
@@ -180,7 +241,11 @@ export function TagManager({
             )}
           </p>
         </aside>
-        <section ref={details} className="tag-details" aria-label={t('Administration du smart-tag')}>
+        <section
+          ref={details}
+          className="tag-details"
+          aria-label={t('Administration du smart-tag')}
+        >
           {!draft ? (
             <div className="tag-manager-empty">
               <h2>{tags.length ? t('Sélectionnez un smart-tag') : t('Aucun smart-tag')}</h2>
@@ -191,10 +256,12 @@ export function TagManager({
               </p>
             </div>
           ) : (
-            <>
+            <Fragment key={draft.id}>
               <div className="tag-detail-heading">
-                <h2 style={{ '--tag-color': draft.color } as React.CSSProperties}>#{draft.name || t('Nouveau tag')}</h2>
-                {tags.some((tag) => tag.id === draft.id) && onFilter && (
+                <h2 style={{ '--tag-color': draft.color } as React.CSSProperties}>
+                  #{draft.name || t('Nouveau tag')}
+                </h2>
+                {original && onFilter && (
                   <button disabled={busy} onClick={() => onFilter(draft.id)}>
                     {t('Voir les passages dans le texte')}
                     <ArrowRight size={14} aria-hidden="true" />
@@ -205,18 +272,22 @@ export function TagManager({
                 key={draft.id}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void run({ action: 'save', tag: draft });
+                  if (!busy && dirty && draft.name.trim())
+                    void run({
+                      action: 'save',
+                      tag: { ...draft, name: draft.name.trim(), category: draft.category.trim() },
+                    });
                 }}
               >
                 <label>
                   {t('Nom du smart-tag')}
                   <input
                     required
-                    autoFocus={!tags.some((tag) => tag.id === draft.id)}
+                    autoFocus={!original}
                     maxLength={80}
-                    disabled={busy}
+                    readOnly={busy}
                     value={draft.name}
-                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                    onChange={(e) => change({ ...draft, name: e.target.value })}
                   />
                 </label>
                 <div className="form-columns">
@@ -224,10 +295,10 @@ export function TagManager({
                     {t('Catégorie')}
                     <input
                       maxLength={80}
-                      disabled={busy}
+                      readOnly={busy}
                       list="smart-tag-categories"
                       value={draft.category}
-                      onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+                      onChange={(e) => change({ ...draft, category: e.target.value })}
                     />
                     <datalist id="smart-tag-categories">
                       {categories.map((category) => (
@@ -242,7 +313,7 @@ export function TagManager({
                         type="color"
                         disabled={busy}
                         value={draft.color}
-                        onChange={(e) => setDraft({ ...draft, color: e.target.value })}
+                        onChange={(e) => change({ ...draft, color: e.target.value })}
                       />
                       <span aria-hidden="true">{draft.color.toUpperCase()}</span>
                     </span>
@@ -252,15 +323,38 @@ export function TagManager({
                   project={project}
                   fields={draft.properties ?? []}
                   disabled={busy}
-                  onChange={(properties) => setDraft({ ...draft, properties })}
+                  onChange={(properties) => change({ ...draft, properties })}
                 />
-                <div className="dialog-actions">
-                  <button className="primary" disabled={busy || !draft.name.trim()}>
+                <div className="dialog-actions tag-save">
+                  <span role="status">
+                    {dirty
+                      ? t('Modifications non enregistrées')
+                      : saved && (
+                          <>
+                            <Check size={14} aria-hidden="true" />
+                            {t('Enregistré')}
+                          </>
+                        )}
+                  </span>
+                  {(dirty || !original) && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        pending.delete(draft.id);
+                        choose(original ?? null);
+                      }}
+                    >
+                      <RotateCcw size={14} aria-hidden="true" />
+                      {t('Annuler')}
+                    </button>
+                  )}
+                  <button className="primary" disabled={busy || !dirty || !draft.name.trim()}>
                     {t('Enregistrer')}
                   </button>
                 </div>
               </form>
-              {tags.some((tag) => tag.id === draft.id) && (
+              {original && (
                 <>
                   <h3>
                     {t('Affectations')} <small>{references.length}</small>
@@ -285,7 +379,7 @@ export function TagManager({
                           </p>
                         </div>
                         <button
-                          disabled={busy}
+                          disabled={busy || dirty}
                           aria-label={t('Retirer cette affectation')}
                           onClick={() => {
                             const ids = node
@@ -317,16 +411,16 @@ export function TagManager({
                           .filter((s) => !s.tagIds?.includes(draft.id))
                           .map((s) => (
                             <option key={s.id} value={s.id}>
-                              {s.title}
+                              {s.title || t('Sans titre')}
                             </option>
                           ))}
                       </select>
                     </label>
                     <button
-                      disabled={busy || !assignSection}
+                      disabled={busy || !assignSection || dirty}
                       onClick={() => {
                         const section = project.sections.find((s) => s.id === assignSection);
-                        if (section)
+                        if (section && !section.tagIds?.includes(draft.id))
                           void run({
                             action: 'assign',
                             section: section.id,
@@ -341,8 +435,15 @@ export function TagManager({
                   <section
                     className="tag-maintenance"
                     onKeyDown={(event) => {
-                      if (!removal || busy || event.key !== 'Escape' || event.defaultPrevented ||
-                        event.nativeEvent.isComposing || event.target instanceof HTMLSelectElement) return;
+                      if (
+                        !removal ||
+                        busy ||
+                        event.key !== 'Escape' ||
+                        event.defaultPrevented ||
+                        event.nativeEvent.isComposing ||
+                        event.target instanceof HTMLSelectElement
+                      )
+                        return;
                       event.preventDefault();
                       event.stopPropagation();
                       cancelRemoval();
@@ -355,7 +456,11 @@ export function TagManager({
                       )}
                     </p>
                     {!removal ? (
-                      <button ref={maintenanceButton} disabled={busy} onClick={() => setRemoval(true)}>
+                      <button
+                        ref={maintenanceButton}
+                        disabled={busy || dirty}
+                        onClick={() => setRemoval(true)}
+                      >
                         <Merge size={14} aria-hidden="true" />
                         {t('Fusionner ou supprimer ce tag')}
                       </button>
@@ -364,7 +469,8 @@ export function TagManager({
                         <p>
                           {references.length === 1
                             ? t('1 affectation directe')
-                            : t('{0} affectations directes', { 0: references.length })} · #{draft.name}
+                            : t('{0} affectations directes', { 0: references.length })}{' '}
+                          · #{draft.name}
                         </p>
                         <label>
                           {t('Fusionner vers')}
@@ -408,10 +514,14 @@ export function TagManager({
                   </section>
                 </>
               )}
-            </>
+            </Fragment>
           )}
           {error && (
-            <p role="alert" className="error-text">
+            <p
+              role="alert"
+              className="error-text"
+              ref={(node) => node?.scrollIntoView?.({ block: 'nearest' })}
+            >
               {localizeMessage(error)}
             </p>
           )}

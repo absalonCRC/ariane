@@ -89,6 +89,7 @@
   padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--theme-line);
 }
+.workspace-page.profile-screen { container: profile / inline-size; }
 .workspace-page > .profile-scroll {
   overflow: visible;
 }
@@ -114,17 +115,9 @@
   gap: var(--space-2xl);
   grid-template-columns: minmax(0, 1fr) minmax(240px, 0.4fr);
 }
-.workspace-page .profile-project-name {
-  margin-top: var(--space-md);
-}
 .workspace-page .profile-statistics {
   margin-block: var(--space-lg);
   gap: var(--space-xl);
-}
-.workspace-page .profile-resume {
-  margin-top: var(--space-xl);
-  padding: var(--space-lg);
-  background: var(--theme-surface);
 }
 .workspace-page .writing-calendar {
   padding-block: var(--space-lg);
@@ -188,6 +181,7 @@
   .settings-workspace > nav svg { display: none; }
 }
 .workspace-page .settings-page {
+  animation: workspace-page-appear 140ms var(--motion-ease);
   overflow: visible;
   padding: 0;
   width: 100%;
@@ -210,7 +204,8 @@
   border-top: 1px solid var(--theme-line);
 }
 .application-settings .settings-columns h3 { margin-top: 0; }
-.settings-group > p:not(.error-text) {
+.settings-group > p:not(.error-text),
+.settings-group .backup-group > p:not(.backup-result) {
   color: var(--theme-secondary);
   font: 14px/1.6 var(--ui);
   max-width: 64ch;
@@ -267,7 +262,9 @@
 }
 .writing-goals .preference-toggle { padding: var(--space-xs) 0; }
 .writing-goals p { margin: 0; }
-.writing-goals input[type='number'] {
+.goal-field input[aria-invalid='true'] { border-color: var(--diff-remove-text); }
+.goal-field small[role='status'] { color: var(--diff-remove-text); display: block; margin-top: 4px; }
+.writing-goals .goal-field input {
   width: min(45%, 10em);
   margin: 0;
   background: var(--theme-raised);
@@ -287,12 +284,27 @@
   color: var(--ink);
   font: 500 28px/1.1 var(--literary);
 }
+.session-summary .session-reached {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin-left: var(--space-xs);
+  color: var(--library-active);
+  font: 600 12px var(--ui);
+  animation: workspace-page-appear 150ms var(--motion-ease);
+}
 .session-summary progress {
   display: block;
   margin-top: 10px;
   width: 100%;
   height: 6px;
   accent-color: var(--library-active);
+}
+.session-summary progress::-webkit-progress-bar { background: var(--theme-hover); border-radius: 3px; }
+.session-summary progress::-webkit-progress-value {
+  background: var(--library-active);
+  border-radius: 3px;
+  transition: width var(--motion-standard) var(--motion-ease);
 }
 .writing-selects {
   display: grid;
@@ -334,10 +346,20 @@
   background: var(--navigation-selection);
   color: var(--library-active);
 }
-.settings-actions.backup-actions {
+.settings-group .backup-group {
   border-top: 1px solid var(--theme-line);
   padding-top: var(--space-md);
   margin-block: var(--space-md);
+}
+.settings-group .project-information + .backup-group { border-top: 0; margin-top: 0; }
+.settings-group .backup-group > h3 { margin-top: 0; }
+.backup-group .settings-actions { margin-top: var(--space-sm); }
+.backup-group .backup-result {
+  overflow-wrap: anywhere;
+  color: var(--library-active);
+  font-weight: 550;
+  user-select: text;
+  animation: ariane-fade-in var(--motion-standard) var(--motion-ease);
 }
 .workspace-page .settings-page > .shortcut-settings,
 .workspace-page .shortcut-list {
@@ -346,7 +368,7 @@
   column-gap: var(--space-2xl);
   align-items: start;
 }
-.workspace-page .settings-page > .shortcut-settings > :is(h2, p, button, details) {
+.workspace-page .settings-page > .shortcut-settings > :is(header, p, button, details) {
   grid-column: 1 / -1;
 }
 .workspace-page.smart-tags-screen {
@@ -451,10 +473,11 @@
     padding-left: var(--space-lg);
   }
 }
+/* The floating theme control must not cover the last visible row while scrolling. */
+.app[data-page='true'] .workspace-page-layout:not(.sidebar-open) {
+  height: calc(100dvh - var(--sidebar-panel-bottom));
+}
 @media (max-width: 760px) {
-  .app[data-page='true'] .workspace-page-layout {
-    height: calc(100dvh - var(--sidebar-panel-bottom));
-  }
   .preferences-screen .workspace-page-heading {
     margin-bottom: var(--space-md);
   }
@@ -472,6 +495,8 @@
   .workspace-page-actions {
     flex-shrink: 1;
   }
+}
+@container profile (max-width: 550px) {
   .workspace-page .writer-avatar {
     width: 56px;
     height: 56px;
@@ -539,12 +564,14 @@
 .workspace-page .calendar-caption p {
   gap: var(--space-sm);
 }
-@media (max-width: 760px) {
+@container profile (max-width: 550px) {
   .workspace-page .profile-edit {
     grid-column: 2;
     justify-self: start;
     margin: 0;
   }
+}
+@media (max-width: 760px) {
   .workspace-page .inbox-toolbar input {
     flex-basis: 100%;
     min-width: 0;

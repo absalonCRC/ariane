@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { ariaShortcut } from '../../i18n/shortcut';
 import { trackSidebarPointer } from '../../project/sidebarPointer';
 import type { Command } from '../Palette';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Presence } from '../../components/Presence';
 import { SidebarDock } from '../../components/SidebarDock';
 import type { ProjectController } from '../../project/useProject';
@@ -13,7 +13,7 @@ import type { BinderProps } from '../../project/binder/types';
 import type { useWorkspacePages } from '../workspace/useWorkspacePages';
 import type { Workspace } from '../useWorkspace';
 
-export function SidebarTrigger({ command, onOpen }: { command?: Command; onOpen: () => void }) {
+export function SidebarTrigger({ command, onOpen }: { command?: Command; onOpen: (keyboard: boolean) => void }) {
   const binderHint = [t('Bibliothèque'), command?.detail].filter(Boolean).join(' · ');
   return (
     <button
@@ -25,7 +25,8 @@ export function SidebarTrigger({ command, onOpen }: { command?: Command; onOpen:
       aria-description={binderHint}
       aria-controls="project-sidebar"
       aria-expanded={false}
-      onClick={onOpen}
+      onClick={(event) => onOpen(event.detail === 0)}
+      onPointerEnter={trackSidebarPointer}
       onPointerMove={trackSidebarPointer}
     >
       <ChevronRight size={17} strokeWidth={1.5} aria-hidden="true" />
@@ -62,12 +63,14 @@ type Props = Pick<
     >;
     focusActive: boolean;
     drawerOpen: boolean;
+    keyboardBinder: RefObject<boolean>;
     doc: Pick<ProjectController, 'ref' | 'settings' | 'configure' | 'settingsRef' | 'flush'>;
   };
 export function WorkspaceSidebar({
   binder,
   focusActive,
   drawerOpen,
+  keyboardBinder,
   setBinder,
   appearance,
   pages,
@@ -80,25 +83,30 @@ export function WorkspaceSidebar({
   ...tree
 }: Props) {
   const { closePage, setInboxOpen } = pages;
+  const returnToEdge = useRef(false);
   useLayoutEffect(() => {
     if (drawerOpen && document.activeElement === document.body)
       document.querySelector<HTMLElement>('.binder-edge-trigger')?.focus({ preventScroll: true });
-  }, [drawerOpen]);
+    if (binder && keyboardBinder.current && document.activeElement === document.body) {
+      const current = document.querySelector<HTMLElement>('#project-sidebar .tree-title[aria-current="page"]');
+      const fallback = document.querySelector<HTMLElement>('#project-sidebar .library-project-title');
+      (current ?? fallback)?.focus({ preventScroll: true });
+    }
+    keyboardBinder.current = false;
+    if (!binder && returnToEdge.current && document.activeElement === document.body)
+      document
+        .querySelector<HTMLElement>('.edge-trigger[aria-controls="project-sidebar"]')
+        ?.focus({ preventScroll: true });
+    returnToEdge.current = false;
+  }, [binder, drawerOpen, keyboardBinder]);
   const closeBinder = () => {
     const focused = document.activeElement;
     pages.setCaptureDragging(false);
-    setBinder(false);
-    if (
+    returnToEdge.current =
       focused instanceof HTMLElement &&
-      (focused.matches('.binder-edge-trigger') || (drawerOpen && focused.closest('#project-sidebar')))
-    ) {
-      focused.blur();
-      requestAnimationFrame(() =>
-        document
-          .querySelector<HTMLElement>('.edge-trigger[aria-controls="project-sidebar"]')
-          ?.focus({ preventScroll: true }),
-      );
-    }
+      !!focused.closest('#project-sidebar');
+    if (returnToEdge.current && focused instanceof HTMLElement) focused.blur();
+    setBinder(false);
   };
   return (
     <>

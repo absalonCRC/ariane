@@ -6,6 +6,7 @@
 @import './editor/counter-goal.css';
 @import './editor/bottom-panel.css';
 @import './editor/revision-and-refinements.css';
+@import './editor/source-stack.css';
 @import './smart-tags.css';
 
 /* Keep the pen stroke for the current result. The other hits stay in the text. */

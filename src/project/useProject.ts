@@ -8,6 +8,13 @@ import type { SmartTag, TagOperation } from '../contracts/smartTags';
 import type { WritingAid } from '../contracts/writingAids';
 import { detachWritingAids } from './writingAids';
 import { nextTagColor } from '../tags/model';
+const staleComparison = 'Le texte a changé depuis la comparaison. Actualisez les deux versions.';
+export interface ExternalComparison {
+  local: string;
+  text: string;
+  fingerprint: string;
+  current: (id: string) => boolean;
+}
 export function useProject(onError: (e: unknown) => void) {
   const [project, setProject] = useState<Project | null>(null);
   const ref = useRef<Project | null>(null);
@@ -126,6 +133,7 @@ export function useProject(onError: (e: unknown) => void) {
       return;
     }
     if (!ref.current || !dirty.current.size) return;
+    const session = activation.current;
     const values = new Map(dirty.current);
     const patches = Array.from(values, ([id, value]) => ({
       id,
@@ -136,10 +144,21 @@ export function useProject(onError: (e: unknown) => void) {
     const task = (async () => {
       try {
         const result = await request('save', { patches });
+        if (activation.current !== session) return;
         for (const ack of result.sections) {
           const s = sectionIndex.current.get(ack.id);
           if (s) s.revision = ack.revision;
           if (dirty.current.get(ack.id) === values.get(ack.id)) dirty.current.delete(ack.id);
+        }
+        const current = ref.current;
+        if (current?.conflicts?.length) {
+          const written = new Set(result.sections.map(s => s.id));
+          for (const error of result.mirrorErrors) written.delete(error.id);
+          const conflicts = current.conflicts.filter(id => !written.has(id));
+          if (conflicts.length !== current.conflicts.length) {
+            ref.current = { ...current, conflicts };
+            setProject(ref.current);
+          }
         }
         setStatus(dirty.current.size ? 'editing' : 'saved');
         if (result.mirrorErrors.length)
@@ -148,8 +167,18 @@ export function useProject(onError: (e: unknown) => void) {
               result.mirrorErrors.map((e) => e.message).join('; '),
           );
       } catch (e) {
+        if (activation.current !== session) throw e;
+        const message = e instanceof Error ? e.message : String(e);
+        const current = ref.current;
+        if (current && message.startsWith('EXTERNAL:')) {
+          const id = message.slice('EXTERNAL:'.length);
+          if (values.has(id) && !current.conflicts?.includes(id)) {
+            ref.current = { ...current, conflicts: [...(current.conflicts ?? []), id] };
+            setProject(ref.current);
+          }
+        }
         setStatus('error');
-        onError(e);
+        onError(message.startsWith('EXTERNAL:') ? message : e);
         throw e;
       } finally {
         saving.current = null;
@@ -157,8 +186,74 @@ export function useProject(onError: (e: unknown) => void) {
     })();
     saving.current = task;
     await task;
-    if (dirty.current.size) return flush();
+    if (activation.current === session && dirty.current.size) return flush();
   }, [onError, persistSettings]);
+  const previewExternal = useCallback(async (id: string): Promise<ExternalComparison> => {
+    const owner = ref.current;
+    const scene = sectionIndex.current.get(id);
+    if (!scene || !owner?.activeBranch) throw new Error('Section introuvable');
+    const { path, activeBranch } = owner;
+    const { text: local, revision } = scene;
+    const session = activation.current;
+    const draft = dirty.current.get(id);
+    const current = (target: string) => {
+      const live = sectionIndex.current.get(id);
+      return target === id && session === activation.current && path === ref.current?.path &&
+        activeBranch === ref.current.activeBranch && live?.revision === revision &&
+        live.text === local && dirty.current.get(id) === draft;
+    };
+    const preview = await request('previewExternal', { projectPath: path, id, branch: activeBranch, revision });
+    if (!current(id)) throw new Error(staleComparison);
+    return { ...preview, local, current };
+  }, []);
+  // A conflict belongs to one mirror. Re-activating the whole response would
+  // discard unsaved drafts in other scenes and edits made while awaiting SQLite.
+  const resolveExternal = useCallback(async (id: string, keepLocal: boolean, preview?: ExternalComparison) => {
+    const owner = ref.current;
+    const session = activation.current;
+    const scene = sectionIndex.current.get(id);
+    if (!owner || !scene) throw new Error('Section introuvable');
+    if (preview && !preview.current(id)) throw new Error(staleComparison);
+    if (saving.current) throw new Error('Enregistrement en cours.');
+    const draft = dirty.current.get(id);
+    let nextConflict: string | undefined;
+    const task = request('resolveExternal', {
+      id, keepLocal, pending: scene.text, pendingWritingAids: scene.writingAids,
+      fingerprint: preview?.fingerprint,
+    }).then((result) => {
+      const current = ref.current;
+      if (!current || activation.current !== session || current.path !== result.path ||
+          current.activeBranch !== result.activeBranch) return;
+      const resolved = result.sections.find((s) => s.id === id);
+      const live = sectionIndex.current.get(id);
+      if (!resolved || !live) throw new Error('Section introuvable');
+      const unchanged = dirty.current.get(id) === draft;
+      const replace = unchanged && !keepLocal;
+      const updated = replace
+        ? { ...live, text: resolved.text, outline: resolved.outline,
+            writingAids: resolved.writingAids, revision: resolved.revision }
+        : { ...live, revision: resolved.revision };
+      // A local draft may still carry an outline that the mirror protocol cannot transport.
+      if (replace || (unchanged && !live.outline)) dirty.current.delete(id);
+      if (replace) changed.current.delete(id);
+      sectionIndex.current.set(id, updated);
+      nextConflict = result.conflicts?.[0];
+      ref.current = { ...current, conflicts: result.conflicts,
+        sections: current.sections.map((s) => s.id === id ? updated : s) };
+      setProject(ref.current);
+      if (replace) setGeneration((value) => value + 1);
+      setStatus(dirty.current.size ? 'editing' : 'saved');
+    });
+    saving.current = task;
+    try {
+      await task;
+    } finally {
+      if (saving.current === task) saving.current = null;
+    }
+    if (activation.current !== session) return;
+    if (!nextConflict && dirty.current.size) await flush();
+    return { nextConflict };
+  }, [flush]);
   const checkpoint = useCallback(async () => {
     const path = ref.current?.path,
       session = activation.current;
@@ -400,9 +495,13 @@ export function useProject(onError: (e: unknown) => void) {
     status,
     versionStatus,
     versionRevision,
+    // Text refreshes replace CodeMirror's generation without reopening the project.
+    session: activation.current,
     generation,
     edit,
     editDraft,
+    previewExternal,
+    resolveExternal,
     flush,
     checkpoint,
     replaceSections,

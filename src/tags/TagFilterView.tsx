@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import type { Project } from '../contracts/project';
 import type { SmartTag } from '../contracts/smartTags';
 import { t, useLocale } from '../i18n';
@@ -46,7 +46,8 @@ export function TagFilterView({
   const notice = filter.kind === 'query' ? filter.notice : undefined;
   const close = useRef<HTMLButtonElement>(null);
   const table = useMemo(
-    () => (mode === 'table' && passages.length ? tagTableProjection(project, passages, batches) : null),
+    () =>
+      mode === 'table' && passages.length ? tagTableProjection(project, passages, batches) : null,
     [mode, project, passages, batches],
   );
   useEffect(() => {
@@ -65,11 +66,39 @@ export function TagFilterView({
         filter.kind === 'query' ? t('Recherche structurée') : t('Vue filtrée par smart-tag')
       }
       onKeyDown={(event) => {
+        if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229)
+          return;
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
           onClose();
+          return;
         }
+        if (
+          table ||
+          event.shiftKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.metaKey ||
+          !['Home', 'End', 'ArrowDown', 'ArrowUp'].includes(event.key)
+        )
+          return;
+        const targets = Array.from(
+          event.currentTarget.querySelectorAll<HTMLElement>('.tag-filter-original'),
+        );
+        const index = targets.indexOf(event.target as HTMLElement);
+        if (!targets.length || (index < 0 && event.target !== close.current)) return;
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? targets.length - 1
+              : index + (event.key === 'ArrowDown' ? 1 : -1);
+        event.preventDefault();
+        event.stopPropagation();
+        const target = next < 0 ? close.current : targets[Math.min(next, targets.length - 1)];
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       }}
     >
       <header className="tag-filter-header">
@@ -89,6 +118,9 @@ export function TagFilterView({
             </span>
           )}
         </h1>
+        {filter.kind === 'query' && filter.name && (
+          <p className="tag-filter-criteria">{filter.label}</p>
+        )}
         <p>
           {t('{0} passage{1} dans {2} texte{3}', {
             0: passages.length,
@@ -138,17 +170,29 @@ export function TagFilterView({
             <div
               className="tag-filter-original"
               role="button"
+              aria-keyshortcuts="ArrowDown ArrowUp Home End Enter Space"
               tabIndex={0}
               aria-description={passage.text.trim().slice(0, 120) || t('Passage vide')}
               aria-label={t('Ouvrir le passage original dans {0}', { 0: passage.title })}
-              onClick={() => onOpen(passage)}
+              onClick={(event) => {
+                const selection = window.getSelection();
+                if (
+                  event.detail === 0 ||
+                  !selection ||
+                  selection.isCollapsed ||
+                  !selection.containsNode(event.currentTarget, true)
+                )
+                  onOpen(passage);
+              }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
                   onOpen(passage);
                 }
               }}
             >
+              <ArrowUpRight size={16} aria-hidden="true" />
               {passage.text.trim() ? (
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}

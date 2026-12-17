@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, Link2, Minus, Plus, Scan } from 'lucide-react';
+import { ReaderPages } from './ReaderPages';
+import { X, Link2, Minus, Plus, Scan } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { DocumentAnchor, Region } from '../contracts/annotations';
@@ -49,6 +50,7 @@ export function DocumentViewer({
   const [linkError, setLinkError] = useState(''),
     [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false),
     [defaultArea, setDefaultArea] = useState(source.kind === 'Image');
   const [areaChoice, setAreaChoice] = useState<boolean>();
@@ -138,13 +140,14 @@ export function DocumentViewer({
       if (!ctrl.signal.aborted) fail(e);
     });
     return () => ctrl.abort();
-  }, [source.id, source.kind, source.fingerprint, reveal, fail]);
+  }, [source.id, source.kind, source.fingerprint, reveal, fail, attempt]);
   useEffect(() => {
     if (ready && selection === reveal && reveal)
       sheet.current?.querySelector('mark')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [ready, reveal, selection, zoom, width]);
   function select(rectangles: Region[], quote = '', before = '', after = '') {
-    if (!rectangles.length) return;
+    if (!rectangles.length || saving) return;
+    setLinkError('');
     setSelection({
       version: 1,
       sourceId: source.id,
@@ -196,55 +199,50 @@ export function DocumentViewer({
   }
   function navigate(p: number) {
     pendingRestore.current = undefined;
+    if (frame.current) frame.current.scrollTop = 0;
     setReady(false);
+    setLinkError('');
+    setError('');
+    setDrag(null);
+    start.current = null;
     setSelection(undefined);
     setAreaChoice(undefined);
     setPage(p);
   }
   function changeZoom(delta: number) {
     pendingRestore.current = undefined;
-    setZoom((current) => current + delta);
+    setZoom((current) => Math.min(3, Math.max(0.5, current + delta)));
   }
   const shown = drag ? [drag] : selection?.page === page ? selection.rectangles : [];
   return (
     <section className="document-viewer">
-      <div className="document-controls">
-        {pdf && (
-          <>
-            <button
-              disabled={page <= 1}
-              aria-label={t('Page précédente')}
-              onClick={() => navigate(page - 1)}
-            >
-              <ChevronLeft size={16} aria-hidden="true" />
-            </button>
-            <span>
-              {page} / {pdf.numPages}
-            </span>
-            <button
-              disabled={page >= pdf.numPages}
-              aria-label={t('Page suivante')}
-              onClick={() => navigate(page + 1)}
-            >
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          </>
-        )}
-        <button
-          disabled={zoom <= 0.5}
-          aria-label={t('Réduire le zoom')}
-          onClick={() => changeZoom(-0.25)}
-        >
-          <Minus size={15} aria-hidden="true" />
-        </button>
-        <span className="document-scale">{Math.round(zoom * 100)} %</span>
-        <button
-          disabled={zoom >= 3}
-          aria-label={t('Augmenter le zoom')}
-          onClick={() => changeZoom(0.25)}
-        >
-          <Plus size={15} aria-hidden="true" />
-        </button>
+      <div className="document-controls" inert={saving}>
+        {pdf && <ReaderPages page={page} total={pdf.numPages} onPage={navigate} />}
+        <div className="document-zoom">
+          <button
+            disabled={zoom <= 0.5}
+            aria-label={t('Réduire le zoom')}
+            onClick={() => changeZoom(-0.25)}
+          >
+            <Minus size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="document-scale"
+            aria-label={t('Rétablir le zoom à 100 %')}
+            data-tooltip={t('Rétablir le zoom à 100 %')}
+            onClick={() => changeZoom(1 - zoom)}
+          >
+            {Math.round(zoom * 100)} %
+          </button>
+          <button
+            disabled={zoom >= 3}
+            aria-label={t('Augmenter le zoom')}
+            onClick={() => changeZoom(0.25)}
+          >
+            <Plus size={15} aria-hidden="true" />
+          </button>
+        </div>
         {pdf && (
           <button aria-pressed={area} onClick={() => setAreaChoice(!area)}>
             <Scan size={15} aria-hidden="true" />
@@ -252,7 +250,21 @@ export function DocumentViewer({
           </button>
         )}
       </div>
-      {error && <p role="alert">{localizeMessage(error)}</p>}
+      {error && (
+        <p role="alert">
+          {localizeMessage(error)}{' '}
+          <button
+            onClick={() => {
+              setError('');
+              setUrl('');
+              setPdf(undefined);
+              setAttempt((value) => value + 1);
+            }}
+          >
+            {t('Réessayer')}
+          </button>
+        </p>
+      )}
       {!ready && !error && <p role="status">{t('Chargement…')}</p>}
       <div ref={frame} className="document-scroll" onScroll={publish}>
         <div
@@ -364,7 +376,25 @@ export function DocumentViewer({
             ))}
         </div>
       </div>
-      {selection && <blockquote>{selection.quote || t('Zone sélectionnée')}</blockquote>}
+      {selection && (
+        <blockquote>
+          <span>{selection.quote || t('Zone sélectionnée')}</span>
+          <button
+            type="button"
+            disabled={saving}
+            aria-label={t('Effacer la sélection')}
+            onClick={() => {
+              setSelection(undefined);
+              setLinkError('');
+              const text = window.getSelection();
+              if (text?.anchorNode && sheet.current?.contains(text.anchorNode))
+                text.removeAllRanges();
+            }}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </blockquote>
+      )}
       {linkError && <p role="alert">{localizeMessage(linkError)}</p>}
       <button
         disabled={!onLink || !selection || !ready || !!error || saving}

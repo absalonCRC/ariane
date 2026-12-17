@@ -89,9 +89,11 @@ export function SourceCard({
       >
         <X size={14} />
       </button>
-      <span className="source-kind">{t(s.kind)}</span>
+      <div className="source-card-heading">
+        <span className="source-kind">{t(s.kind)}</span>
+        {marginPin && <MarginPinAction {...marginPin} />}
+      </div>
       <h2>{s.title}</h2>
-      {marginPin && <MarginPinAction {...marginPin} />}
       {(fields.length > 0 || s.tags.length > 0) && (
         <dl>
           {fields.map(([k, v]) => (

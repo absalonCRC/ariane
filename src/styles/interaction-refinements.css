@@ -308,3 +308,49 @@
 .model-notice-controls option { background: var(--theme-paper, white); color: var(--ink); }
 .model-notice-controls button { font-weight: 600; }
 .path-notice-row:has(.model-notice-controls) :is(button,select):focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
+.mirror-conflict { flex: 1 1 190px; min-width: 0; overflow-wrap: anywhere; }
+.mirror-conflict strong { font: 550 17px/1.3 var(--literary); color: var(--ink); }
+.mirror-conflict p { margin: 4px 0 8px; }
+.mirror-conflict button { background: var(--navigation-selection); margin: 2px 4px 2px 0; }
+
+.header-search-results .section-search-context {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.header-search-results .section-excerpt {
+  color: var(--theme-muted);
+  font-weight: 400;
+}
+.header-search-results[data-windowed] {
+  max-height: min(216px, 40dvh);
+  position: relative;
+  overflow-anchor: none;
+}
+.header-search-results[data-windowed]::before {
+  content: '';
+  display: block;
+  height: var(--results-height);
+}
+.header-search-results[data-windowed] button {
+  position: absolute;
+  left: 0;
+  box-sizing: border-box;
+}
+.header-search-results[data-windowed] button > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.header-search-results[data-windowed] .palette-kind { max-width: 32%; }
+.path-heading .path-notice-actions button:focus-visible,
+.source-stack :is(.source-label, .source-stack-option, .source-stack-count):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+@media (forced-colors: active) {
+  :is(.header-search-results, .tree-row) :is([aria-selected="true"], [aria-current="page"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

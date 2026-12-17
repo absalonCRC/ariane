@@ -1,5 +1,6 @@
 import type { Outline, Project, Section } from '../contracts/project';
 import { initialOutline, validOutline } from '../editor/outline/model';
+import { sectionsForSearch } from '../project/tree';
 export interface TagPassage {
   section: string;
   title: string;
@@ -49,8 +50,8 @@ export function taggedPassages(project: Project, tag: string): TagPassage[] {
     return result;
   }
   const result: TagPassage[] = [];
-  for (const section of project.sections) {
-    if (section.kind !== 'scene' || section.trashed) continue;
+  for (const section of sectionsForSearch(project.sections)) {
+    if (section.kind !== 'scene') continue;
     const sectionTagged = sectionHas(section.id);
     if (!sectionTagged && !section.outline?.nodes.some((n) => n.tagIds?.includes(tag))) continue;
     const outline = passageOutline(section);

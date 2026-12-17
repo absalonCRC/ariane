@@ -188,12 +188,31 @@ pub(super) fn handle(
             }
             json(())
         }
+        Request::PreviewExternal {
+            project_path,
+            id,
+            branch,
+            revision,
+        } => {
+            if Path::new(&project_path) != root {
+                return Err("Le projet actif a changé.".into());
+            }
+            json(project::preview_external(&root, &id, &branch, revision)?)
+        }
         Request::ResolveExternal {
             id,
             keep_local,
             pending,
             pending_writing_aids,
-        } => json(project::resolve_external(&root, &id, keep_local, pending, pending_writing_aids)?),
+            fingerprint,
+        } => json(project::resolve_external(
+            &root,
+            &id,
+            keep_local,
+            pending,
+            pending_writing_aids,
+            fingerprint.as_deref(),
+        )?),
         _ => Err("Action invalide".into()),
     }
 }

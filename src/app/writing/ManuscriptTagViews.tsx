@@ -13,7 +13,7 @@ interface TagViewProps {
   project: Project;
   batches: EntityBatch[];
   filters: ManuscriptFilters;
-  locatePassage: (section: string, node: string | null, quote: string) => Promise<void>;
+  locatePassage: (section: string, node: string | null, quote: string, position?: { offset: number; cursor: number }) => Promise<void>;
   read: (id: string, beforeOpen?: () => void) => Promise<void>;
   fail: (error: unknown) => void;
 }
@@ -53,20 +53,22 @@ export function FilteredManuscript({
       onOpen={(passage) => {
         const live = projectRef.current;
         const original =
-          live?.path === p.path
+          live?.path === p.path && live.activeBranch === p.activeBranch
             ? live.sections.find((s) => s.id === passage.section && !s.trashed)
             : undefined;
         if (
           !original ||
-          (passage.node && !original.outline?.nodes.some((n) => n.id === passage.node))
+          (passage.node ? !original.outline?.nodes.some((n) => n.id === passage.node)
+            : !original.text.startsWith(passage.text, passage.from))
         ) {
           fail(t('La ligne liée n’est plus disponible.'));
           return;
         }
         setFilter(null);
-        requestAnimationFrame(
-          () => void locatePassage(passage.section, passage.node, passage.text),
-        );
+        // Selection opens the scene alone. Old scenes have no persisted node
+        // IDs, so restore the exact UTF-16 cursor even for repeated paragraphs.
+        if (passage.node) void locatePassage(passage.section, passage.node, passage.text);
+        else void locatePassage(passage.section, null, passage.text, { cursor: passage.from, offset: 0 });
       }}
     />
   );

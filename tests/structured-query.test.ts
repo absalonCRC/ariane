@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 import { parseQuery } from '../src/search/query';
+import {
+  choicesForView,
+  completeQuery,
+  currentChoices,
+  queryTerm,
+} from '../src/search/completions';
 import { resolveQuery, queryLabel } from '../src/search/resolveQuery';
+import { taggedPassages } from '../src/tags/passages';
 import { evaluateQuery } from '../src/search/evaluateQuery';
 import { emptyCatalog } from '../src/entities/model';
 import type { Project } from '../src/contracts/project';
@@ -8,6 +15,43 @@ const tags = [
   { id: 'a', name: 'Enquête', color: '#123456', category: '' },
   { id: 'b', name: 'à revoir', color: '#345678', category: '' },
 ];
+it('completes accented aliases and preserves escaped punctuation and homonyms by term', () => {
+  const catalog = emptyCatalog();
+  const entity = {
+    title: 'B + C, "Les rives" \\ Sud',
+    kind: 'Livre',
+    aliases: ['Édition'],
+    confirmed: true,
+    sourceIds: [],
+    detectedIds: [],
+  };
+  catalog.entities = [
+    { ...entity, id: 'a' },
+    { ...entity, id: 'b' },
+  ];
+  const query = {
+    version: 1 as const,
+    groups: [
+      [
+        { kind: 'entity' as const, id: 'b' },
+        { kind: 'entity' as const, id: 'a' },
+      ],
+    ],
+  };
+  const label = queryLabel(query, tags, catalog);
+  const input = label.split(' + @')[0] + ' + @edition';
+  const tail = queryTerm(input);
+  expect(tail).toMatchObject({ name: 'edition', index: 1, marker: '@' });
+  const options = completeQuery(input, tags, catalog);
+  expect(options[0].value).toBe(label);
+  expect(options[0].detail).toContain('Édition');
+  const choices = choicesForView(query, tags, catalog);
+  expect(currentChoices(label, choices)).toEqual(choices);
+  expect(resolveQuery(label, tags, catalog, choices)).toEqual(query);
+  expect(Object.values(currentChoices(input, choices))).toEqual(['b']);
+  expect(queryTerm(label + ', ')).toMatchObject({ index: 2, name: '' });
+  expect(completeQuery('@ed', tags, catalog)[0].choice).toMatch(/^0:entity:/);
+});
 const project: Project = {
   path: 'test',
   name: 'Test',
@@ -161,6 +205,16 @@ it('keeps resolved mention identities across a renamed title, rejects stale batc
       },
     ],
   };
+  const stale = { ...batch, revision: 1, analyzed: true };
+  expect(evaluateQuery(project, q, catalog, [stale], [])).toMatchObject({
+    passages: [],
+    pending: 1,
+  });
+  const corrected = { ...batch, mentions: [], analyzed: true };
+  expect(evaluateQuery(project, q, catalog, [corrected, batch], [])).toMatchObject({
+    passages: [],
+    pending: 0,
+  });
   expect(evaluateQuery(project, q, catalog, [batch], []).passages.map((p) => p.node)).toEqual([
     'x',
   ]);
@@ -208,4 +262,43 @@ it('locates repeated mentions in legacy Markdown and uses the current outline on
   expect(passages().map(({ node }) => node)).toEqual(['first', 'second']);
   scene.text = 'Léa change de scène.';
   expect(passages()).toEqual([{ from: 0, node: null, text: scene.text }]);
+});
+
+it('keeps the binder order in direct and combined filters after moving a chapter', () => {
+  const section = { ...project.sections[0], text: 'Rive', outline: null, tagIds: ['a'] };
+  const book: Project = {
+    ...project,
+    sections: [
+      { ...section, id: 'end', position: 2 },
+      { ...section, id: 'first', parent: 'chapter' },
+      { ...section, id: 'chapter', text: '', kind: 'chapter', position: 1 },
+      { ...section, id: 'intro', position: 0 },
+    ],
+  };
+  const catalog = emptyCatalog();
+  catalog.entities.push({
+    id: 'r',
+    title: 'Rive',
+    aliases: [],
+    confirmed: true,
+    sourceIds: [],
+    detectedIds: [],
+    kind: 'Lieu',
+  });
+  const query = resolveQuery('@Rive + #enquête', tags, catalog);
+  const expected = ['intro', 'first', 'end'];
+  expect(taggedPassages(book, 'a').map((p) => p.section)).toEqual(expected);
+  expect(evaluateQuery(book, query, catalog, [], []).passages.map((p) => p.section)).toEqual(
+    expected,
+  );
+  const subset = {
+    ...book,
+    sections: [
+      ...book.sections.filter((s) => s.id !== 'chapter'),
+      { ...section, id: 'trashed', parent: 'chapter', trashed: true },
+    ],
+  };
+  const passages = evaluateQuery(subset, query, catalog, [], []);
+  expect(passages.passages.map((p) => p.section)).toEqual(['intro', 'end', 'first']);
+  expect(passages.pending).toBe(3);
 });

@@ -447,22 +447,24 @@
   color: var(--workspace-muted);
   font: 17px/1.6 var(--literary);
 }
+.dialog:has(.history-confirm)::backdrop {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
 .history-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 4px;
-  border-block: 1px solid var(--line);
-  font-size: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  font: 13px/1.5 var(--ui);
 }
-.history-confirm p {
-  flex: 1 1 100%;
-  margin: 0;
-}
-.history-confirm button {
-  padding-left: 0;
-}
+.history-confirm > strong { font: 500 24px/1.2 var(--literary); }
+.history-confirm time { color: var(--theme-muted); font-variant-numeric: tabular-nums; }
+.history-confirm p { margin: 0; }
+.history-confirm .restore-scope { margin-top: 8px; color: var(--library-active); font-weight: 600; }
+.history-confirm .dialog-actions { margin-top: 14px; gap: 8px; flex-wrap: wrap; }
+.history-confirm button { white-space: normal; }
 .history-first-version {
   width: min(560px, 100%);
   margin: clamp(60px, 12vh, 160px) auto;

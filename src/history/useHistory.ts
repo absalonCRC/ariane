@@ -47,6 +47,11 @@ export function useHistory(p: HistoryProps) {
   const [view, setView] = useState<'source' | 'reading'>('reading');
   const [showIdentical, setShowIdentical] = useState(false);
   const [confirm, setConfirm] = useState<Version | null>(null);
+  const [restoreError, setRestoreError] = useState('');
+  useEffect(() => {
+    setConfirm(null);
+    setRestoreError('');
+  }, [p.project.path, p.project.activeBranch, leftId, rightId, tab, epoch]);
   const [changeIndex, setChangeIndex] = useState(-1);
   const diffRef = useRef<HTMLDivElement>(null);
   const seenVersionRevision = useRef(p.versionRevision ?? 0);
@@ -232,15 +237,16 @@ export function useHistory(p: HistoryProps) {
     }
   }
   async function restore() {
-    if (!confirm || busy) return;
+    if (!confirm || busy || loading || confirm !== loaded.left || confirm.id !== leftId) return;
     setBusy(true);
-    setError('');
+    setRestoreError('');
     try {
       await p.flush();
       p.onRestore(await request('restore', { id: confirm.id }));
+      setConfirm(null);
       p.onClose();
     } catch (e) {
-      setError(String(e));
+      setRestoreError(String(e));
     } finally {
       setBusy(false);
     }
@@ -337,6 +343,8 @@ export function useHistory(p: HistoryProps) {
     view,
     setView,
     confirm,
+    restoreError,
+    setRestoreError,
     setConfirm,
     changeIndex,
     diffRef,

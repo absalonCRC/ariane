@@ -242,6 +242,45 @@ it('keeps conflicts visible until dismissed and exposes resolution actions', asy
   expect(host.querySelector('.path-notice-dot')).toBeNull();
 });
 
+it('keeps unresolved mirror choices in the capsule after dismissal without repeating a failed save', async () => {
+  project.conflicts = ['scene'];
+  try {
+    await act(async () => {
+      controls.setSave('error');
+      controls.setError('EXTERNAL:scene');
+    });
+    const trigger = host.querySelector<HTMLButtonElement>('.path-trigger')!;
+    await act(async () => trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[aria-label="Fermer la notification"]')!.click(),
+    );
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    // Removing the hovered close button can generate another mouseover at
+    // the same coordinates before the pointer has actually left the title.
+    await act(async () => trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => vi.advanceTimersByTime(60000));
+    expect(host.querySelector('.path-menu')?.getAttribute('data-notifying')).toBe('false');
+    expect(host.querySelector('.path-notice-dot')).not.toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('.path-trigger')!.click());
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('.path-notices')?.textContent).toContain('Lire la version externe');
+    expect(host.querySelector('.path-notices')?.textContent).not.toContain('Réessayer');
+    await act(async () => trigger.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => trigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    project.conflicts = [];
+    await act(async () => controls.setSave('saved'));
+    await act(async () => vi.advanceTimersByTime(300));
+    expect(host.querySelector('.path-notice-dot')).toBeNull();
+  } finally {
+    delete project.conflicts;
+  }
+});
+
 it('shows an error and a success on separately colored rows and keeps the error', async () => {
   const capsule = host.querySelector('.path-heading');
   await act(async () => controls.setLibraryNotice({ message: 'Section déplacée.', undo: false }));

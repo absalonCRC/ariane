@@ -7,6 +7,13 @@ export function documentScroller(view: EditorView): HTMLElement {
   return view.dom.closest<HTMLElement>('.manuscript-column') ?? view.scrollDOM;
 }
 
+// A two-row capture header can reach the middle of a short window. Leave room
+// for the preceding line and a quarter-line gap, keeping the caret on screen.
+export function standaloneTypewriterCenter(height: number, middle: number, lineHeight: number) {
+  const maxCenter = Math.max(height / 2, height - 0.75 * lineHeight);
+  return Math.min(maxCenter, Math.max(middle, 1.75 * lineHeight));
+}
+
 // The manuscript can scroll under the blurred chrome, while anchored controls
 // stay within the unobscured writing area.
 export function manuscriptVisibleBounds(scroller: HTMLElement) {

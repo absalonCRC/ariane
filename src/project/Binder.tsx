@@ -13,8 +13,8 @@ import { Presence } from '../components/Presence';
 import { SourceBrowser } from '../sources/Browser';
 import { useRef } from 'react';
 import { useDisclosureKeys } from '../components/useDisclosureKeys';
+import { navigateOptions } from '../components/buttonNavigation';
 import { ProjectCatalog, ProjectCover } from './ProjectCatalog';
-import { descendants, sectionPath, canMoveToParent } from './tree';
 import {
   BookOpen,
   FolderOpen,
@@ -49,6 +49,7 @@ export function Binder(p: BinderProps) {
     setDropError,
     dragY,
     destination,
+    moving,
     setDestination,
     destinationValue,
     setDestinationValue,
@@ -74,9 +75,10 @@ export function Binder(p: BinderProps) {
   const navigateProjects = useDisclosureKeys(projectTitle, projects, setProjects);
   const inboxActive = !!p.inbox?.active;
   const preview = useBinderPreview(p.project.path, view, inboxActive || p.busy || !!p.historyMode);
-  const activeRow = !trash && !p.continuous && picked.length < 2 && !drag.length
-    ? [...indices].find((index) => rows[index]?.section.id === p.active)
-    : undefined;
+  const activeRow =
+    !trash && !p.continuous && picked.length < 2 && !drag.length
+      ? [...indices].find((index) => rows[index]?.section.id === p.active)
+      : undefined;
   const selectView = (next: 'texts' | 'sources') => {
     if (inboxActive) p.inbox?.close();
     changeView(next);
@@ -110,8 +112,9 @@ export function Binder(p: BinderProps) {
           event.stopPropagation();
           setProjects(false);
           projectTitle.current?.focus();
-        } else if (p.drawer) {
+        } else if (p.drawer || (event.target as HTMLElement).closest('.tree-title, .binder-edge-trigger')) {
           event.preventDefault();
+          event.stopPropagation();
           p.onClose();
         }
       }}
@@ -137,6 +140,7 @@ export function Binder(p: BinderProps) {
         data-hint-while-expanded
         data-hint-placement="sidebar-edge"
         onClick={p.onClose}
+        onPointerEnter={trackSidebarPointer}
         onPointerMove={trackSidebarPointer}
       >
         <ChevronLeft size={17} strokeWidth={1.5} aria-hidden="true" />
@@ -164,7 +168,8 @@ export function Binder(p: BinderProps) {
             currentPath={p.project.path}
             onOpen={(path) => {
               setProjects(false);
-              p.onOpenProject?.(path);
+              if (path === p.project.path) projectTitle.current?.focus({ preventScroll: true });
+              else p.onOpenProject?.(path);
             }}
             onError={p.onError}
           />
@@ -173,7 +178,12 @@ export function Binder(p: BinderProps) {
           </button>
         </div>
       )}
-      <div className="library-tabs binder-toolbar" aria-label={t('Contenu du projet')}>
+      <div
+        className="library-tabs binder-toolbar"
+        role="group"
+        aria-label={t('Contenu du projet')}
+        onKeyDown={navigateOptions}
+      >
         <button
           aria-pressed={!inboxActive && view === 'texts'}
           onClick={() => selectView('texts')}
@@ -468,10 +478,17 @@ export function Binder(p: BinderProps) {
                 {trash ? t('La corbeille est vide.') : t('Vos textes apparaîtront ici.')}
               </p>
             )}
-            <div ref={tree} className="tree-rows" style={{ height: rows.length * rowHeight, position: 'relative' }}>
+            <div
+              ref={tree}
+              className="tree-rows"
+              style={{ height: rows.length * rowHeight, position: 'relative' }}
+            >
               {activeRow !== undefined && (
-                <div aria-hidden="true" className="tree-bookmark"
-                  style={{ top: activeRow * rowHeight, height: rowHeight }} />
+                <div
+                  aria-hidden="true"
+                  className="tree-bookmark"
+                  style={{ top: activeRow * rowHeight, height: rowHeight }}
+                />
               )}
               {[...indices]
                 .sort((a, b) => a - b)
@@ -524,7 +541,7 @@ export function Binder(p: BinderProps) {
         p.footerTarget && createPortal(footerActions, p.footerTarget)
       )}
       <Presence>
-        {destination && (
+        {destination && moving && (
           <Dialog title={t('Déplacer la sélection')} onClose={() => setDestination(null)}>
             <p className="move-selection">
               {destination.length === 1
@@ -540,22 +557,11 @@ export function Binder(p: BinderProps) {
               >
                 <option value="root:manuscript">{t('Textes · Racine')}</option>
                 {p.project.sections
-                  .filter(
-                    (s) =>
-                      s.kind !== 'scene' &&
-                      canMoveToParent(
-                        [...p.project.sections, ...(p.project.trash ?? [])],
-                        destination,
-                        s.id,
-                      ) &&
-                      !destination.some((id) =>
-                        descendants(p.project.sections, id).some((child) => child.id === s.id),
-                      ),
-                  )
+                  .filter((s) => moving.allows(s.id))
                   .map((s) => (
                     <option key={s.id} value={s.id}>
                       {t('Textes /')}{' '}
-                      {sectionPath(p.project.sections, s)
+                      {moving.path(s)
                         .map((s) => s.title || t('Sans titre'))
                         .join(' / ')}
                     </option>

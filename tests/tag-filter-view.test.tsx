@@ -5,6 +5,8 @@ import { expect, it, vi } from 'vitest';
 import type { Project } from '../src/contracts/project';
 import { taggedPassages } from '../src/tags/passages';
 import { TagFilterView } from '../src/tags/TagFilterView';
+import { FilteredManuscript } from '../src/app/writing/ManuscriptTagViews';
+import type { ManuscriptFilters } from '../src/app/writing/useManuscriptFilters';
 it('shows all pages in text or table mode with inherited, default and linked properties', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const tag = {
@@ -84,6 +86,25 @@ it('shows all pages in text or table mode with inherited, default and linked pro
     expect(host.textContent).toContain('3 passages dans 2 textes');
     expect(host.querySelector('table')).toBeNull();
     expect(host.querySelectorAll('.tag-filter-passage')).toHaveLength(3);
+    const passages = host.querySelectorAll<HTMLElement>('.tag-filter-original');
+    const press = (key: string) =>
+      act(async () => {
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+      });
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(passages[0]);
+    await press('End');
+    expect(document.activeElement).toBe(passages[2]);
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(passages[1]);
+    await press('Enter');
+    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ node: 'b' }));
+    await press('Home');
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(host.querySelector('.tag-filter-header button'));
+    open.mockClear();
     await act(async () => root.render(render('table')));
     expect(host.querySelectorAll('tbody tr')).toHaveLength(3);
     expect(host.querySelector('thead')?.textContent).toContain('Résumé');
@@ -132,6 +153,73 @@ it('shows all pages in text or table mode with inherited, default and linked pro
       await act(async () => button.click());
       expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ node: 'c', text: ' \t ' }));
     }
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+it('targets a repeated legacy paragraph by UTF-16 position and rejects stale text', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const scene = {
+    id: 's',
+    parent: null,
+    title: 'Le pont',
+    text: '🌿 Élise.\n\n🌿 Élise.',
+    kind: 'scene' as const,
+    position: 0,
+    tagIds: ['h'],
+    revision: 1,
+    synopsis: '',
+    status: '',
+    goal: 0,
+  };
+  const project: Project = {
+    path: 'test',
+    name: 'Pages',
+    sections: [scene],
+    settings: {},
+    recovered: false,
+  };
+  const tag = { id: 'h', name: 'histoire', color: '#54826b', category: '' };
+  const passages = taggedPassages(project, tag.id);
+  const setFilter = vi.fn(),
+    locatePassage = vi.fn().mockResolvedValue(undefined),
+    fail = vi.fn();
+  const filters = {
+    activeFilter: { kind: 'tag', tag, passages },
+    tagViewMode: 'text',
+    setFilter,
+  } as unknown as ManuscriptFilters;
+  const host = document.createElement('div'),
+    root = createRoot(host);
+  document.body.append(host);
+  const ref = { current: project };
+  try {
+    await act(async () =>
+      root.render(
+        <FilteredManuscript
+          project={project}
+          projectRef={ref}
+          batches={[]}
+          filters={filters}
+          locatePassage={locatePassage}
+          read={vi.fn()}
+          fail={fail}
+        />,
+      ),
+    );
+    const last = host.querySelectorAll<HTMLElement>('.tag-filter-original')[1];
+    await act(async () => last.click());
+    expect(locatePassage).toHaveBeenCalledWith('s', null, '🌿 Élise.', {
+      cursor: scene.text.lastIndexOf('🌿'),
+      offset: 0,
+    });
+    ref.current = { ...project, sections: [{ ...scene, text: 'Autre texte' }] };
+    await act(async () => last.click());
+    expect(fail).toHaveBeenCalledOnce();
+    expect(locatePassage).toHaveBeenCalledOnce();
+    expect(setFilter).toHaveBeenCalledOnce();
   } finally {
     await act(async () => root.unmount());
     host.remove();

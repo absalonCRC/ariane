@@ -9,6 +9,25 @@ type Hint = {
   pointerY?: number;
 };
 
+const shortcutRow = '.binder-footer[data-sidebar-open="false"] .binder-footer-project';
+
+// A keyboard shortcut can focus an action before its container has reached it.
+function movingAnchor(element: HTMLElement) {
+  const toolRow = element.closest('.counter-choices');
+  const dock = element.closest(shortcutRow)?.parentElement;
+  const container = toolRow ?? dock;
+  if (!container) return false;
+  const property = toolRow ? 'max-width' : 'width';
+  return container
+    .getAnimations?.()
+    .some(
+      (motion) =>
+        motion.playState === 'running' &&
+        (('transitionProperty' in motion && motion.transitionProperty === property) ||
+          ('animationName' in motion && motion.animationName === 'bottom-content-in')),
+    );
+}
+
 function menuIsOpen(element: HTMLElement): boolean {
   return (
     element.getAttribute('aria-expanded') === 'true' &&
@@ -104,9 +123,10 @@ export function ControlHints() {
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let frame = 0;
     let current: HTMLElement | null = null;
     let observer: MutationObserver | undefined;
-    let pointerInput = false;
+    let keyboardHints = true;
     let pointerY: number | undefined;
     let showing = false;
     let lastHint = -Infinity;
@@ -120,6 +140,7 @@ export function ControlHints() {
     };
     const hide = () => {
       clearTimeout(timer);
+      cancelAnimationFrame(frame);
       observer?.disconnect();
       observer = undefined;
       restoreTitle();
@@ -133,27 +154,44 @@ export function ControlHints() {
         pointerY = y;
         if (delay !== 0) return;
         clearTimeout(timer);
+        cancelAnimationFrame(frame);
       } else {
         hide();
         current = target.element;
         pointerY = y;
         observer = new MutationObserver(() => {
-          if (current && menuIsOpen(current)) hide();
+          if (!current) return;
+          const next = hintTarget(current);
+          if (!next || next.element !== current) return hide();
+          target.text = next.text;
+          if (showing)
+            setHint((hint) =>
+              hint?.anchor === next.element && hint.text !== next.text
+                ? { ...hint, text: next.text }
+                : hint,
+            );
         });
-        observer.observe(target.element, { attributes: true, attributeFilter: ['aria-expanded'] });
+        observer.observe(target.element, {
+          attributes: true,
+          attributeFilter: ['aria-expanded', 'aria-label', 'data-tooltip', 'data-hint'],
+        });
         const title = target.element.getAttribute('title');
         if (title !== null || target.element.parentElement?.closest('[title]')) {
           suppressed = { element: target.element, title };
           target.element.setAttribute('title', '');
         }
       }
-      timer = setTimeout(() => {
+      const reveal = () => {
         if (
           !target.element.isConnected ||
           target.element.closest('[inert], [aria-hidden="true"]') ||
           menuIsOpen(target.element)
         )
           return hide();
+        if (movingAnchor(target.element)) {
+          frame = requestAnimationFrame(reveal);
+          return;
+        }
         const modal = modalParent(target.element);
         showing = true;
         lastHint = performance.now();
@@ -164,7 +202,8 @@ export function ControlHints() {
           host: modal ?? document.body,
           pointerY,
         });
-      }, delay);
+      };
+      timer = setTimeout(reveal, delay);
     };
     const over = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
@@ -197,21 +236,34 @@ export function ControlHints() {
       if (
         current &&
         !(event.relatedTarget instanceof Node && current.contains(event.relatedTarget)) &&
-        !(current.contains(document.activeElement) && !pointerInput)
+        !(current.contains(document.activeElement) && keyboardHints)
       )
         hide();
     };
     const focus = (event: FocusEvent) => {
       const target = hintTarget(event.target);
-      if (target && !pointerInput) show(target, 0);
+      if (target && keyboardHints) show(target, 0);
       else hide();
     };
     const key = (event: KeyboardEvent) => {
-      pointerInput = false;
+      // Escape often restores focus to the trigger as its panel closes.
+      keyboardHints = event.key !== 'Escape';
       if (['Escape', 'Enter', ' '].includes(event.key)) hide();
     };
     const down = () => {
-      pointerInput = true;
+      keyboardHints = false;
+      hide();
+    };
+    const scroll = (event: Event) => {
+      if (!current) return;
+      // The editor can finish scrolling just after focus reaches a fixed shortcut.
+      if (
+        keyboardHints &&
+        current.contains(document.activeElement) &&
+        event.target instanceof Element &&
+        !event.target.contains(current)
+      )
+        return;
       hide();
     };
     document.addEventListener('pointerover', over);
@@ -223,9 +275,10 @@ export function ControlHints() {
     document.addEventListener('pointerdown', down, true);
     window.addEventListener('resize', hide);
     window.addEventListener('blur', hide);
-    document.addEventListener('scroll', hide, true);
+    document.addEventListener('scroll', scroll, true);
     return () => {
       clearTimeout(timer);
+      cancelAnimationFrame(frame);
       observer?.disconnect();
       restoreTitle();
       document.removeEventListener('pointerover', over);
@@ -237,7 +290,7 @@ export function ControlHints() {
       document.removeEventListener('pointerdown', down, true);
       window.removeEventListener('resize', hide);
       window.removeEventListener('blur', hide);
-      document.removeEventListener('scroll', hide, true);
+      document.removeEventListener('scroll', scroll, true);
     };
   }, []);
 

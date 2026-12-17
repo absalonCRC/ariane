@@ -96,11 +96,7 @@ export function WorkspaceMargin({
   const annotationGroups = Array.from(annotations.slots, ([id, slot]) => ({
     id, top: slot.top, annotationHeight: slot.height, sources: [],
   }));
-  const railGroups = marginLayout(
-    [...annotationGroups, ...previewGroups],
-    rail.layout.groupOpen, rail.layout.cardPresence.value?.source.id,
-    rail.layout.expandedHeight, rail.groupHeights, rail.layout.cardPresence.value?.groupId,
-  );
+  const railGroups = marginLayout([...annotationGroups, ...previewGroups], rail.groupHeights);
   const contextTop = rail.memoryTop === null ? null :
     Math.max(rail.memoryTop, ...railGroups.map((g) => g.top + g.height + 36)) - railScroll;
   const contextVisible = !annotationsOpen && rail.railVisible && contextTop !== null &&

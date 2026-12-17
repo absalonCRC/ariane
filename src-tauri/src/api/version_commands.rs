@@ -2,7 +2,6 @@ use super::{json, AppState, Request};
 use crate::error::Result;
 use crate::{export, history};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 
 pub(super) fn handle(
     _app: &tauri::AppHandle,
@@ -81,24 +80,33 @@ pub(super) fn handle(
         Request::Capture { name, scope } => json(history::capture(&root, &name, scope)?),
         Request::Restore { id } => json(history::restore(&root, &id)?),
         Request::Export {
+            project_path,
+            branch,
+            job,
             path,
             format,
             scope,
         } => {
-            state.grants.require("export", Path::new(&path))?;
-            if state.exporting.swap(true, Ordering::SeqCst) {
-                return Err("Un export est déjà en cours.".into());
+            if project_path
+                .as_deref()
+                .is_some_and(|p| Path::new(p) != root)
+            {
+                return Err("Le projet actif a changé.".into());
             }
-            state.export_cancel.store(false, Ordering::Relaxed);
+            state.grants.require("export", Path::new(&path))?;
+            let cancel = state
+                .exports
+                .flag(job.as_deref())?
+                .ok_or("Export annulé.")?;
             let result = export::export_with_cancel(
                 &root,
                 &state.resources,
                 Path::new(&path),
                 &format,
                 scope,
-                &state.export_cancel,
+                branch.as_deref(),
+                &cancel,
             );
-            state.exporting.store(false, Ordering::SeqCst);
             json(result?)
         }
         _ => Err("Action invalide".into()),

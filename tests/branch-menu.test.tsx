@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { HistoryState } from '../src/contracts/history';
 import type { Project } from '../src/contracts/project';
 import { PathMenu } from '../src/project/PathMenu';
+import { WorkspaceHeader } from '../src/app/chrome/WorkspaceHeader';
 import { BranchMenu } from '../src/history/BranchMenu';
 import { useWritingBranches } from '../src/history/useWritingBranches';
 
@@ -24,6 +25,103 @@ afterEach(async () => {
   root = undefined;
   host?.remove();
   request.mockReset();
+});
+
+async function mountMenus() {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  function Harness() {
+    const [menu, setMenu] = useState(false);
+    return (
+      <>
+        <WorkspaceHeader
+          libraryBusy={false}
+          historyMode={false}
+          immersiveFocus={false}
+          onToggleFocus={() => {}}
+          menu={menu}
+          setMenu={setMenu}
+          commands={[{ id: 'sources', label: 'Sources', action: () => {} }]}
+        />
+        <PathMenu
+          project={project}
+          selected={undefined}
+          continuous
+          allowHover={!menu}
+          onSelect={() => {}}
+          onAdd={() => {}}
+        />
+        <textarea defaultValue="Au bord de l’eau" />
+      </>
+    );
+  }
+  await act(async () => root!.render(<Harness />));
+  const title = host.querySelector<HTMLButtonElement>('.path-trigger')!;
+  const menu = host.querySelector<HTMLButtonElement>('.menu-trigger')!;
+  const text = host.querySelector('textarea')!;
+  const key = async (value: string, isComposing = false) => {
+    const event = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      key: value,
+      isComposing,
+    });
+    await act(async () => {
+      document.activeElement?.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  };
+  const hover = async () => {
+    await act(async () => {
+      title.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    });
+  };
+  return { title, menu, text, key, hover };
+}
+
+it('dismisses only the visible menu when WebKit leaves focus and selection in the text', async () => {
+  const { title, menu, text, key, hover } = await mountMenus();
+  text.focus();
+  text.setSelectionRange(3, 7);
+  await hover();
+  expect(title.getAttribute('aria-expanded')).toBe('true');
+  expect(await key('Escape', true)).toBe(false);
+  expect(title.getAttribute('aria-expanded')).toBe('true');
+  expect(await key('Escape')).toBe(true);
+  expect(title.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(text);
+  expect([text.selectionStart, text.selectionEnd]).toEqual([3, 7]);
+  await act(async () => menu.click());
+  await hover();
+  expect(menu.getAttribute('aria-expanded')).toBe('true');
+  expect(title.getAttribute('aria-expanded')).toBe('false');
+  await act(async () => title.click());
+  expect(menu.getAttribute('aria-expanded')).toBe('false');
+  expect(title.getAttribute('aria-expanded')).toBe('true');
+  await act(async () => {
+    text.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+  });
+  expect(title.getAttribute('aria-expanded')).toBe('false');
+  expect(await key('Escape')).toBe(false);
+});
+
+it('returns keyboard focus to the trigger and respects tabbing away', async () => {
+  const { title, menu, text, key } = await mountMenus();
+  for (const trigger of [menu, title]) {
+    trigger.focus();
+    expect(await key('ArrowDown')).toBe(true);
+    const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    expect(panel.contains(document.activeElement)).toBe(true);
+    expect(await key('Escape')).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+    expect(panel.hasAttribute('inert')).toBe(true);
+    await key('ArrowUp');
+    await act(async () => text.focus());
+    expect(document.activeElement).toBe(text);
+    expect(panel.hasAttribute('inert')).toBe(true);
+  }
 });
 
 it('shows the branch label only when the project has a variant', async () => {

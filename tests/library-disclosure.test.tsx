@@ -97,6 +97,31 @@ it('expands the project catalog before the tabs while retaining the title and cu
     host.remove();
   }
 });
+it('closes the active project entry without reloading drafts or losing keyboard focus', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  request.mockResolvedValue([
+    { path: project.path, name: project.name, available: true, archived: false },
+  ]);
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const open = vi.fn();
+  try {
+    await act(async () => root.render(<Binder {...props} onAdd={() => {}} onOpenProject={open} />));
+    const trigger = host.querySelector<HTMLButtonElement>('.library-project-title')!;
+    await act(async () => trigger.click());
+    const current = host.querySelector<HTMLButtonElement>('.catalog-open[aria-current="page"]')!;
+    current.focus();
+    await act(async () => current.click());
+    expect(open).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('creates sections at the root, chapters within sections and scenes within chapters', async () => {
   const host = document.createElement('div'),
     root = createRoot(host),

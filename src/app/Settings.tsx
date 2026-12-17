@@ -1,7 +1,6 @@
 import { EntityColorToggle } from '../components/EntityColorToggle';
 import { t, useLocale } from '../i18n';
-import { useRef } from 'react';
-import { usePanelFocus } from '../components/usePanelFocus';
+import { useSettingsPanel } from '../components/useSettingsPanel';
 import { WritingModes } from '../components/WritingModes';
 import { TypographyModes } from '../components/TypographyModes';
 import { ReadingComfort, TextSizes } from '../components/ReadingComfort';
@@ -35,18 +34,10 @@ export function Settings({
   onScrollPreview?: (mode: boolean | null) => void;
 }) {
   useLocale();
-  const panel = useRef<HTMLElement>(null);
-  usePanelFocus(panel, open);
+  const panel = useSettingsPanel(open, onClose);
   return (
     <section
       ref={panel}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
-          event.preventDefault();
-          event.stopPropagation();
-          onClose();
-        }
-      }}
       id="writing-settings"
       className="settings floating"
       aria-label={t('Réglages d’écriture')}

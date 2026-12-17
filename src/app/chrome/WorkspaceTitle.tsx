@@ -18,6 +18,7 @@ type TitleProps = Pick<
   | 'notifications'
   | 'hasPending'
   | 'hasError'
+  | 'allowHover'
   | 'noticeDetails'
 > & {
   branches: ReturnType<typeof useWritingBranches>;
@@ -94,7 +95,7 @@ export function workspaceTitleView(
   if (activeFilter)
     return {
       title: activeFilter.kind === 'query' ? t('Recherche structurée') : t('Vue filtrée par smart-tag'),
-      trail: [activeFilter.kind === 'query' ? activeFilter.label : '#' + activeFilter.tag.name],
+      trail: [activeFilter.kind === 'query' ? activeFilter.name || activeFilter.label : '#' + activeFilter.tag.name],
       onBack: closeFilter,
     };
   return historyMode ? { title: t('Versions'), keepBranch: true, onBack: leaveHistory } : undefined;

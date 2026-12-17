@@ -22,7 +22,7 @@ it('garde la navigation native et sa sauvegarde distinctes des actions de palett
     setNewProject = vi.fn();
   const context = {
     p: { path: 'fixture' },
-    doc: { settings: {}, flush, checkpoint },
+    doc: { settings: {}, ref: { current: { path: 'fixture' } }, flush, checkpoint },
     libraryLock: { current: false },
     libraryBusy: false,
     projectSwitch: { current: null },
@@ -56,6 +56,13 @@ it('garde la navigation native et sa sauvegarde distinctes des actions de palett
       commands.find((command) => command.id === 'new-project')!.action();
     });
     expect(checkpoint).toHaveBeenCalledOnce();
+    expect(setNewProject).toHaveBeenCalledTimes(2);
+    let finish!: () => void;
+    flush.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    await act(async () => events.callback({ payload: 'new-project' }));
+    context.doc.ref.current = null;
+    await act(async () => finish());
+    expect(setNewProject).toHaveBeenCalledTimes(2);
     context.libraryLock.current = true;
     openSurface.mockClear();
     await act(async () => events.callback({ payload: 'history' }));
@@ -152,5 +159,56 @@ it('applies only the last navigation to the opened project, including interleave
   } finally {
     dialog.remove();
     await act(async () => root.unmount());
+  }
+});
+
+it('returns a completed binder switch to its visible control without taking focus from a later action', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const context = {
+    p: { path: 'old' }, doc: { settings: {} },
+    projectSwitch: { current: null }, libraryBusy: true, libraryLock: { current: true },
+    editor: { current: null }, newProject: false, setPalette: vi.fn(),
+  } as unknown as Parameters<typeof useWorkspaceCommands>[0];
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  function Harness({ collapsed = false }: { collapsed?: boolean }) {
+    useWorkspaceCommands(context);
+    return (
+      <>
+        <input aria-label="Recherche" />
+        {collapsed && <button className="edge-trigger" aria-controls="project-sidebar" />}
+        <aside id="project-sidebar" inert={collapsed}>
+          <button className="library-project-title" />
+        </aside>
+      </>
+    );
+  }
+  async function change(path: string, collapsed: boolean, navigation: 'commands' | null = null) {
+    context.projectSwitch.current = { path, navigation, fromBinder: true };
+    context.libraryBusy = context.libraryLock.current = true;
+    await act(async () => root.render(<Harness collapsed={collapsed} />));
+    expect(context.projectSwitch.current?.path).toBe(path);
+    context.p = { ...context.p!, path };
+    context.libraryBusy = context.libraryLock.current = false;
+    await act(async () => root.render(<Harness collapsed={collapsed} />));
+    expect(context.projectSwitch.current).toBeNull();
+  }
+  try {
+    await change('new', false);
+    expect(document.activeElement).toBe(host.querySelector('.library-project-title'));
+    (document.activeElement as HTMLElement).blur();
+    await change('narrow', true);
+    expect(document.activeElement).toBe(host.querySelector('.edge-trigger'));
+    const field = host.querySelector('input')!;
+    field.focus();
+    await change('search', false);
+    expect(document.activeElement).toBe(field);
+    field.blur();
+    await change('with-command', false, 'commands');
+    expect(context.setPalette).toHaveBeenCalledWith('commands');
+    expect(document.activeElement).toBe(document.body);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
   }
 });

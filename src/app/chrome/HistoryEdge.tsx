@@ -23,6 +23,7 @@ export function HistoryEdge({
       aria-expanded={open}
       disabled={disabled}
       onClick={onToggle}
+      onPointerEnter={trackSidebarPointer}
       onPointerMove={trackSidebarPointer}
     >
       <ChevronLeft size={17} strokeWidth={1.5} aria-hidden="true" />

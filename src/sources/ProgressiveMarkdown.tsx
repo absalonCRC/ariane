@@ -1,3 +1,4 @@
+import { ReaderPages } from './ReaderPages';
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -7,10 +8,12 @@ export function ProgressiveMarkdown({
   text,
   excerpt,
   title,
+  onTurnPage,
 }: {
   text: string;
   excerpt?: string;
   title?: string;
+  onTurnPage?: () => void;
 }) {
   const [result, setResult] = useState<{ text: string; value: MarkdownPages } | null>(null);
   const [page, setPage] = useState(0);
@@ -57,17 +60,16 @@ export function ProgressiveMarkdown({
   return (
     <>
       {pages.pages.length > 1 && (
-        <nav className="reader-pages" aria-label={t('Pages de la source')}>
-          <button disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-            {t('Précédent')}
-          </button>
-          <span>
-            {page + 1} / {pages.pages.length}
-          </span>
-          <button disabled={page >= pages.pages.length - 1} onClick={() => setPage((p) => p + 1)}>
-            {t('Suivant')}
-          </button>
-        </nav>
+        <div className="markdown-pages">
+          <ReaderPages
+            page={page + 1}
+            total={pages.pages.length}
+            onPage={(next) => {
+              onTurnPage?.();
+              setPage(next - 1);
+            }}
+          />
+        </div>
       )}
       {active?.plain ? (
         <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{content}</div>

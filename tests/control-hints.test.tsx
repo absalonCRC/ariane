@@ -56,6 +56,83 @@ it('shows icon-only labels on keyboard focus and dismisses them with Escape', as
   expect(document.querySelector('.control-hint')).toBeNull();
 });
 
+it('keeps the return to a trigger quiet on Escape and resumes hints on keyboard navigation', async () => {
+  await act(async () =>
+    root.render(
+      <>
+        <ControlHints />
+        <button aria-label="Réglages d’écriture">
+          <svg />
+        </button>
+        <button aria-label="Fermer">
+          <svg />
+        </button>
+      </>,
+    ),
+  );
+  const [trigger, close] = host.querySelectorAll('button');
+  await act(async () => {
+    close.focus();
+    close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    trigger.focus();
+    vi.advanceTimersByTime(400);
+  });
+  expect(document.activeElement).toBe(trigger);
+  expect(document.querySelector('.control-hint')).toBeNull();
+  await act(async () => {
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    close.focus();
+    vi.advanceTimersByTime(0);
+  });
+  expect(document.querySelector('.control-hint')?.textContent).toBe('Fermer');
+});
+
+it('keeps a focused shortcut hint while the manuscript scrolls but drops it with its own panel', async () => {
+  await act(async () =>
+    root.render(
+      <>
+        <ControlHints />
+        <main />
+        <nav>
+          <button aria-label="Smart-tags" />
+        </nav>
+      </>,
+    ),
+  );
+  await act(async () => {
+    host.querySelector('button')!.focus();
+    host.querySelector('main')!.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(10);
+  });
+  expect(document.querySelector('.control-hint')?.textContent).toBe('Smart-tags');
+  await act(async () => {
+    host.querySelector('nav')!.dispatchEvent(new Event('scroll'));
+  });
+  expect(document.querySelector('.control-hint')).toBeNull();
+});
+
+it('uses the current action when its accessible label changes during hover', async () => {
+  const render = (action: string) =>
+    act(async () =>
+      root.render(
+        <>
+          <ControlHints />
+          <button aria-label={action}>
+            <svg />
+          </button>
+        </>,
+      ),
+    );
+  await render('Démarrer le minuteur');
+  const button = host.querySelector('button')!;
+  await act(async () => button.dispatchEvent(new MouseEvent('pointerover', { bubbles: true })));
+  await render('Mettre le minuteur en pause');
+  await act(async () => vi.advanceTimersByTime(350));
+  expect(document.querySelector('.control-hint')?.textContent).toBe('Mettre le minuteur en pause');
+  await render('Reprendre le minuteur');
+  expect(document.querySelector('.control-hint')?.textContent).toBe('Reprendre le minuteur');
+});
+
 it('uses explicit short hints after a hover delay and restores inherited native titles', async () => {
   await act(async () =>
     root.render(

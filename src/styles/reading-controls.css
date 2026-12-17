@@ -40,7 +40,7 @@
 }
 .reading-scale:has(.reading-bounds) input[type='range'] { visibility: hidden; }
 .settings-page .reading-bounds { right: 56px; background: var(--theme-paper); }
-.reading-scale input[type='range'] {
+:is(.reading-scale, .depth-slider) input[type='range'] {
   width: 100%;
   min-width: 0;
   height: 26px;
@@ -50,12 +50,12 @@
   border-radius: var(--control-radius);
 }
 @media (forced-colors: none) {
-  .reading-scale input[type='range'] {
+  :is(.reading-scale, .depth-slider) input[type='range'] {
     appearance: none;
     background: linear-gradient(to right, var(--library-active) var(--reading-fill),
         var(--theme-line) var(--reading-fill)) center / 100% 4px no-repeat;
   }
-  .reading-scale input::-webkit-slider-thumb {
+  :is(.reading-scale, .depth-slider) input::-webkit-slider-thumb {
     appearance: none;
     width: 15px;
     height: 15px;
@@ -63,13 +63,17 @@
     background: var(--theme-raised);
     border: 2px solid var(--library-active);
     box-shadow: 0 1px 3px rgb(var(--shadow-ink) / 18%);
-    transition: box-shadow var(--motion-fast), scale var(--motion-fast);
   }
-  .reading-scale input:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  :is(.reading-scale, .depth-slider) input:is(:hover, :focus-visible)::-webkit-slider-thumb {
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--library-active) 14%, transparent);
   }
-  .reading-scale input:active::-webkit-slider-thumb { scale: .92; }
-  .reading-scale input::-moz-range-thumb {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.reading-scale, .depth-slider) input::-webkit-slider-thumb {
+      transition: box-shadow var(--motion-fast), scale var(--motion-fast);
+    }
+    :is(.reading-scale, .depth-slider) input:active::-webkit-slider-thumb { scale: .92; }
+  }
+  :is(.reading-scale, .depth-slider) input::-moz-range-thumb {
     background: var(--theme-raised);
     border: 2px solid var(--library-active);
     border-radius: 50%;

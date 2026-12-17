@@ -42,6 +42,10 @@ export function ProjectSetup({
   useEffect(() => {
     nameInput.current?.focus({ preventScroll: true });
   }, []);
+  useEffect(() => {
+    if (!busy && document.activeElement === document.body && !nameInput.current?.closest('[hidden]'))
+      nameInput.current?.focus({ preventScroll: true });
+  }, [busy]);
   const languageName = documentLanguages.find(([code]) => code === language)?.[1];
   const location = folder?.split('/').filter(Boolean).at(-1) || folder;
   const details = [
@@ -54,6 +58,7 @@ export function ProjectSetup({
   return (
     <main
       className="workspace-screen workspace-page project-setup"
+      aria-busy={busy}
       aria-labelledby="setup-title"
       onKeyDown={(event) => {
         if (
@@ -102,7 +107,7 @@ export function ProjectSetup({
             required
             ref={nameInput}
             value={name}
-            disabled={busy}
+            readOnly={busy}
             placeholder={t('Le titre de votre projet')}
             onChange={(event) => onChange({ name: event.target.value })}
           />

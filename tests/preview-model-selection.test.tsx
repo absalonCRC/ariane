@@ -26,6 +26,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   pageTarget.remove();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -87,6 +88,62 @@ it('keeps the name when returning through the home screen and restores focus on 
   expect(name().value).toBe('Le port');
   expect(document.activeElement).toBe(name());
   expect(host.querySelector<HTMLDetailsElement>('.setup-models')!.open).toBe(false);
+});
+
+it('keeps the form and the current project if saving before creation fails', async () => {
+  const request = vi.spyOn(platform, 'request');
+  const onOpen = vi.fn(), onError = vi.fn(), onReturn = vi.fn();
+  let reject!: (error: Error) => void;
+  const beforeOpen = vi.fn(() => new Promise<void>((_, fail) => { reject = fail; }));
+  await render(
+    <Welcome currentPath="browser:active" onReturn={onReturn} beforeOpen={beforeOpen}
+      onOpen={onOpen} onOpenExisting={vi.fn()} onError={onError} />,
+  );
+  const start = host.querySelector<HTMLButtonElement>('.welcome-actions .primary')!;
+  expect(document.activeElement).toBe(start);
+  expect(host.querySelector('.project-setup')).toBeNull();
+  await act(async () => start.click());
+  const name = host.querySelector<HTMLInputElement>('.setup-name input')!;
+  const back = host.querySelector<HTMLButtonElement>('.return-project')!;
+  expect(document.activeElement).toBe(name);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Le port');
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const submit = () => act(async () => {
+    name.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  await submit();
+  expect(name.readOnly).toBe(true);
+  expect(back.disabled).toBe(true);
+  await act(async () => back.click());
+  expect(onReturn).not.toHaveBeenCalled();
+  await submit();
+  expect(beforeOpen).toHaveBeenCalledOnce();
+  const error = new Error('Sauvegarde interrompue');
+  await act(async () => reject(error));
+  expect(onError).toHaveBeenCalledWith(error);
+  expect(request).not.toHaveBeenCalled();
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(name.value).toBe('Le port');
+  expect(name.readOnly).toBe(false);
+  expect(back.disabled).toBe(false);
+  expect(document.activeElement).toBe(name);
+});
+
+it('returns from the welcome catalogue without opening the active project twice', async () => {
+  const onReturn = vi.fn(), open = vi.fn();
+  await platform.request('create', { path: 'browser:active', name: 'SYNTHÉTIQUE' });
+  await render(
+    <Welcome currentPath="browser:active" onReturn={onReturn}
+      onOpen={vi.fn()} onOpenExisting={open} onError={vi.fn()} />,
+  );
+  await act(async () => host.querySelector<HTMLButtonElement>('.welcome-actions button:last-child')!.click());
+  const current = host.querySelector<HTMLButtonElement>('.catalog-open[aria-current="page"]')!;
+  expect(current.textContent).toContain('SYNTHÉTIQUE');
+  await act(async () => current.click());
+  expect(onReturn).toHaveBeenCalledOnce();
+  expect(open).not.toHaveBeenCalled();
 });
 
 it('clears the project filter before leaving the catalogue and restores its trigger', async () => {
@@ -176,4 +233,68 @@ it('offers the same model catalogue in browser settings without sending an insta
   expect(catalogue.textContent).toContain('257 Mo');
   expect(catalogue.querySelector('.model-action')).toBeNull();
   expect(request).not.toHaveBeenCalled();
+});
+
+it('restores a useful destination when WebKit returns to the settings page after a comparison', async () => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+  const update = (conflicts: string[]) =>
+    render(
+      <WorkspaceScreenHost
+        value={{ target: pageTarget, returnFocus: { current: null }, onBusy: vi.fn() }}
+      >
+        <Preferences
+          value={defaultSettings}
+          onChange={vi.fn()}
+          onClose={vi.fn()}
+          theme="light"
+          onTheme={vi.fn()}
+          project={{
+            path: 'browser:recette-conflit',
+            name: 'Synthétique',
+            sections: [],
+            settings: {},
+            recovered: false,
+            conflicts,
+          }}
+          externalChanges={conflicts.map((id) => (
+            <button key={id} className="mirror-open">
+              {id}
+            </button>
+          ))}
+          sources={null}
+          onExport={vi.fn()}
+          onHistory={vi.fn()}
+          onError={vi.fn()}
+        />
+      </WorkspaceScreenHost>,
+    );
+  await update(['a', 'b', 'c']);
+  const tab = [...pageTarget.querySelectorAll<HTMLButtonElement>('nav button')].find(
+    (button) => button.textContent === 'Projet et données',
+  )!;
+  await act(async () => tab.click());
+  const page = pageTarget.querySelector<HTMLElement>('.workspace-screen')!;
+  page.focus();
+  await update(['b', 'c']);
+  expect(document.activeElement).toBe(pageTarget.querySelector('.mirror-open'));
+  const other = pageTarget.querySelector<HTMLButtonElement>('.settings-actions button')!;
+  other.focus();
+  await update(['c']);
+  expect(document.activeElement).toBe(other);
+  page.focus();
+  await update([]);
+  expect(document.activeElement).toBe(tab);
+  // The pending first frame must not replay a control visited after mount.
+  await act(async () => {
+    vi.advanceTimersByTime(20);
+  });
+  expect(document.activeElement).toBe(tab);
+  // A genuine return to the page should still restore its last control.
+  other.focus();
+  await render(null);
+  await update([]);
+  await act(async () => {
+    vi.advanceTimersByTime(20);
+  });
+  expect(document.activeElement).toBe(pageTarget.querySelector('.settings-actions button'));
 });

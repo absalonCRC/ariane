@@ -1,4 +1,5 @@
 mod dispatch;
+mod export_jobs;
 mod memory_commands;
 mod project_commands;
 mod request;
@@ -299,10 +300,7 @@ pub fn handle(
                 &names,
             )?)
         }
-        Request::CancelExport => {
-            state.export_cancel.store(true, Ordering::Relaxed);
-            Ok(json!(true))
-        }
+        Request::CancelExport { job } => json(state.exports.cancel(job.as_deref())?),
         Request::Quit => json(crate::app_lifecycle::begin(app, "quit", None)?),
         Request::CancelIndex => {
             state.cancel.store(true, Ordering::Relaxed);
@@ -364,6 +362,7 @@ pub fn handle(
                 | Request::Update { .. }
                 | Request::Reorder { .. }
                 | Request::Settings { .. }
+                | Request::PreviewExternal { .. }
                 | Request::ResolveExternal { .. }) => {
                     project_commands::handle(app, state, root.clone(), index, request)
                 }
@@ -503,8 +502,7 @@ mod tests {
             indexing: false.into(),
             cancel: false.into(),
             paused: false.into(),
-            export_cancel: false.into(),
-            exporting: false.into(),
+            exports: Default::default(),
             exit_approved: false.into(),
         };
         assert!(activate(&state, &next).is_err());

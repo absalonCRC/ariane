@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { HistoryProps } from './types';
+import { useSettingsPanel } from '../components/useSettingsPanel';
 import { t } from '../i18n';
 import type { Version } from '../contracts/history';
 import { Plus, X } from 'lucide-react';
@@ -24,8 +25,10 @@ export function HistoryTools({
   loaded,
   setConfirm,
 }: Props) {
+  const panel = useSettingsPanel(!!p.toolsOpen, p.onCloseTools);
   return (
     <section
+      ref={panel}
       id="version-settings"
       className="settings floating version-settings"
       aria-label={t('Outils des versions')}

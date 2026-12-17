@@ -2,10 +2,11 @@ import type { useBinderPreview } from './BinderPreview';
 import type { BinderProps } from '../binder/types';
 import { t } from '../../i18n';
 import type { CSSProperties } from 'react';
-import { descendants, hasChapterAncestor } from '../tree';
 import { type MenuAction } from '../../components/ContextMenu';
 import {
   ArchiveRestore,
+  ArrowUp,
+  ArrowDown,
   FolderInput,
   Merge,
   NotebookPen,
@@ -244,13 +245,24 @@ export function BinderRow({
                 return next;
               }),
           });
-        const scenes =
-          !trash && p.onOperation
-            ? ids
-                .flatMap((id) => descendants(p.project.sections, id))
-                .filter((item) => item.kind === 'scene')
-            : [];
-        const included = scenes.every((scene) => scene.included !== false);
+        if (p.onOperation && !trash && ids.length === 1) {
+          const siblings = p.project.sections
+            .filter((item) => item.parent === s.parent && item.role === s.role && !item.trashed)
+            .sort((a, b) => a.position - b.position);
+          const at = siblings.findIndex((item) => item.id === s.id);
+          const previous = siblings[at - 1], next = siblings[at + 1];
+          if (previous) actions.push({
+            label: t('Monter la branche'), icon: ArrowUp,
+            run: () => run({ action: 'move', ids, target: previous.id, placement: 'before' }),
+          });
+          if (next) actions.push({
+            label: t('Descendre la branche'), icon: ArrowDown,
+            run: () => run({ action: 'move', ids, target: next.id, placement: 'after' }),
+          });
+        }
+        const counts = ids.map((id) => inclusion.get(id));
+        const hasScenes = !trash && p.onOperation && counts.some((value) => value?.total);
+        const included = counts.every((value) => value?.included === value?.total);
         openMenu(event, {
           title: s.title || t('Sans titre'),
           detail: { scene: t('Scène'), chapter: t('Chapitre'), folder: t('Section') }[s.kind],
@@ -298,7 +310,7 @@ export function BinderRow({
                     },
                   ]
               : [],
-            scenes.length
+            hasScenes
               ? [
                   {
                     icon: included ? EyeOff : Eye,
@@ -369,10 +381,7 @@ export function BinderRow({
           if (!allowedDrop(s, placement)) {
             e.dataTransfer.dropEffect = 'none';
             setDropError(
-              hasChapterAncestor(p.project.sections, placement === 'inside' ? s.id : s.parent) &&
-                drag.some((id) =>
-                  descendants(p.project.sections, id).some((item) => item.kind === 'chapter'),
-                )
+              controller.moving?.nestedChapter(placement === 'inside' ? s.id : s.parent)
                 ? t('Un chapitre ne peut pas contenir un autre chapitre.')
                 : t('Impossible de déplacer un élément dans sa propre branche.'),
             );
@@ -471,6 +480,8 @@ export function BinderRow({
       ) : (
         <button
           className="tree-title"
+          aria-keyshortcuts="Shift+F10"
+          aria-expanded={s.kind !== 'scene' ? !collapsed.has(s.id) : undefined}
           title={trash ? undefined : ''}
           aria-describedby={preview.current?.id === s.id ? 'binder-page-preview' : undefined}
           onPointerEnter={(event) => {

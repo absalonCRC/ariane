@@ -1,9 +1,10 @@
+import { ProjectCover } from '../project/ProjectCatalog';
 import { ActivityCalendar } from './ActivityCalendar';
 import type { WritingActivityStore } from './writingActivity';
 import { useId, useRef, useState } from 'react';
 import {
   ArrowUpRight,
-  Feather,
+  Bookmark,
   Pencil,
   GitCompareArrows,
   LibraryBig,
@@ -143,12 +144,14 @@ export function WriterProfile({
               <section aria-labelledby="profile-manuscript-title">
                 <div className="profile-section-title">
                   <h2 id="profile-manuscript-title">{t('En cours d’écriture')}</h2>
-                  <Feather size={18} aria-hidden="true" />
                 </div>
-                <h3 className="profile-project-name">{project.name}</h3>
                 <section className="profile-resume">
-                  <span>{t('Reprendre le fil')}</span>
-                  <h3>{selected?.title || project.name}</h3>
+                  <ProjectCover name={project.name} />
+                  <h3 className="profile-project-name">{project.name}</h3>
+                  <span className="profile-scene">
+                    <Bookmark size={14} fill="currentColor" aria-hidden="true" />
+                    {selected?.title || t('Reprendre le fil')}
+                  </span>
                   <button onClick={onResume}>
                     {t('Revenir au texte')}
                     <ArrowUpRight size={16} aria-hidden="true" />
@@ -173,35 +176,42 @@ export function WriterProfile({
                     'Les compteurs concernent les textes inclus dans le manuscrit. Les textes hors manuscrit et la corbeille sont exclus.',
                   )}
                 </p>
-                <div className="profile-goal">
-                  <div>
-                    <h3>{t('Objectifs en mots du manuscrit')}</h3>
-                    <span>{summary.goal ? `${percent} %` : t('À votre rythme')}</span>
-                  </div>
-                  {summary.goal ? (
-                    <>
-                      <progress
-                        max={summary.goal}
-                        value={summary.goalWords}
-                        aria-label={t('Objectifs en mots du manuscrit')}
-                      />
+                {project.settings.showGoals !== false && (
+                  <div className="profile-goal">
+                    <div>
+                      <h3>{t('Objectifs en mots du manuscrit')}</h3>
+                      <span>{summary.goal ? `${percent} %` : t('À votre rythme')}</span>
+                    </div>
+                    {summary.goal ? (
+                      <>
+                        <progress
+                          max={summary.goal}
+                          value={summary.goalWords}
+                          aria-label={t('Objectifs en mots du manuscrit')}
+                        />
+                        <p>
+                          {t(
+                            summary.goals === 1
+                              ? '{0} / {1} mots · 1 scène avec un objectif'
+                              : '{0} / {1} mots · {2} scènes avec un objectif',
+                            {
+                              0: number(summary.goalWords),
+                              1: number(summary.goal),
+                              2: number(summary.goals),
+                            },
+                          )}
+                        </p>
+                        <small>{t('Chaque scène contribue dans la limite de son objectif.')}</small>
+                      </>
+                    ) : (
                       <p>
-                        {t('{0} / {1} mots · {2} scènes avec un objectif', {
-                          0: number(summary.goalWords),
-                          1: number(summary.goal),
-                          2: number(summary.goals),
-                        })}
+                        {t(
+                          'Pour fixer un objectif à une scène, ouvrez le compteur de mots en bas du manuscrit.',
+                        )}
                       </p>
-                      <small>{t('Chaque scène contribue dans la limite de son objectif.')}</small>
-                    </>
-                  ) : (
-                    <p>
-                      {t(
-                        'Vous pouvez définir un objectif de mots dans la préparation de chaque scène.',
-                      )}
-                    </p>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </section>
             </div>
             <aside className="profile-shortcuts" aria-label={t('Votre atelier')}>

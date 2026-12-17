@@ -84,6 +84,23 @@ it('grows in place from the clicked suggestion while keeping the compact card di
   );
   expect(close).toHaveBeenCalledOnce();
 });
+it('leaves Escape to the active screen and to ongoing text composition', async () => {
+  const close = vi.fn();
+  await act(async () => root.render(<Panel close={close} />));
+  const escape = (isComposing = false) =>
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, isComposing }));
+  expect(escape(true)).toBe(true);
+  host.hidden = true;
+  expect(escape()).toBe(true);
+  host.hidden = false;
+  host.setAttribute('inert', '');
+  expect(escape()).toBe(true);
+  expect(close).not.toHaveBeenCalled();
+  host.removeAttribute('inert');
+  expect(escape()).toBe(false);
+  expect(close).toHaveBeenCalledOnce();
+});
+
 it('keeps its document anchor without animation when reduced motion is requested', async () => {
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
@@ -122,4 +139,22 @@ it('forwards the wheel over a card to the document when its content cannot scrol
   expect(wheel.defaultPrevented).toBe(true);
   expect(scroller.scrollTop).toBe(130);
   expect(panel.style.top).toBe('120px');
+});
+
+it('settles immediately if reduced motion is enabled while opening, respecting subsequent focus', async () => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => media });
+  const cancel = vi.fn();
+  animate.mockReturnValueOnce({ finished: new Promise<void>(() => {}), cancel });
+  await act(async () => root.render(<Panel close={vi.fn()} />));
+  const panel = host.querySelector<HTMLElement>('section')!;
+  expect(panel.dataset.morphing).toBe('true');
+  const other = document.createElement('button');
+  writing.append(other);
+  other.focus();
+  media.matches = true;
+  media.dispatchEvent(new Event('change'));
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(panel.dataset.morphing).toBeUndefined();
+  expect(document.activeElement).toBe(other);
 });

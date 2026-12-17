@@ -295,13 +295,6 @@
     clip-path 280ms var(--motion-ease),
     opacity 110ms ease 170ms;
 }
-.app-header .app-wordmark {
-  top: calc(var(--sidebar-panel-inset) + var(--space-md));
-  left: calc(var(--sidebar-panel-inset) + var(--sidebar-panel-width) / 2);
-  width: 84px;
-  height: var(--sidebar-wordmark-height);
-  translate: -50% 0;
-}
 .app-wordmark[data-active='true'] {
   opacity: 1;
   clip-path: inset(0);
@@ -331,7 +324,7 @@
 .header-right {
   display: flex;
   align-items: center;
-  padding: 2px;
+  height: var(--window-control-height);
   gap: 2px;
   border-radius: var(--control-radius);
   background: var(--theme-raised);
@@ -339,7 +332,17 @@
   font-size: 11px;
   color: var(--theme-quiet, #929292);
 }
+/* Shadow the complete silhouette, never the seam between button and panel. */
+.header-right:has(.menu-control[data-open='true']),
+.settings-control[data-open='true'] {
+  filter: var(--extension-shadow);
+}
+.header-right:has(.menu-control[data-open='true']) {
+  background: var(--theme-surface);
+  box-shadow: none;
+}
 .focus-mode-trigger {
+  position: relative;
   display: grid;
   place-items: center;
   flex: 0 0 32px;
@@ -357,6 +360,12 @@
   position: relative;
   width: 32px;
   height: 32px;
+}
+.menu-control:has(+ .focus-mode-trigger) {
+  --focus-space: calc(var(--window-control-height) + 2px);
+}
+.header-right:has([data-open='true']) .focus-mode-trigger:hover {
+  background: var(--theme-hover);
 }
 .menu-control::before {
   content: '';
@@ -377,7 +386,9 @@
   background: var(--theme-surface, #f2f2f2);
 }
 .menu-control[data-open='true']::before {
-  height: 76px;
+  width: calc(100% + var(--focus-space, 0px));
+  height: 48px;
+  border-radius: 16px 16px 0 0;
 }
 .app-header .menu-trigger {
   position: relative;
@@ -416,8 +427,11 @@
 }
 .menu-control .project-menu {
   position: absolute;
+  box-shadow: none;
+  border: 0;
+  background: var(--theme-surface);
   top: 40px;
-  right: 0;
+  right: calc(-1 * var(--focus-space, 0px));
   width: var(--writing-panel-width);
   max-width: none;
   max-height: min(var(--resume-height-limit, 100dvh), calc(100dvh - 64px));
@@ -428,7 +442,7 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  border-radius: 18px;
+  border-radius: 18px 0 18px 18px;
   transform: translateY(-5px) scale(0.985, 0.965);
   transition:
     transform var(--motion-exit) var(--motion-retract),
@@ -439,7 +453,6 @@
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  border-radius: 18px;
   transform: translateY(0) scale(1);
   transition:
     transform var(--motion-standard) var(--motion-ease),
@@ -497,22 +510,12 @@
   cursor: pointer;
   z-index: 36;
 }
-.edge-trigger:hover {
-  background: transparent;
-}
 .edge-trigger.history-edge-trigger {
   left: auto;
   right: 0;
 }
-.edge-trigger.history-edge-trigger svg {
-  left: auto;
-  right: 5px;
-}
 .app:has(.settings-control[data-open='true'], .bottom-panel[data-open='true'], .counter-goal-button[aria-expanded='true']) .history-edge-trigger {
   z-index: 7;
-}
-.edge-trigger:focus-visible {
-  outline-offset: -2px;
 }
 .binder-edge-trigger {
   position: absolute;
@@ -525,45 +528,48 @@
   background: transparent;
   z-index: 1;
 }
-.edge-trigger svg,
-.binder-edge-trigger svg {
-  position: absolute;
-  top: var(--sidebar-chevron-y, 50%);
-  transform: translateY(-50%);
-  pointer-events: none;
+/* Keep the edge easy to hit while only drawing the round handle. */
+:is(.edge-trigger, .binder-edge-trigger):focus-visible {
+  outline: none;
 }
-.edge-trigger svg {
-  left: 5px;
-}
-.binder-edge-trigger svg {
-  right: 5px;
-}
-.edge-trigger svg,
-.binder-edge-trigger svg {
-  opacity: .58;
-  color: var(--theme-muted, #777);
-  transition: opacity var(--motion-fast), color var(--motion-fast);
-}
-.edge-trigger:not(:hover) svg,
-.binder-edge-trigger:not(:hover) svg {
-  top: 50%;
-}
-.edge-trigger:hover svg,
-.edge-trigger:focus-visible svg,
-.binder-edge-trigger:hover svg,
-.binder-edge-trigger:focus-visible svg {
-  opacity: 1;
-  color: var(--library-active);
-}
-.binder-edge-trigger:hover {
-  background: transparent;
-}
-.binder-edge-trigger:focus-visible {
+:is(.edge-trigger, .binder-edge-trigger):focus-visible::before {
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-.edge-trigger:focus-visible svg,
-.binder-edge-trigger:focus-visible svg {
+:is(.edge-trigger, .binder-edge-trigger):hover {
+  background: transparent;
+}
+:is(.edge-trigger, .binder-edge-trigger)::before,
+:is(.edge-trigger, .binder-edge-trigger) svg {
+  position: absolute;
+  top: var(--sidebar-chevron-y, 50%);
+  left: 50%;
+  translate: -50% 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+  opacity: 0;
+  color: var(--library-active);
+  transition: opacity var(--motion-fast);
+}
+:is(.edge-trigger, .binder-edge-trigger)::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--library-active) 10%, var(--theme-paper));
+  transform: translateY(-50%) scale(.8);
+  transition: opacity var(--motion-fast), transform var(--motion-standard) var(--motion-ease);
+}
+:is(.edge-trigger, .binder-edge-trigger):focus-visible:not(:hover)::before,
+:is(.edge-trigger, .binder-edge-trigger):focus-visible:not(:hover) svg {
   top: 50%;
+}
+:is(.edge-trigger, .binder-edge-trigger):is(:hover, :focus-visible)::before {
+  transform: translateY(-50%);
+  opacity: 1;
+}
+:is(.edge-trigger, .binder-edge-trigger):is(:hover, :focus-visible) svg {
+  opacity: 1;
 }
 
 @media (max-width: 760px) {
@@ -573,9 +579,6 @@
   .app:not([data-macos-window]) > .window-title {
     inset-inline: 52px 92px;
   }
-  .app:has(.binder-scrim) .app-header .app-wordmark {
-    top: calc(var(--binder-drawer-top) + var(--space-md));
-  }
   .app .path-heading-content {
     max-width: calc(100vw - 184px);
   }
@@ -583,16 +586,7 @@
     min-width: 0;
     flex-basis: 100px;
   }
-  .edge-trigger:not(.history-edge-trigger) {
-    top: var(--window-title-top);
-    bottom: auto;
-    left: var(--space-xs);
-    width: 36px;
-    height: var(--window-control-height);
-  }
-  .app[data-macos-window] .edge-trigger:not(.history-edge-trigger) {
-    top: 42px;
-  }
+  .app:has(.settings-control[data-open='true']) .history-edge-trigger:not(:focus-visible)::before,
   .app:has(.settings-control[data-open='true']) .history-edge-trigger:not(:focus-visible) svg {
     opacity: 0;
   }
@@ -603,43 +597,14 @@
     width: 32px;
     height: 32px;
   }
-  .edge-trigger svg,
+  .binder-edge-trigger::before,
   .binder-edge-trigger svg {
     top: 50%;
-    opacity: 1;
-  }
-  .edge-trigger:not(.history-edge-trigger) svg,
-  .binder-edge-trigger svg {
-    left: 50%;
-    transform: translate(-50%, -50%);
   }
 }
 
-@media (min-width: 761px) {
-  :is(.edge-trigger, .binder-edge-trigger)::before {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 3px;
-    width: 18px;
-    height: 54px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--library-active) 10%, var(--theme-paper));
-    opacity: 0;
-    transform: translateY(-50%) scaleY(.55);
-    transition: opacity var(--motion-fast), transform var(--motion-standard) var(--motion-ease);
-    pointer-events: none;
-  }
-  :is(.edge-trigger, .binder-edge-trigger):hover:not(:focus-visible)::before {
-    top: var(--sidebar-chevron-y, 50%);
-  }
-  :is(.edge-trigger, .binder-edge-trigger):is(:hover, :focus-visible)::before {
-    opacity: 1;
-    transform: translateY(-50%);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .binder-edge-trigger svg { animation: handle-open var(--motion-standard) var(--motion-ease); }
-  }
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .binder-edge-trigger svg { animation: handle-open var(--motion-standard) var(--motion-ease); }
 }
 @keyframes handle-open { from { transform: translateY(-50%) rotate(-180deg); } }
 

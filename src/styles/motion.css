@@ -147,7 +147,7 @@ input:not([type='range']), textarea, select {
 
 @media (prefers-reduced-motion: no-preference) {
   .footnote-reading { animation: note-unfold var(--motion-standard) var(--motion-ease); }
-  .margin-source-item, .floating-vault-card { animation: ariane-fade-in var(--motion-exit) ease-out; }
+  .floating-vault-card { animation: ariane-fade-in var(--motion-exit) ease-out; }
   .motion-presence[data-phase='open'] > .reader.source-reader {
     transform-origin: center right;
     animation: open-reader 260ms var(--motion-ease);
@@ -167,4 +167,22 @@ input:not([type='range']), textarea, select {
 @keyframes note-unfold {
   from { opacity: .2; clip-path: inset(0 0 90% 0); }
   to { opacity: 1; clip-path: inset(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .header-search-results, .palette-command-preview, .path-trigger .path-title-text,
+  .path-notice-extra, .path-notice-actions {
+    animation: settle-text var(--motion-standard) var(--motion-ease);
+  }
+  .path-notice-row[data-tone]::before {
+    animation: ariane-fade-in var(--motion-standard) ease-out;
+    transition: background-color var(--motion-standard);
+  }
+  .header-right {
+    transition: background-color var(--motion-standard), box-shadow var(--motion-standard);
+  }
+  .focus-mode-trigger > svg { animation: settle-text var(--motion-standard) ease-out; }
+  .title-thread { transition: opacity var(--motion-standard), visibility var(--motion-standard); }
+  .app[data-focus='true'] .title-thread { opacity: 0; }
+  @keyframes settle-text { from { opacity: .58; } }
 }

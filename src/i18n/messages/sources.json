@@ -1,4 +1,11 @@
 {
+  "Choisissez une page de 1 à {0}.": ["Choose a page from 1 to {0}.", "Elige una página del 1 al {0}."],
+  "Retour à la lecture": ["Back to reading", "Volver a la lectura"],
+  "Aller à la page": ["Go to page", "Ir a la página"],
+  "Rétablir le zoom à 100 %": ["Reset zoom to 100%", "Restablecer el zoom al 100 %"],
+  "Effacer la sélection": ["Clear selection", "Borrar selección"],
+  "Rechercher une annotation": ["Find an annotation", "Buscar una anotación"],
+  "Modifier l’annotation": ["Edit annotation", "Editar anotación"],
   "via {0}": [
     "via {0}",
     "a través de {0}"

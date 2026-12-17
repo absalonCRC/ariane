@@ -16,6 +16,8 @@
   --theme-search-strong: #efd096;
   --theme-raised: #fffefa;
   --shadow-ink: 52 43 27;
+  --extension-shadow: drop-shadow(0 1px 2px rgb(var(--shadow-ink) / 8%))
+    drop-shadow(0 8px 14px rgb(var(--shadow-ink) / 12%));
   --control-shadow: inset 0 0 0 1px rgb(var(--shadow-ink) / 9%),
     0 1px 2px rgb(var(--shadow-ink) / 6%);
   --panel-shadow: 0 0 0 1px rgb(var(--shadow-ink) / 7%),
@@ -50,6 +52,7 @@
   --theme-accent: #e4a37c;
   --theme-raised: #303437;
   --shadow-ink: 4 8 10;
+  --extension-shadow: drop-shadow(0 8px 16px rgb(var(--shadow-ink) / 35%));
   --control-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%),
     0 1px 3px rgb(var(--shadow-ink) / 20%);
   --panel-shadow: 0 0 0 1px rgb(255 255 255 / 9%), 0 12px 32px rgb(var(--shadow-ink) / 35%);

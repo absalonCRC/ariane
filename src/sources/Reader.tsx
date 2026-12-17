@@ -3,8 +3,8 @@ import { usePanelFocus } from '../components/usePanelFocus';
 import { SourceOccurrences } from './SourceOccurrences';
 import type { SourceOccurrence } from './occurrences';
 import type { Section } from '../contracts/project';
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BookOpen, X, ArrowUpLeft, ListTree } from 'lucide-react';
 import { ProgressiveMarkdown } from './ProgressiveMarkdown';
 import { sourceFields } from './sourceFields';
 import type { Source } from '../contracts/sources';
@@ -57,6 +57,25 @@ export function Reader({
   const openMenu = useContextMenu();
   const panel = useRef<HTMLElement>(null);
   usePanelFocus(panel, true);
+  const [returnTop, setReturnTop] = useState<number>();
+  const jump = useRef<HTMLButtonElement>(null);
+  const prose = useRef<HTMLDivElement>(null);
+  const occurrences = useRef<HTMLDetailsElement>(null);
+  function toggleOccurrences() {
+    const reader = panel.current;
+    const block = occurrences.current;
+    if (!reader || !block) return;
+    if (returnTop !== undefined) {
+      reader.scrollTop = returnTop;
+      setReturnTop(undefined);
+      jump.current?.focus({ preventScroll: true });
+    } else {
+      setReturnTop(reader.scrollTop);
+      block.open = true;
+      block.querySelector('summary')?.focus({ preventScroll: true });
+      block.scrollIntoView({ block: 'start' });
+    }
+  }
   const fields = sourceFields(s).filter(
     ([key]) => !s.enrichment?.fields.some((f) => f.field === key && f.status === 'derived'),
   );
@@ -67,7 +86,8 @@ export function Reader({
   const binary = s.kind === 'PDF' || s.kind === 'Image';
   useLayoutEffect(() => {
     const reader = panel.current;
-    if (!reader || binary || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (!reader || binary || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      return;
     // Presence retains the originating card during its exit. Reveal the reader
     // from their intersection, without transforming the text or its scrollport.
     const card = reader.closest('.app')?.querySelector<HTMLElement>('.source-card[data-source-id]');
@@ -75,18 +95,22 @@ export function Reader({
     const start = card.getBoundingClientRect();
     const end = reader.getBoundingClientRect();
     const inset = [
-      Math.max(0, start.top - end.top), Math.max(0, end.right - start.right),
-      Math.max(0, end.bottom - start.bottom), Math.max(0, start.left - end.left),
+      Math.max(0, start.top - end.top),
+      Math.max(0, end.right - start.right),
+      Math.max(0, end.bottom - start.bottom),
+      Math.max(0, start.left - end.left),
     ];
     if (inset[0] + inset[2] >= end.height || inset[1] + inset[3] >= end.width) return;
     reader.style.setProperty('--reader-origin', inset.map((n) => n + 'px').join(' '));
-    return () => { reader.style.removeProperty('--reader-origin'); };
+    return () => {
+      reader.style.removeProperty('--reader-origin');
+    };
   }, [binary, s.id]);
   return (
     <aside
       ref={panel}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing && !event.defaultPrevented) {
           event.preventDefault();
           event.stopPropagation();
           onClose();
@@ -102,9 +126,19 @@ export function Reader({
     >
       <div className="panel-top">
         <span>
-          {!binary && <BookOpen size={15} aria-hidden="true" />}
+          <BookOpen size={15} aria-hidden="true" />
           {t('Source complète')}
         </span>
+        {onOccurrence && (
+          <button className="reader-jump" ref={jump} onClick={toggleOccurrences}>
+            {returnTop === undefined ? (
+              <ListTree size={15} aria-hidden="true" />
+            ) : (
+              <ArrowUpLeft size={15} aria-hidden="true" />
+            )}
+            {returnTop === undefined ? t('Dans le manuscrit') : t('Retour à la lecture')}
+          </button>
+        )}
         <button className="icon-button" aria-label={t('Fermer la source')} onClick={onClose}>
           <X size={16} />
         </button>
@@ -130,8 +164,21 @@ export function Reader({
             onLink={onDocumentSelect}
           />
         ) : (
-          <div className="read-prose">
-            <ProgressiveMarkdown text={s.text} excerpt={s.selectedExcerpt} title={s.title} />
+          <div className="read-prose" ref={prose}>
+            <ProgressiveMarkdown
+              text={s.text}
+              excerpt={s.selectedExcerpt}
+              title={s.title}
+              onTurnPage={() => {
+                const reader = panel.current;
+                const header = reader?.querySelector('.panel-top');
+                if (!reader || !header || !prose.current) return;
+                const delta =
+                  prose.current.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+                if (delta < 0) reader.scrollTop += delta;
+                setReturnTop(undefined);
+              }}
+            />
           </div>
         )}
         {fields.length > 0 && (
@@ -152,6 +199,7 @@ export function Reader({
         )}
         {onOccurrence && (
           <SourceOccurrences
+            detailsRef={occurrences}
             source={s}
             sections={sections}
             contentVersion={contentVersion}

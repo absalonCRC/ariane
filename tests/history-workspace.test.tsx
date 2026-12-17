@@ -368,3 +368,33 @@ it('refreshes an open history when a new automatic version is created, without c
   expect(host.querySelector('.version-session .version-timeline-title')?.textContent).toContain(scene.title);
   expect(host.querySelector('.version-session .version-timeline-title time')?.textContent).toMatch(/:\d{2}:44/);
 });
+
+it('identifie la portée restaurée, revient à la comparaison avec Échap et conserve le choix après erreur', async () => {
+  const scoped = { ...version, scope: 'a' };
+  request.mockImplementation(async (cmd: string) => {
+    if (cmd === 'versions') return [scoped];
+    if (cmd === 'version') return scoped;
+    if (cmd === 'restore') throw new Error('Dossier indisponible');
+    return undefined;
+  });
+  await render();
+  await act(async () => button('Restaurer cette version').click());
+  const pane = () => host.querySelector('.history-confirm');
+  expect(pane()?.textContent).toContain('Le quai');
+  expect(pane()?.textContent).toContain('Premier jet');
+  await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+  expect(pane()).toBeNull();
+  expect(close).not.toHaveBeenCalled();
+  await act(async () => button('Restaurer cette version').click());
+  await act(async () => button('Confirmer la restauration').click());
+  expect(pane()?.querySelector('[role=alert]')?.textContent).toContain('Dossier indisponible');
+  expect(restore).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  const select = host.querySelector<HTMLSelectElement>('[aria-label="Version de référence"]')!;
+  await act(async () => {
+    select.value = 'current';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(pane()).toBeNull();
+  expect(button('Restaurer cette version').disabled).toBe(true);
+});

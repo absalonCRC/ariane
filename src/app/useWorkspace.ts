@@ -16,7 +16,7 @@ import type { PanelOrigin } from '../components/useSharedPanel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { request, native } from '../platform/client';
 import type { Annotation, DocumentAnchor } from '../contracts/annotations';
-import type { AnnotationTarget } from '../project/annotations';
+import type { AnnotationDraft, AnnotationTarget } from '../project/annotations';
 import type { Project, Section } from '../contracts/project';
 import type { DocumentPosition } from '../contracts/writingSession';
 import type { Source } from '../contracts/sources';
@@ -35,11 +35,11 @@ import { usePassageSuggestions } from '../enrichment/usePassageSuggestions';
 import { marginGroups } from '../sources/marginGroups';
 export function useWorkspace(beforeLeave?: () => Promise<void>) {
   useLocale();
-  const exportJob = useExport();
   const appearance = useTheme();
   const [error, setError] = useState('');
   const fail = useCallback((e: unknown) => setError(String(e)), []);
   const doc = useProject(fail);
+  const exportJob = useExport(doc.ref, doc.generation);
   const writingActivity = useWritingActivity(fail);
   function recordWritingEdit(delta: number, sectionIds: Set<string>) {
     writingActivity.record(delta);
@@ -62,6 +62,8 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   }
   const activity = useNoteActivity(doc.project?.path);
   const [annotationsOpen, setAnnotationsOpen] = useState(false);
+  const annotationDrafts = useMemo(() => new Map<string, AnnotationDraft>(),
+    [doc.project?.path, doc.project?.activeBranch, doc.session]);
   const [annotationTarget, setAnnotationTarget] = useState<AnnotationTarget | null>(null);
   const [splitPreview, setSplitPreview] = useState<
     (SceneSplitPreview & { active: string | null; continuous: boolean }) | null
@@ -132,7 +134,6 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
       setPalette(null);
     } else setSurface(value);
   }, []);
-  useEffect(() => setHistoryMode(false), [doc.project?.path]);
   const [searchQuery, setSearchQuery] = useState('');
   const [initialSearch, setInitialSearch] = useState('');
   const searching = palette === 'text' && !!searchQuery.trim();
@@ -152,7 +153,6 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     }
   }, [setPalette, writingOnly]);
   const [progress, setProgress] = useState<IndexProgress | null>(null);
-  const [groupOpen, setGroupOpen] = useState<string | number | null>(null);
   const [sourceVersion, setSourceVersion] = useState(0);
   const [enrichmentVersion, setEnrichmentVersion] = useState(0);
   const refreshEnrichment = useCallback(() => setEnrichmentVersion((v) => v + 1), []);
@@ -225,6 +225,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   const activate = useCallback(
     (p: Project) => {
       binderBeforeFocus.current = null;
+      if (doc.ref.current?.path !== p.path) setHistoryMode(false);
       doc.activate(p);
       selectionRequest.current++;
       cursor.current = p.settings.cursor ?? 0;
@@ -255,7 +256,6 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
         }).catch(() => { if (current()) doc.stageSettings({ documentPosition: null }); });
       }
       setSearch(p.settings.searchText || null);
-      if (p.settings.binderOpen !== undefined) setBinder(!p.settings.immersiveFocus && p.settings.binderOpen);
       setRecovery(p.recovered);
       setError(p.conflicts?.length ? 'EXTERNAL:' + p.conflicts[0] : '');
       setNewProject(false);
@@ -287,17 +287,19 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     fail,
   );
   const p = doc.project;
-  // Only an explicit creation starts the writer in the new, empty scene.
-  const createdPath = useRef<string | null>(null);
+  // Consume the intent after the new CodeMirror view has mounted, without taking focus from a control.
+  const writingTarget = useRef<{ path: string; section?: string } | null>(null);
   function openCreatedProject(project: Project) {
-    createdPath.current = project.path;
+    writingTarget.current = { path: project.path };
+    setSurface('none');
     activate(project);
   }
   useEffect(() => {
-    const created = createdPath.current;
-    createdPath.current = null;
-    if (created === p?.path && document.activeElement === document.body) editor.current?.focus();
-  }, [p?.path]);
+    const target = writingTarget.current;
+    writingTarget.current = null;
+    if (target && target.path === p?.path && (!target.section || target.section === doc.settings.active)
+      && document.activeElement === document.body) editor.current?.focus();
+  }, [p?.path, doc.settings.active, doc.settings.continuous]);
   useEffect(() => {
     if (!p || doc.ref.current?.path !== p.path) return;
     const text = palette === 'text' ? searchQuery : '';
@@ -387,7 +389,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     };
   }, [p?.path, sourceVersion, enrichmentVersion, doc.settings.enrichment]);
   const select = useCallback(
-    async (id: string, continuous = false, preserveSource = false) => {
+    async (id: string, continuous = false, origin?: 'source' | 'palette') => {
       if (libraryLock.current) return false;
       try {
         const selection = ++selectionRequest.current;
@@ -395,10 +397,13 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
         await doc.checkpoint();
         await memorySessionSaver.current();
         if (selection !== selectionRequest.current || !owner || doc.ref.current?.path !== owner || !doc.ref.current.sections.some(s => s.id === id)) return false;
+        const current = doc.settingsRef.current;
+        if (origin === 'palette' && (current.active !== id || !!current.continuous !== continuous))
+          writingTarget.current = { path: owner, section: id };
         doc.configure({ active: id, continuous, cursor: 0, writingPosition: null, manuscriptScroll: undefined });
         serial.current++;
-        if (!preserveSource) setCard(null);
-        if (!preserveSource) setReader(null);
+        if (origin !== 'source') setCard(null);
+        if (origin !== 'source') setReader(null);
         setRevealInBinder((v) => v + 1);
         return true;
       } catch {
@@ -414,7 +419,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     position?: { offset: number; cursor: number },
   ) {
     setHistoryMode(false);
-    if (!(await select(section, false, true))) return;
+    if (!(await select(section, false, 'source'))) return;
     setPendingPassage({ section, node, quote, position });
   }
   useEffect(() => {
@@ -435,7 +440,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   );
   async function locateSourceMatch(hit: ManuscriptLocation, matched: string, marker?: 'source') {
     setHistoryMode(false);
-    if (!(await select(hit.section, false, true))) return;
+    if (!(await select(hit.section, false, 'source'))) return;
     if (card) {
       setReader(card.source);
       setCard(null);
@@ -496,17 +501,13 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     };
   }, [doc.flush, doc.checkpoint, doc.status]);
   const {
-    openProject,
-    manuscriptOperation,
-    operate,
-    startCreation,
-    createPage,
-    add,
-    move,
-    update,
-    apply,
+    openProject, prepareProjectChange, manuscriptOperation, operate, startCreation, createPage, add, move, update, apply,
   } = createProjectOperations({
     projectSwitch,
+    onSceneCreated: (section) => {
+      if (p) writingTarget.current = { path: p.path, section };
+      if (isWorkspaceNarrow()) setBinder(false);
+    },
     beforeSwitch: async () => {
       await beforeLeave?.();
       await activity.flush();
@@ -652,7 +653,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     if (!forceMargin && !annotationsOpen && editor.current?.annotateSelection?.()) return;
     const passage = editor.current?.passage();
     const section = doc.ref.current?.sections.find((s) => s.id === passage?.section);
-    setAnnotationTarget(passage?.text && section ? { ...passage, original: section.text } : null);
+    setAnnotationTarget(passage?.text && section ? { ...passage, original: section.text, requestId: crypto.randomUUID() } : null);
     setAnnotationsOpen(true);
     setCard(null);
     setReader(null);
@@ -674,8 +675,8 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
   }
 
   const groups = useMemo(
-    () => marginGroups(viewport, passageSources, groupOpen),
-    [passageSources, viewport, groupOpen],
+    () => marginGroups(viewport, passageSources),
+    [passageSources, viewport],
   );
   return {
     writingActivity,
@@ -693,6 +694,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     locateSourceMatch,
     operate,
     annotationsOpen,
+    annotationDrafts,
     setAnnotationsOpen,
     annotationTarget,
     linkDocument,
@@ -710,6 +712,7 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     confirmSplitPreview,
     manuscriptOperation,
     prepareManuscript,
+    prepareProjectChange,
     openProject,
     enrichmentError,
     refreshEnrichment,
@@ -746,8 +749,6 @@ export function useWorkspace(beforeLeave?: () => Promise<void>) {
     setSearch,
     progress,
     setProgress,
-    groupOpen,
-    setGroupOpen,
     setSourceVersion,
     sourceVersion,
     enrichmentVersion,

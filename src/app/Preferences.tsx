@@ -2,6 +2,7 @@ import {
   ArchiveRestore, BookOpen, DatabaseBackup, Feather, Folder, GitBranch, Keyboard,
   Monitor, PackageOpen, Share, Tags,
 } from 'lucide-react';
+import { navigateOptions } from '../components/buttonNavigation';
 import { WritingGoals } from '../components/WritingGoals';
 import { useRuntimeModels } from './runtimeModels';
 import { RuntimeModuleSettings } from './RuntimeModuleSettings';
@@ -47,6 +48,7 @@ export function Preferences({
   theme,
   onTheme,
   project,
+  externalChanges,
   sources,
   onExport,
   onHistory,
@@ -62,6 +64,7 @@ export function Preferences({
   theme: Theme;
   onTheme: (value: Theme) => void;
   project: Project;
+  externalChanges?: ReactNode;
   sources: ReactNode;
   onExport: () => void;
   onHistory: () => void;
@@ -80,6 +83,20 @@ export function Preferences({
   });
   const mixedScope = page === 'appearance' || (native && (page === 'writing' || page === 'project'));
   const texts = page === 'project' ? project.sections.filter((s) => s.kind === 'scene' && !s.trashed) : [];
+  const projectTab = useRef<HTMLButtonElement>(null);
+  const pending = project.conflicts?.length ?? 0;
+  const priorPending = useRef(pending);
+  useEffect(() => {
+    const resolved = pending < priorPending.current;
+    priorPending.current = pending;
+    if (!resolved || page !== 'project') return;
+    const active = document.activeElement;
+    if (active !== document.body && active !== projectTab.current?.closest('.workspace-screen')) return;
+    // The trigger of the comparison no longer exists once its scene is resolved.
+    const next = projectTab.current?.closest('.settings-workspace')
+      ?.querySelector<HTMLButtonElement>('.mirror-open');
+    (next ?? projectTab.current)?.focus({ preventScroll: true });
+  }, [page, pending]);
   const detach = useRef<() => void>(undefined);
   const rememberPage = useCallback((inner: HTMLDivElement | null) => {
     detach.current?.();
@@ -89,9 +106,12 @@ export function Preferences({
     const prior = locations.get(project.path);
     const location = prior?.page === page ? prior : { page, inner: 0, outer: 0 };
     locations.set(project.path, location);
+    const savedControl = location.control;
     const frame = requestAnimationFrame(() => {
-      if (location.control) {
-        const target = Array.from(inner.querySelectorAll<HTMLElement>(controls)).find(el => controlKey(el) === location.control);
+      // During the first frame a user can already move to a new control.
+      const active = document.activeElement;
+      if (savedControl && location.control === savedControl && (active === document.body || active === outer)) {
+        const target = Array.from(inner.querySelectorAll<HTMLElement>(controls)).find(el => controlKey(el) === savedControl);
         (target ?? outer?.querySelector<HTMLElement>('nav [aria-current="page"]'))?.focus({ preventScroll: true });
       }
       inner.scrollTop = location.inner;
@@ -109,13 +129,14 @@ export function Preferences({
       outer?.removeEventListener('scroll', scroll, true);
     };
   }, [project.path, page]);
-  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupAction, setBackupAction] = useState<'backup' | 'restore'>();
+  const backupBusy = !!backupAction;
   const [backupResult, setBackupResult] = useState('');
   const restoreAbort = useRef<AbortController | null>(null);
   useEffect(() => () => restoreAbort.current?.abort(), []);
   const backup = async (restore: boolean) => {
     if (backupBusy) return;
-    setBackupBusy(true);
+    setBackupAction(restore ? 'restore' : 'backup');
     setBackupResult('');
     try {
       const path = restore
@@ -137,12 +158,12 @@ export function Preferences({
     } catch (error) {
       onError(error);
     } finally {
-      setBackupBusy(false);
+      setBackupAction(undefined);
     }
   };
   const backupCaptures = async (restore: boolean) => {
     if (backupBusy) return;
-    setBackupBusy(true);
+    setBackupAction(restore ? 'restore' : 'backup');
     setBackupResult('');
     const operation = new AbortController();
     restoreAbort.current = operation;
@@ -195,7 +216,7 @@ export function Preferences({
       if (!operation.signal.aborted) onError(error);
     } finally {
       restoreAbort.current = null;
-      setBackupBusy(false);
+      setBackupAction(undefined);
     }
   };
   return (
@@ -208,10 +229,18 @@ export function Preferences({
       capsuleTrail={[t(pages.find(([id]) => id === page)![1])]}
     >
       <div className="settings-workspace">
-        <nav aria-label={t('Catégories de paramètres')}>
+        <nav
+          aria-label={t('Catégories de paramètres')}
+          onKeyDown={(event) => {
+            const items = Array.from(event.currentTarget.querySelectorAll('button'));
+            const columns = items.findIndex((item) => item.offsetTop > items[0].offsetTop);
+            navigateOptions(event, columns > 0 ? columns : 1);
+          }}
+        >
           {pages.map(([id, label, Icon]) => (
             <button
               key={id}
+              ref={id === 'project' ? projectTab : undefined}
               aria-current={page === id ? 'page' : undefined}
               disabled={backupBusy}
               onClick={() => { setSampleFont(null); setPage(id); }}
@@ -452,6 +481,13 @@ export function Preferences({
                       })}
                     </dd>
                   </dl>
+                  {externalChanges && (
+                    <section className="backup-group" inert={backupBusy}>
+                      <h3>{t('Fichiers modifiés ailleurs')}</h3>
+                      <p>{t('Ouvrez une scène pour comparer les textes avant de choisir celui à conserver.')}</p>
+                      <div className="mirror-list">{externalChanges}</div>
+                    </section>
+                  )}
                 </section>
                 <section className="settings-group">
                   <h3>{t('Enregistrement')}</h3>
@@ -461,34 +497,43 @@ export function Preferences({
                     )}
                   </p>
                   <div className="settings-actions">
-                    <button onClick={onHistory}><GitBranch size={15} aria-hidden="true" />{t('Ouvrir les versions')}</button>
-                    {onTags && <button onClick={onTags}><Tags size={15} aria-hidden="true" />{t('Gérer les smart-tags')}</button>}
-                    <button onClick={onExport}><Share size={15} aria-hidden="true" />{t('Exporter le manuscrit')}</button>
+                    <button disabled={backupBusy} onClick={onHistory}><GitBranch size={15} aria-hidden="true" />{t('Ouvrir les versions')}</button>
+                    {onTags && <button disabled={backupBusy} onClick={onTags}><Tags size={15} aria-hidden="true" />{t('Gérer les smart-tags')}</button>}
+                    <button disabled={backupBusy} onClick={onExport}><Share size={15} aria-hidden="true" />{t('Exporter le manuscrit')}</button>
                   </div>
                   {native && (
                     <>
-                      <div className="settings-actions backup-actions">
-                        <button disabled={backupBusy} onClick={() => void backup(false)}>
-                          <DatabaseBackup size={15} aria-hidden="true" />
-                          {t('Sauvegarder le projet')}
-                        </button>
-                        <button disabled={backupBusy} onClick={() => void backup(true)}>
-                          <ArchiveRestore size={15} aria-hidden="true" />
-                          {t('Restaurer une copie du projet')}
-                        </button>
-                        <button disabled={backupBusy} onClick={() => void backupCaptures(false)}>
-                          <DatabaseBackup size={15} aria-hidden="true" />
-                          {t('Sauvegarder les captures')}
-                        </button>
-                        <button disabled={backupBusy} onClick={() => void backupCaptures(true)}>
-                          <ArchiveRestore size={15} aria-hidden="true" />
-                          {t('Restaurer les captures')}
-                        </button>
-                      </div>
-                      <p className="settings-description">
-                        {t('La sauvegarde comprend les captures et leurs réglages. Sauvegardez vos projets séparément.')}
-                      </p>
-                      {backupResult && <p role="status">{backupResult}</p>}
+                      <section className="backup-group">
+                        <h3>{t('Sauvegarde du projet')}</h3>
+                        <p>{t('La restauration crée un nouveau dossier. Le projet ouvert reste intact et les vaults externes restent à leur emplacement.')}</p>
+                        <div className="settings-actions">
+                          <button disabled={backupBusy} onClick={() => void backup(false)}>
+                            <DatabaseBackup size={15} aria-hidden="true" />
+                            {t('Sauvegarder le projet')}
+                          </button>
+                          <button disabled={backupBusy} onClick={() => void backup(true)}>
+                            <ArchiveRestore size={15} aria-hidden="true" />
+                            {t('Restaurer une copie du projet')}
+                          </button>
+                        </div>
+                        {backupResult && <p className="backup-result" role="status">{backupResult}</p>}
+                      </section>
+                      <section className="backup-group">
+                        <h3>{t('Captures de tous les projets')}</h3>
+                        <p>{t('La restauration fusionne les captures. En cas de conflit, les deux textes sont conservés.')}</p>
+                        <div className="settings-actions">
+                          <button disabled={backupBusy} onClick={() => void backupCaptures(false)}>
+                            <DatabaseBackup size={15} aria-hidden="true" />
+                            {t('Sauvegarder les captures')}
+                          </button>
+                          <button disabled={backupBusy} onClick={() => void backupCaptures(true)}>
+                            <ArchiveRestore size={15} aria-hidden="true" />
+                            {t('Restaurer les captures')}
+                          </button>
+                        </div>
+                      </section>
+                      {backupBusy && <p role="status">{t(backupAction === 'restore'
+                        ? 'Restauration en cours…' : 'Sauvegarde en cours…')}</p>}
                     </>
                   )}
                   <h3>{t('Confidentialité')}</h3>

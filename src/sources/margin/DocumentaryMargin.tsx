@@ -3,23 +3,14 @@ import type { OpenMenu } from '../../components/ContextMenu';
 import type { Surface } from '../../app/workspace/types';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { plainExcerpt } from '../../enrichment/excerpts';
-import { entityTint } from '../../enrichment/entityTypes';
+import { SourceStack } from './SourceStack';
 import { t } from '../../i18n';
 import { panelOrigin } from '../../components/useSharedPanel';
-import { Plus, Pin, PinOff } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { Source } from '../../contracts/sources';
-import { sourceContext, sourceExcerpt } from '../contextMenu';
+import { sourceContext } from '../contextMenu';
 import type { Settings } from '../../contracts/settings';
 import type { MarginGroup, marginLayout } from '../marginLayout';
-function previewText(source: Source) {
-  const description = source.fields?.Description ?? source.fields?.description;
-  return plainExcerpt(
-    typeof description === 'string' && description.trim() ? description : sourceExcerpt(source),
-    180,
-  );
-}
-
 interface Props {
   setGroupHeights: Dispatch<SetStateAction<Map<string, number>>>;
   setRailScroll: Dispatch<SetStateAction<number>>;
@@ -32,18 +23,14 @@ interface Props {
   railWidth: number;
   railGroups: ReturnType<typeof marginLayout>;
   colors: Settings['entityColors'];
-  cardPresence: {
-    value: { source: Source; top: number; origin?: PanelOrigin; groupId?: string } | null;
-    exiting: boolean;
-  };
-  expandedHeight: number;
   openMenu: OpenMenu;
   read: (s: Source) => Promise<void>;
   cite: (s: Source, text: string) => Promise<void>;
   card: { source: Source; top: number; origin?: PanelOrigin; groupId?: string } | null;
   setSurface: (value: Surface) => void;
-  setCard: Dispatch<SetStateAction<{ source: Source; top: number; origin?: PanelOrigin; groupId?: string } | null>>;
-  associated: Set<string>;
+  setCard: Dispatch<
+    SetStateAction<{ source: Source; top: number; origin?: PanelOrigin; groupId?: string } | null>
+  >;
   pinIds: ReadonlySet<string>;
   marginPins: {
     sources: Source[];
@@ -52,7 +39,6 @@ interface Props {
     pin: (source: Source) => Promise<boolean>;
     remove: (id: string) => Promise<boolean>;
   };
-  setGroupOpen: Dispatch<SetStateAction<string | number | null>>;
   hasSuggestion: boolean;
   contextTop: number | null;
   railScroll: number;
@@ -74,18 +60,14 @@ export function DocumentaryMargin({
   railWidth,
   railGroups,
   colors,
-  cardPresence,
-  expandedHeight,
   openMenu,
   read,
   cite,
   card,
   setSurface,
   setCard,
-  associated,
   pinIds,
   marginPins,
-  setGroupOpen,
   hasSuggestion,
   contextTop,
   railScroll,
@@ -95,6 +77,18 @@ export function DocumentaryMargin({
 }: Props) {
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
   const rail = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<{ group: string | number; source: string } | null>(null);
+  const blocked = !!card || annotations.editing || sourcePresence.exiting;
+  useEffect(() => {
+    if (
+      active &&
+      (blocked ||
+        !railGroups.some(
+          (g) => g.id === active.group && g.sources.some((s) => s.id === active.source),
+        ))
+    )
+      setActive(null);
+  }, [active, blocked, railGroups]);
   const previewGroup = railGroups.find((group) => group.previewSource);
   const previewKey = previewGroup && `${previewGroup.id}:${previewGroup.previewSource}`;
   useLayoutEffect(() => {
@@ -110,8 +104,7 @@ export function DocumentaryMargin({
   const annotationsAvailable = annotations.rows.length > 0;
   const exitMargin = sourcePresence.exiting && !annotationsAvailable;
   useEffect(() => () => onHighlight('', []), [onHighlight]);
-  // The preview wraps at the actual rail width. Keep subsequent passage groups
-  // clear even when a pinned action, keyboard focus or a wider excerpt opens it.
+  // Only measure resting anchors and annotations, never the floating preview.
   const measureGroup = useCallback(
     (element: HTMLDivElement | null) => {
       if (!element || typeof ResizeObserver === 'undefined') return;
@@ -141,12 +134,19 @@ export function DocumentaryMargin({
       className="source-margin"
       aria-label={t('Sources dans la marge')}
       onScroll={(event) => setRailScroll(event.currentTarget.scrollTop)}
-      onPointerMove={annotationsAvailable && !annotations.editing ? (event) => {
-        const row = annotations.rows.find((item, index) =>
-          item.top <= event.clientY &&
-          event.clientY < Math.min(item.top + 26, annotations.rows[index + 1]?.top ?? Infinity));
-        setHoveredRow(row?.id ?? null);
-      } : undefined}
+      onPointerMove={
+        annotationsAvailable && !annotations.editing
+          ? (event) => {
+              const row = annotations.rows.find(
+                (item, index) =>
+                  item.top <= event.clientY &&
+                  event.clientY <
+                    Math.min(item.top + 26, annotations.rows[index + 1]?.top ?? Infinity),
+              );
+              setHoveredRow(row?.id ?? null);
+            }
+          : undefined
+      }
       onPointerLeave={() => setHoveredRow(null)}
       data-phase={exitMargin ? 'exit' : 'open'}
       inert={exitMargin}
@@ -182,108 +182,53 @@ export function DocumentaryMargin({
           className="source-group"
           ref={measureGroup}
           data-anchor-line={g.id}
-          data-expanded={g.open}
-          data-phase={g.sources.length && sourcePresence.exiting && annotationsAvailable ? 'exit' : undefined}
+          data-phase={
+            g.sources.length && sourcePresence.exiting && annotationsAvailable ? 'exit' : undefined
+          }
           inert={g.sources.length > 0 && sourcePresence.exiting}
           key={g.id}
           style={{ top: g.top - (workspaceMarginBounds?.top ?? 0) }}
         >
           {annotations.slots.get(String(g.id))?.content}
-          {g.visible.map((s) => {
-            const excerpt = previewText(s);
-            const terms = [s.title, ...(s.aliases ?? []), ...(s.score === 100 && s.matched ? [s.matched] : [])];
-            const pinned = pinIds.has(s.id);
-            const via = !pinned && !associated.has(s.id) && s.score !== 100 && s.via;
-            return (
-              <div
-                key={s.id}
-                className="margin-source-item"
-                data-pinned={pinned}
-                data-entity-preview={s.id === g.previewSource || undefined}
-              >
-                <button
-                  className="source-label margin-mention entity-tinted"
-                  style={{
-                    ...entityTint(s.kind, colors),
-                    ...(cardPresence.value?.source.id === s.id &&
-                    (!cardPresence.value.groupId || cardPresence.value.groupId === String(g.id))
-                      ? { height: expandedHeight, minHeight: expandedHeight }
-                      : {}),
-                  }}
-                  key={s.id}
-                  onPointerEnter={() => onHighlight(String(g.id), terms)}
-                  onPointerLeave={(event) => {
-                    if (!event.currentTarget.matches(':focus-visible')) onHighlight(String(g.id), []);
-                  }}
-                  onFocus={(event) => {
-                    if (event.currentTarget.matches(':focus-visible')) onHighlight(String(g.id), terms);
-                  }}
-                  onBlur={() => onHighlight(String(g.id), [])}
-                  onContextMenu={(event) =>
-                    openMenu(
-                      event,
-                      sourceContext(s, {
-                        onRead: () => read(s),
-                        onCite: (quote) => cite(s, quote),
-                      }),
-                    )
-                  }
-                  data-expanded={card?.source.id === s.id && (!card.groupId || card.groupId === String(g.id))}
-                  onClick={(event) => {
-                    setSurface('none');
-                    setCard({
-                      source: s,
-                      top: g.top,
-                      groupId: String(g.id),
-                      origin: panelOrigin(event.currentTarget, s.title),
-                    });
-                  }}
-                >
-                  <span>{s.title}</span>
-                  <small>
-                    {t(s.kind)}
-                    <span className={via ? undefined : 'suggestion-reason'}>
-                      {' · '}
-                      {via ? t('via {0}', { 0: via }) : pinned
-                        ? t('Ajoutée à la marge')
-                        : associated.has(s.id)
-                          ? t('associée à cette section')
-                          : s.score === 100
-                            ? t('mention détectée')
-                            : s.score === 80 || s.score === 40
-                              ? t('lien entre sources')
-                              : 'suggestion'}
-                    </span>
-                  </small>
-                  {excerpt && <span className="suggestion-excerpt">{excerpt}</span>}
-                </button>
-                {pinned && (
-                  <button
-                    className="margin-unpin icon-button"
-                    disabled={marginPins.busy}
-                    aria-label={t('Retirer {0} de la marge', { 0: s.title })}
-                    onClick={() => void marginPins.remove(s.id)}
-                  >
-                    <Pin size={12} aria-hidden="true" />
-                    <PinOff size={12} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          {g.hasToggle && (
-            <button
-              className="more-sources"
-              aria-expanded={g.open}
-              aria-label={
-                g.open
-                  ? t('Réduire les sources')
-                  : t('Afficher les {0} autres sources', { 0: g.hidden })
+          {g.sources.length > 0 && (
+            <SourceStack
+              group={g}
+              above={g.top - (workspaceMarginBounds?.top ?? 0) - railScroll}
+              below={(workspaceMarginBounds?.bottom ?? 0) - g.top - g.height + railScroll}
+              colors={colors}
+              pinIds={pinIds}
+              busy={marginPins.busy}
+              blocked={blocked}
+              selection={active?.group === g.id ? active.source : null}
+              select={(source) =>
+                setActive((previous) => {
+                  if (!source) return previous?.group === g.id ? null : previous;
+                  return previous?.group === g.id && previous.source === source
+                    ? previous
+                    : { group: g.id, source };
+                })
               }
-              onClick={() => setGroupOpen(g.open ? null : g.id)}
-            >
-              {g.open ? t('Réduire') : '+' + g.hidden}
-            </button>
+              onRemove={(id) => void marginPins.remove(id)}
+              onHighlight={onHighlight}
+              onRead={(source, anchor) => {
+                setSurface('none');
+                setCard({
+                  source,
+                  top: g.top,
+                  groupId: String(g.id),
+                  origin: panelOrigin(anchor, source.title),
+                });
+              }}
+              onMenu={(event, source) =>
+                openMenu(
+                  event,
+                  sourceContext(source, {
+                    onRead: () => read(source),
+                    onCite: (quote) => cite(source, quote),
+                  }),
+                )
+              }
+            />
           )}
         </div>
       ))}

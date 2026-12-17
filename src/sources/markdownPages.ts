@@ -31,8 +31,20 @@ export function markdownPages(text: string): MarkdownPages {
   const pages: MarkdownPage[] = [];
   let from = 0,
     to = 0;
-  for (const node of tree.children) {
+  for (const [index, node] of tree.children.entries()) {
     const end = node.position!.end.offset!;
+    // Keep a heading with its first block if the pair fits on a fresh page.
+    const next = tree.children[index + 1]?.position?.end.offset;
+    if (
+      node.type === 'heading' &&
+      next !== undefined &&
+      to > from &&
+      next - from > PAGE_SIZE &&
+      next - to <= PAGE_SIZE
+    ) {
+      pages.push({ from, to });
+      from = to;
+    }
     if (end - from <= PAGE_SIZE) {
       to = end;
       continue;
@@ -48,6 +60,10 @@ export function markdownPages(text: string): MarkdownPages {
     }
     to = end;
   }
-  if (text.length > from) pages.push({ from, to: text.length });
+  if (text.length - from > PAGE_SIZE) {
+    if (to > from) pages.push({ from, to });
+    for (const page of plainPages(text.slice(to)).pages)
+      pages.push({ ...page, from: to + page.from, to: to + page.to });
+  } else if (text.length > from) pages.push({ from, to: text.length });
   return { pages, definitions };
 }

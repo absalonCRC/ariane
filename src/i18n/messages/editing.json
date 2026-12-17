@@ -11,6 +11,7 @@
   "Objectif de scène": ["Scene goal", "Objetivo de la escena"],
   "Objectif de séance": ["Session goal", "Objetivo de la sesión"],
   "Objectif atteint": ["Goal reached", "Objetivo alcanzado"],
+  "Encore {0}": ["{0} to go", "{0} más"],
   "Retirer l’objectif": ["Remove goal", "Quitar el objetivo"],
   "Saisissez un nombre entier positif ou nul.": ["Enter a whole number of zero or more.", "Escribe un número entero igual o superior a cero."],
   "Reprendre le minuteur": ["Resume timer", "Reanudar el temporizador"],

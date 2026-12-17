@@ -32,3 +32,25 @@ it('signals overlapping ambiguous matches and does not follow an unrelated dupli
     ]).match,
   ).toBeNull();
 });
+it('propose sans rattacher si seule la suite du passage a changé', () => {
+  const text = 'Élise 😀 arrive.';
+  const anchor = captureAnchor({ ...scene, text }, 0, text.length);
+  const updated = { ...scene, text: text + ' La cloche sonne.', revision: scene.revision + 1 };
+  const result = inspectAnchor(anchor, [updated]);
+  expect(result.match).toBeNull();
+  expect(result.candidate).toEqual({
+    section: scene.id,
+    from: 0,
+    to: text.length,
+    text,
+    original: updated.text,
+  });
+  for (const changed of [
+    { ...updated, text: text + text },
+    { ...updated, text: 'Puis ' + text },
+    { ...updated, id: 'autre' },
+    { ...updated, trashed: true },
+  ])
+    expect(inspectAnchor(anchor, [changed]).candidate).toBeUndefined();
+  expect(inspectAnchor({ ...anchor, detached: true }, [updated]).candidate).toBeUndefined();
+});

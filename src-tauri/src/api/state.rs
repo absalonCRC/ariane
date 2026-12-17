@@ -32,7 +32,6 @@ pub struct AppState {
     pub indexing: AtomicBool,
     pub cancel: AtomicBool,
     pub paused: AtomicBool,
-    pub export_cancel: AtomicBool,
-    pub exporting: AtomicBool,
+    pub(crate) exports: super::export_jobs::ExportJobs,
     pub exit_approved: AtomicBool,
 }

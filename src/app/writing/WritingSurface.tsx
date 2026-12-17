@@ -1,4 +1,5 @@
-import type { ReactNode, UIEventHandler, RefObject } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type UIEventHandler, type RefObject } from 'react';
+import { useReducedMotion } from '../../components/useReducedMotion';
 import { Editor } from '../../editor/Editor';
 import type { EditorHandle, EditorProps } from '../../editor/types';
 import { DocumentTitle } from '../../components/DocumentTitle';
@@ -34,8 +35,24 @@ export function WritingSurface({
   titleTagInput,
 }: WritingSurfaceProps) {
   const { settings, projectPath, sections } = editorProps;
+  const column = useRef<HTMLDivElement>(null);
+  const page = settings.continuous ? projectPath : selected?.id;
+  const previous = useRef(page);
+  const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    const changed = page !== previous.current;
+    previous.current = page;
+    if (!changed || reduced || historyMode) return;
+    // Keep CodeMirror mounted with its selection and exact line coordinates.
+    const host = column.current?.querySelector<HTMLElement>('.editor-host');
+    const ink = host?.animate?.([{ opacity: 0.84 }, { opacity: 1 }], {
+      duration: 190, easing: 'ease-out',
+    });
+    return () => ink?.cancel();
+  }, [page, reduced, historyMode]);
   return (
     <div
+      ref={column}
       className="manuscript-column"
       onScroll={onScroll}
       onScrollEnd={onScrollEnd}
@@ -48,7 +65,7 @@ export function WritingSurface({
       }
     >
       <DocumentTitle
-        key={settings.continuous ? projectPath : selected?.id}
+        key={page}
         title={settings.continuous ? projectName : selected?.title || ''}
         readOnly={settings.continuous}
         onEnter={() => editorRef.current?.focus()}

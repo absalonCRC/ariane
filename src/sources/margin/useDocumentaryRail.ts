@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import type { Project } from '../../contracts/project';
 import type { Source } from '../../contracts/sources';
 import type { EntityHover } from '../../editor/types';
@@ -16,7 +16,7 @@ import type { Section } from '../../contracts/project';
 import type { VisibleText } from '../../editor/types';
 
 type MarginProps = ComponentProps<typeof DocumentaryMargin>;
-interface RailInput extends Pick<MarginProps, 'card' | 'setGroupOpen'> {
+interface RailInput {
   project: Project | null;
   active: string | null;
   continuous: boolean;
@@ -25,7 +25,6 @@ interface RailInput extends Pick<MarginProps, 'card' | 'setGroupOpen'> {
   activity: Pick<NoteActivityController, 'record'>;
   bounds: MarginProps['workspaceMarginBounds'];
   groups: NonNullable<MarginProps['sourcePresence']['value']>;
-  groupOpen: string | number | null;
   sourceCatalog: readonly Source[];
   batches?: EntityBatch[];
   scenes?: Section[];
@@ -38,9 +37,6 @@ export function useDocumentaryRail({
   continuous,
   pinSection,
   sourceVersion,
-  card,
-  groupOpen,
-  setGroupOpen,
   activity,
   bounds,
   groups,
@@ -55,10 +51,7 @@ export function useDocumentaryRail({
   const [associationVersion, setAssociationVersion] = useState(0);
   const marginPins = useMarginPins(project?.path, pinSection, sourceVersion, activity);
   const pinIds = new Set(marginPins.sources.map((s) => s.id));
-  const pinSource = (source: Source) =>
-    void marginPins.pin(source).then((added) => {
-      if (added) setGroupOpen('pinned');
-    });
+  const pinSource = (source: Source) => void marginPins.pin(source);
   const marginPinFor = (source: Source) => ({
     canPin: !!pinSection,
     busy: marginPins.busy,
@@ -71,23 +64,11 @@ export function useDocumentaryRail({
     [groups, viewport, scenes, batches, sourceCatalog],
   );
   const visibleGroups = withMarginPins(
-    detectedGroups.filter(g => g.sources.length), marginPins.sources, bounds?.top ?? 55, groupOpen,
+    detectedGroups.filter(g => g.sources.length), marginPins.sources, bounds?.top ?? 55,
   );
   const sourcePresence = usePresenceValue(visibleGroups.length ? visibleGroups : null);
-  const cardPresence = usePresenceValue(card);
-  const [expandedHeight, setExpandedHeight] = useState(400);
   const [groupHeights, setGroupHeights] = useState(() => new Map<string, number>());
   const [railScroll, setRailScroll] = useState(0);
-  useLayoutEffect(() => {
-    if (!card) return;
-    const panel = document.querySelector<HTMLElement>('.source-card');
-    if (!panel) return;
-    const measure = () => setExpandedHeight(Math.max(54, panel.offsetHeight));
-    measure();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    observer?.observe(panel);
-    return () => observer?.disconnect();
-  }, [card?.source.id]);
   useEffect(() => {
     let alive = true;
     setAssociated(new Set());
@@ -136,19 +117,15 @@ export function useDocumentaryRail({
     pinSource,
     marginPinFor,
     marginPins,
+    associated,
     refreshAssociations: () => setAssociationVersion((version) => version + 1),
     layout: {
       workspaceMarginBounds: bounds,
       railLeft,
       railWidth,
       sourcePresence,
-      cardPresence,
-      groupOpen,
-      setGroupOpen,
       setGroupHeights,
       setRailScroll,
-      expandedHeight,
-      associated,
       pinIds,
       marginPins,
       railScroll,

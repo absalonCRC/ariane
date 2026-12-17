@@ -161,3 +161,20 @@
     margin-left: 0;
   }
 }
+.document-viewer .document-controls {
+  gap: 8px;
+  position: sticky;
+  top: 31px;
+  z-index: 1;
+  background: var(--theme-surface);
+  padding-block: 9px;
+  margin-block: 0 4px;
+}
+.document-reader .panel-top { z-index: 2; }
+.document-viewer .document-controls .reader-pages > span { min-width: 0; }
+.document-viewer .document-controls .reader-pages button { box-shadow: none; }
+.document-viewer > blockquote { display: flex; align-items: start; gap: 8px; }
+.document-viewer > blockquote span { flex: 1; }
+.document-viewer > blockquote button { padding: 5px; flex: none; }
+.document-viewer > [role='alert'] button { color: var(--library-active); }
+.document-viewer .document-sheet { margin-inline: auto; }

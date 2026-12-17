@@ -18,7 +18,7 @@ const scopes = [
     content:
       '.document-title, .cm-line, .scene-heading, .working-text-label, .empty-manuscript p, .empty-manuscript button, .add-first-scene, .cm-content img, .cm-content svg, .cm-content canvas, .cm-content table',
   },
-  { root: '.source-margin', content: '.source-label, .more-sources' },
+  { root: '.source-margin', content: '.source-label, .source-stack-option' },
   {
     root: '.workspace-page',
     content:

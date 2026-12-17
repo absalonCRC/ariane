@@ -1,3 +1,4 @@
+import { ExternalConflict } from '../project/ExternalConflict';
 import { localizeMessage, t, useLocale } from '../i18n';
 import { Presence } from '../components/Presence';
 import type { Workspace } from './useWorkspace';
@@ -5,18 +6,11 @@ import { request } from '../platform/client';
 import { X } from 'lucide-react';
 export function WorkspaceNotices({ workspace }: { workspace: Workspace; embedded?: boolean }) {
   useLocale();
-  const {
-    recovery,
-    setRecovery,
-    setSurface,
-    error,
-    setError,
-    doc,
-    activate,
-    fail,
-    exportJob,
-    surface,
-  } = workspace;
+  const { recovery, setRecovery, setSurface, error, setError, doc, fail, exportJob, surface } =
+    workspace;
+  const conflict = error.startsWith('EXTERNAL:')
+    ? error.slice('EXTERNAL:'.length)
+    : !error ? doc.project?.conflicts?.[0] : undefined;
   return (
     <>
       {doc.versionStatus === 'error' && doc.status === 'saved' && (
@@ -71,59 +65,21 @@ export function WorkspaceNotices({ workspace }: { workspace: Workspace; embedded
         )}
       </Presence>
       <Presence kind="notice">
-        {error && (
-          <div className={'path-notice-detail path-notice-error'} role="alert">
-            <span>
-              {error.startsWith('EXTERNAL:')
-                ? t('Ce texte a été modifié ailleurs. Une copie sera conservée avant résolution.')
-                : localizeMessage(error)}
-            </span>
-            {error.startsWith('EXTERNAL:') ? (
-              <>
-                <button
-                  onClick={() =>
-                    void request('resolveExternal', {
-                      id: error.split(':')[1],
-                      keepLocal: false,
-                      pending:
-                        doc.ref.current?.sections.find((s) => s.id === error.split(':')[1])?.text ??
-                        null,
-                      pendingWritingAids: doc.ref.current?.sections.find(
-                        (s) => s.id === error.split(':')[1],
-                      )?.writingAids,
-                    })
-                      .then((p) => {
-                        activate(p);
-                        setError('');
-                      })
-                      .catch(fail)
-                  }
-                >
-                  {t('Lire la version externe')}
-                </button>
-                <button
-                  onClick={() =>
-                    void request('resolveExternal', {
-                      id: error.split(':')[1],
-                      keepLocal: true,
-                      pending:
-                        doc.ref.current?.sections.find((s) => s.id === error.split(':')[1])?.text ??
-                        null,
-                      pendingWritingAids: doc.ref.current?.sections.find(
-                        (s) => s.id === error.split(':')[1],
-                      )?.writingAids,
-                    })
-                      .then((p) => {
-                        activate(p);
-                        setError('');
-                      })
-                      .catch(fail)
-                  }
-                >
-                  {t('Conserver mon texte')}
-                </button>
-              </>
-            ) : doc.status === 'error' ? (
+        {(error || conflict) && (
+          <div className="path-notice-detail path-notice-error" role={error ? 'alert' : undefined}>
+            {conflict ? (
+              <ExternalConflict
+                key={JSON.stringify([doc.project?.path, doc.project?.activeBranch, conflict])}
+                id={conflict}
+                doc={doc}
+                onResolved={(next) => setError((message) =>
+                  message === 'EXTERNAL:' + conflict ? (next ? 'EXTERNAL:' + next : '') : message,
+                )}
+              />
+            ) : (
+              <span>{localizeMessage(error)}</span>
+            )}
+            {!conflict && doc.status === 'error' ? (
               <button
                 onClick={() => {
                   setError('');
@@ -133,13 +89,13 @@ export function WorkspaceNotices({ workspace }: { workspace: Workspace; embedded
                 {t('Réessayer')}
               </button>
             ) : null}
-            <button
+            {error && <button
               className="icon-button"
               aria-label={t('Fermer le message')}
               onClick={() => setError('')}
             >
               <X size={14} />
-            </button>
+            </button>}
           </div>
         )}
       </Presence>

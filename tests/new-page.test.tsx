@@ -80,6 +80,8 @@ it('prépare le nom dans la sidebar et crée la scène seulement après validati
         recovered: false,
       }),
     );
+    const focus = vi.fn();
+    workspace.editor.current = { focus } as unknown as NonNullable<typeof workspace.editor.current>;
     await act(async () => workspace.createPage(null));
     expect(workspace.binder).toBe(true);
     expect(workspace.newSection).toMatchObject({ parent: null, kind: 'scene' });
@@ -98,6 +100,20 @@ it('prépare le nom dans la sidebar et crée la scène seulement après validati
     expect(workspace.selected).toEqual(added);
     expect(workspace.newSection).toBeNull();
     expect(workspace.binder).toBe(true);
+    expect(focus).toHaveBeenCalledTimes(1);
+    await act(async () => { await workspace.select('old', false, 'palette'); });
+    expect(focus).toHaveBeenCalledTimes(2);
+    const other = document.body.appendChild(document.createElement('button'));
+    try {
+      other.focus();
+      await act(async () => { await workspace.select('new', false, 'palette'); });
+      expect(focus).toHaveBeenCalledTimes(2);
+      expect(document.activeElement).toBe(other);
+    } finally {
+      other.remove();
+    }
+    await act(async () => { await workspace.select('old'); });
+    expect(focus).toHaveBeenCalledTimes(2);
   } finally {
     await act(async () => root.unmount());
   }

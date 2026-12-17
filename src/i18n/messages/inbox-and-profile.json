@@ -1,4 +1,13 @@
 {
+  "Aujourd’hui": ["Today", "Hoy"],
+  "Aucune activité": ["No activity", "Sin actividad"],
+  "Jour d’écriture · 0 mot ajouté net": ["Writing day · 0 net words added", "Día de escritura · 0 palabras netas añadidas"],
+  "1 mot ajouté net": ["1 net word added", "1 palabra neta añadida"],
+  "{0} / {1} mots · 1 scène avec un objectif": ["{0} / {1} words · 1 scene with a goal", "{0} / {1} palabras · 1 escena con objetivo"],
+  "Pour fixer un objectif à une scène, ouvrez le compteur de mots en bas du manuscrit.": [
+    "To set a scene goal, open the word counter at the bottom of the manuscript.",
+    "Para fijar un objetivo de escena, abre el contador de palabras al pie del manuscrito."
+  ],
   "Capture": [
     "Capture",
     "Captura"
@@ -282,6 +291,14 @@
   "Fenêtre de capture indisponible.": [
     "Capture window unavailable.",
     "Ventana de captura no disponible."
+  ],
+  "La boîte de réception est occupée. Réessayez dans un instant.": [
+    "The inbox is busy. Try again in a moment.",
+    "La bandeja de entrada está ocupada. Inténtalo de nuevo en un momento."
+  ],
+  "Espace insuffisant. Libérez de la place sur le disque puis réessayez.": [
+    "Not enough space. Free up some disk space and try again.",
+    "No hay espacio suficiente. Libera espacio en el disco y vuelve a intentarlo."
   ],
   "Cette boîte de réception nécessite une version plus récente d’ariane.": [
     "This inbox requires a newer version of ariane.",

@@ -188,3 +188,86 @@ it('matches accents and ligatures, preserves the displayed title and keeps focus
     panel.remove();
   }
 });
+
+it('matches separate words across title, parent and type, keeping the chosen ID on refresh', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement('div'), panel = document.createElement('div');
+  document.body.append(host, panel);
+  const root = createRoot(host);
+  const north = vi.fn(), south = vi.fn();
+  const commands = [
+    { id: 'n', label: 'Le cœur', context: 'La vallée du Nord', action: north },
+    { id: 's', label: 'Le cœur', context: 'La vallée du Sud', action: south },
+  ].map(c => ({ ...c, sectionKind: 'scene' as const, detail: 'Scène' }));
+  const render = (items: typeof commands) => act(async () => root.render(
+    <Palette commands={items} open sections onOpen={vi.fn()} onClose={vi.fn()}
+      searchScope="synthetic" onTextSearch={vi.fn()} onNextMatch={vi.fn()} panel={panel} />,
+  ));
+  const key = (key: string) => act(async () => {
+    panel.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  });
+  try {
+    await render(commands);
+    const input = panel.querySelector('input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'vallee scene coeur');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect([...panel.querySelectorAll('[aria-selected=true] mark')].map(e => e.textContent))
+      .toEqual(['cœur', 'vallée', 'Scène']);
+    await key('PageDown');
+    expect(panel.querySelector('.palette-rank')?.textContent).toBe('2 / 2');
+    await render([...commands].reverse());
+    expect(panel.querySelector('[aria-selected=true]')?.textContent).toContain('Sud');
+    await key('Enter');
+    expect(south).toHaveBeenCalledOnce();
+    await render([commands[0]]);
+    await key('Enter');
+    expect(north).not.toHaveBeenCalled();
+    await key('ArrowDown');
+    await key('Enter');
+    expect(north).toHaveBeenCalledOnce();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    panel.remove();
+  }
+});
+
+it('keeps a bounded list and an accessible active option when jumping across 2,000 sections', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const host = document.createElement('div'), panel = document.createElement('div');
+  document.body.append(host, panel);
+  const root = createRoot(host);
+  const open = vi.fn();
+  const commands = Array.from({ length: 2000 }, (_, i) => ({
+    id: String(i), label: 'Scène ' + i, sectionText: '**Mer** calme', sectionKind: 'scene' as const, action: () => open(i),
+  }));
+  try {
+    await act(async () => root.render(
+      <Palette commands={commands} open sections onOpen={vi.fn()} onClose={vi.fn()}
+        searchScope="synthetic" onTextSearch={vi.fn()} onNextMatch={vi.fn()} panel={panel} />,
+    ));
+    const input = panel.querySelector('input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'scene');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const key = (key: string) => act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    });
+    await key('ArrowUp');
+    const active = document.getElementById(input.getAttribute('aria-activedescendant')!)!;
+    expect(active.querySelector('.section-excerpt')?.textContent).toBe('Mer calme');
+    expect(active.getAttribute('aria-posinset')).toBe('2000');
+    expect(active.getAttribute('aria-setsize')).toBe('2000');
+    expect(panel.querySelectorAll('[role=option]').length).toBeLessThan(25);
+    expect(document.activeElement).toBe(input);
+    await key('Enter');
+    expect(open).toHaveBeenCalledWith(1999);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    panel.remove();
+  }
+});

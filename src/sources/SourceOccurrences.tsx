@@ -1,15 +1,17 @@
 import { t, useLocale } from '../i18n';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type RefObject } from 'react';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import type { Section } from '../contracts/project';
 import type { Source } from '../contracts/sources';
 import { sourceOccurrencePage, type SourceOccurrence } from './occurrences';
 export function SourceOccurrences({
+  detailsRef,
   source,
   sections,
   contentVersion,
   onLocate,
 }: {
+  detailsRef?: RefObject<HTMLDetailsElement | null>;
   source: Source;
   sections: Section[];
   contentVersion?: string;
@@ -48,7 +50,7 @@ export function SourceOccurrences({
     </>
   );
   return (
-    <details className="source-occurrences">
+    <details className="source-occurrences" ref={detailsRef}>
       <summary
         aria-label={t('Dans le manuscrit : {0} et {1}', {
           0: t(counts.reference === 1 ? '{0} référence explicite' : '{0} références explicites', {

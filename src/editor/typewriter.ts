@@ -1,5 +1,5 @@
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
-import { documentScroller } from './scrolling';
+import { documentScroller, standaloneTypewriterCenter } from './scrolling';
 import { focusPreviewPosition } from './focus';
 
 // Measure after CodeMirror has laid out wrapped lines. Scrolling never changes selection.
@@ -56,7 +56,10 @@ export function typewriterScrolling(previewAtEnd = false) {
               previewAtEnd ? focusPreviewPosition(v.state.doc) : v.state.selection.main.head,
             );
             const box = scroller.getBoundingClientRect();
-            const center = Math.max(0, Math.min(height, window.innerHeight / 2 - box.top));
+            const middle = Math.max(0, Math.min(height, window.innerHeight / 2 - box.top));
+            const center = this.column
+              ? middle
+              : standaloneTypewriterCenter(height, middle, v.defaultLineHeight);
             return {
               height,
               center,

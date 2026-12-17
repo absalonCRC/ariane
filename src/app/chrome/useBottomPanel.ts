@@ -2,9 +2,15 @@ import { useLayoutEffect } from 'react';
 
 // The bottom edge always wraps the actual button row. Additional lines can extend
 // further on either side, with a continuous curve back to the microphone and search.
-function capsuleOutline(width: number, height: number, left: number, right: number) {
-  const edge = Math.max(height / 2, height - 40);
-  const radius = Math.min(20, width / 2);
+function capsuleOutline(
+  width: number,
+  height: number,
+  rowHeight: number,
+  left: number,
+  right: number,
+) {
+  const edge = Math.max(height / 2, height - rowHeight);
+  const radius = Math.min(rowHeight / 2, width / 2);
   const shoulder = (space: number) =>
     Math.min(16, Math.max(0, space / 2), Math.max(0, edge - radius));
   const l = shoulder(left);
@@ -29,12 +35,14 @@ export function useBottomPanel(panel: HTMLDivElement | null) {
     const path = capsule?.querySelector('path');
     if (!panel || !row || !goal || !choices || !capsule || !path) return;
     const layers = [panel, goal, choices];
+    const footer = row.closest('footer') ?? row;
     let frame = 0;
     const measure = () => {
       frame = 0;
       const panelHeight = panel.offsetHeight;
       const goalHeight = goal.offsetHeight;
-      row.style.setProperty('--panel-height', `${panelHeight}px`);
+      // The adjacent depth slider also needs to clear the search or dictation row.
+      footer.style.setProperty('--panel-height', `${panelHeight}px`);
       row.style.setProperty('--goal-height', `${goalHeight}px`);
     };
     const draw = () => {
@@ -53,7 +61,7 @@ export function useBottomPanel(panel: HTMLDivElement | null) {
         const end = Math.max(0, rect.right - box.right);
         return `inset(${top}px ${end}px 0 ${start}px round 18px 18px 0 0)`;
       });
-      path.setAttribute('d', capsuleOutline(box.width, box.height, left, right));
+      path.setAttribute('d', capsuleOutline(box.width, box.height, base.height, left, right));
       layers.forEach((element, index) => {
         element.style.clipPath = clips[index];
       });

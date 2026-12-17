@@ -7,6 +7,10 @@
     "{0} linked occurrences",
     "{0} apariciones vinculadas"
   ],
+  "F6 passe à la zone suivante du projet. Maj + F6 revient à la précédente.": [
+    "F6 moves to the next project area. Shift + F6 returns to the previous one.",
+    "F6 pasa a la siguiente zona del proyecto. Mayús + F6 vuelve a la anterior."
+  ],
   "Fichier": [
     "File",
     "Archivo"

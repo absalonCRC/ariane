@@ -52,12 +52,58 @@ pub(super) fn validate_disk(
     Ok(disk.map(|text| hash(&text)).unwrap_or_default())
 }
 
+#[derive(serde::Serialize)]
+pub(crate) struct ExternalPreview {
+    pub text: String,
+    pub fingerprint: String,
+}
+
+const STALE: &str = "Le texte a changé depuis la comparaison. Actualisez les deux versions.";
+
+fn fingerprint(root: &Path, branch: &str, scene: &Section, disk: &str) -> Result<String> {
+    // Two copies of a project can contain identical scene and branch ids.
+    let identity = serde_json::to_string(&(
+        root.to_string_lossy(),
+        branch,
+        &scene.id,
+        scene.revision,
+        hash(&scene.text),
+        hash(disk),
+    ))
+    .app()?;
+    Ok(hash(&identity))
+}
+
+pub(crate) fn preview_external(
+    root: &Path,
+    id: &str,
+    branch: &str,
+    revision: i64,
+) -> Result<ExternalPreview> {
+    super::with_lock(root, || {
+        let c = database(root)?;
+        let scene = section(&c, id)?.ok_or("Section introuvable")?;
+        if scene.kind != "scene"
+            || scene.revision != revision
+            || crate::history::active_id(&c)? != branch
+        {
+            return Err(STALE.into());
+        }
+        let text = scene_disk(&super::io::Dir::open(root)?, id)?.ok_or("Miroir introuvable.")?;
+        Ok(ExternalPreview {
+            fingerprint: fingerprint(root, branch, &scene, &text)?,
+            text,
+        })
+    })
+}
+
 pub fn resolve_external(
     root: &Path,
     id: &str,
     keep_local: bool,
     pending: Option<String>,
     pending_aids: Option<Vec<crate::model::WritingAid>>,
+    expected: Option<&str>,
 ) -> Result<Project> {
     super::with_lock(root, || {
         super::validate_id(id)?;
@@ -65,6 +111,12 @@ pub fn resolve_external(
         let mut c = database(root)?;
         let mut s = section(&c, id)?.ok_or("Section introuvable")?;
         let disk = scene_disk(&root_dir, id)?.ok_or("Miroir introuvable.")?;
+        if let Some(expected) = expected {
+            let branch = crate::history::active_id(&c)?;
+            if s.kind != "scene" || fingerprint(root, &branch, &s, &disk)? != expected {
+                return Err(STALE.into());
+            }
+        }
         if let Some(aids) = &pending_aids {
             super::writing_aids::validate(pending.as_deref().unwrap_or(&s.text), aids)?;
         }
@@ -141,9 +193,101 @@ pub fn resolve_external(
                 .app()?;
         }
         tx.commit().app()?;
-        if keep_local {
+        // A separate application can still edit the file while the copy is saved.
+        // Leave the pending base in place so load_unlocked reports that conflict.
+        if keep_local && scene_disk(&root_dir, id)?.as_deref() == Some(disk.as_str()) {
             mirror(&root_dir, &c, &s)?;
         }
         load_unlocked(root)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::project::{create, storage::scene_path};
+    use std::fs;
+
+    #[test]
+    fn external_preview_is_read_only_and_an_outdated_choice_never_replaces_either_text() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let project = create(root, "SYNTHÉTIQUE").unwrap();
+        let scene = &project.sections[0];
+        let id = &scene.id;
+        let path = scene_path(root, id);
+        let branch = project.active_branch.as_deref().unwrap();
+        fs::write(&path, "La rivière 🌊\n").unwrap();
+        let preview = preview_external(root, id, branch, scene.revision).unwrap();
+        assert_eq!(preview.text, "La rivière 🌊\n");
+        assert!(preview_external(root, id, branch, scene.revision + 1).is_err());
+        assert!(preview_external(root, id, "autre", scene.revision).is_err());
+        assert!(preview_external(root, "../autre", branch, scene.revision).is_err());
+        fs::write(&path, "Le pont").unwrap();
+        for keep in [true, false] {
+            let result = resolve_external(
+                root,
+                id,
+                keep,
+                Some("Le quai".into()),
+                None,
+                Some(&preview.fingerprint),
+            );
+            assert_eq!(result.unwrap_err(), STALE);
+            assert_eq!(fs::read_to_string(&path).unwrap(), "Le pont");
+            let unchanged = section(&database(root).unwrap(), id).unwrap().unwrap();
+            assert_eq!(unchanged.revision, scene.revision);
+            assert_eq!(unchanged.text, scene.text);
+        }
+        let copies = root.join("recuperation");
+        assert!(!copies.exists() || fs::read_dir(&copies).unwrap().next().is_none());
+        let fresh = preview_external(root, id, branch, scene.revision).unwrap();
+        let resolved = resolve_external(
+            root,
+            id,
+            true,
+            Some("Le quai".into()),
+            None,
+            Some(&fresh.fingerprint),
+        )
+        .unwrap();
+        assert_eq!(resolved.sections[0].text, "Le quai");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "Le quai");
+        assert!(resolved.conflicts.is_empty());
+        let copy = fs::read_dir(copies).unwrap().next().unwrap().unwrap();
+        assert_eq!(fs::read_to_string(copy.path()).unwrap(), "Le pont");
+    }
+
+    #[test]
+    fn external_preview_is_bound_to_the_scene_revision_and_branch() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let project = create(root, "SYNTHÉTIQUE").unwrap();
+        let scene = &project.sections[0];
+        let id = &scene.id;
+        let branch = project.active_branch.as_deref().unwrap();
+        fs::write(scene_path(root, id), "Le matin").unwrap();
+        let preview = preview_external(root, id, branch, scene.revision).unwrap();
+        let c = database(root).unwrap();
+        let apply = || resolve_external(root, id, false, None, None, Some(&preview.fingerprint));
+        c.execute(
+            "UPDATE meta SET value='other' WHERE key='active_branch'",
+            [],
+        )
+        .unwrap();
+        assert_eq!(apply().unwrap_err(), STALE);
+        c.execute(
+            "UPDATE meta SET value=? WHERE key='active_branch'",
+            [branch],
+        )
+        .unwrap();
+        c.execute("UPDATE sections SET revision=revision+1 WHERE id=?", [id])
+            .unwrap();
+        assert_eq!(apply().unwrap_err(), STALE);
+        let fresh = preview_external(root, id, branch, scene.revision + 1).unwrap();
+        let resolved =
+            resolve_external(root, id, false, None, None, Some(&fresh.fingerprint)).unwrap();
+        assert_eq!(resolved.sections[0].text, "Le matin");
+        assert!(resolved.conflicts.is_empty());
+    }
 }

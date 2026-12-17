@@ -56,11 +56,11 @@ export function Dialog({ title, onClose, children, wide, modal }: Props) {
         event.isComposing ||
         event.defaultPrevented ||
         !d.open ||
-        d.closest('[data-phase="exit"]')
+        d.closest('[data-phase="exit"], [inert], [hidden]')
       )
         return;
       const dialogs = [...document.querySelectorAll('dialog[open]')].filter(
-        (dialog) => !dialog.closest('[data-phase="exit"]'),
+        (dialog) => !dialog.closest('[data-phase="exit"], [inert], [hidden]'),
       );
       if (dialogs[dialogs.length - 1] !== d) return;
       event.preventDefault();

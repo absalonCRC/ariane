@@ -7,7 +7,7 @@ import { EXIT_DURATION } from '../src/components/Presence';
 import { durations } from '../src/timer/pomodoro';
 import { ControlHints } from '../src/components/ControlHints';
 
-it('keeps the target in the expanded counter and bounds the progress around it', async () => {
+it('keeps the target in the expanded counter and bounds its left-to-right gradient fill', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const host = document.createElement('div');
   document.body.append(host);
@@ -37,11 +37,19 @@ it('keeps the target in the expanded counter and bounds the progress around it',
     expect(counter.getAttribute('aria-label')).toContain('Objectif : 450 mots');
     await act(async () => counter.click());
     expect(host.querySelector('.counter-goal-button')?.textContent).toBe('450 mots');
-    expect(host.querySelector('.counter-scene-progress')?.getAttribute('stroke-dasharray')).toBe('50 100');
+    expect(host.querySelector('.counter-goal-button')?.getAttribute('aria-description')).toContain(
+      'Encore 225 mots',
+    );
+    expect(host.querySelector<SVGRectElement>('.counter-scene-progress')?.style.width).toBe('50%');
+    await render(449);
+    expect(host.querySelector('.counter-goal-button')?.getAttribute('data-tooltip')).toContain(
+      'Encore 1 mot',
+    );
     await render(900);
-    expect(host.querySelector('.counter-scene-progress')?.getAttribute('stroke-dasharray')).toBe('100 100');
+    expect(counter.getAttribute('aria-label')).toContain('Objectif atteint');
+    expect(host.querySelector<SVGRectElement>('.counter-scene-progress')?.style.width).toBe('100%');
     await render(0, false);
-    expect(host.querySelector('.counter-scene-progress')?.getAttribute('stroke-dasharray')).toBe('0 100');
+    expect(host.querySelector<SVGRectElement>('.counter-scene-progress')?.style.width).toBe('0%');
     expect(counter.getAttribute('aria-label')).toContain('Objectif : 450 mots');
     expect(host.querySelector('.writing-counter')?.getAttribute('data-show-scene-goal')).toBe('false');
   } finally {
@@ -282,9 +290,12 @@ it('tints the active timer through each phase and preserves its progress while p
     };
     expect(capsule.dataset.timerActive).toBe('false');
     expect(hue()).toBe('');
+    await act(async () => host.querySelector<HTMLButtonElement>('.counter-value')!.focus());
     await act(async () =>
       host.querySelector<HTMLButtonElement>('[aria-label="Démarrer le minuteur"]')!.click(),
     );
+    const play = host.querySelector<HTMLButtonElement>('.pomodoro-action')!;
+    expect(document.activeElement).toBe(play);
     expect(capsule.dataset.timerActive).toBe('true');
     expect(hue()).toBe('8deg');
     await advanceTo(start + durations.focus / 2);
@@ -296,18 +307,33 @@ it('tints the active timer through each phase and preserves its progress while p
     await advanceTo(resume);
     expect(capsule.dataset.timerActive).toBe('true');
     expect(hue()).toBe('74deg');
-    await act(async () =>
-      host.querySelector<HTMLButtonElement>('[aria-label="Démarrer le minuteur"]')!.click(),
+    expect(host.querySelector('[role="timer"]')?.getAttribute('aria-label')).toContain(
+      '12:30 en pause',
     );
+    expect(host.querySelector('[aria-label="Démarrer le minuteur"]')).toBeNull();
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('[aria-label="Reprendre le minuteur"]')!.click(),
+    );
+    expect(host.querySelector('[aria-label="Mettre le minuteur en pause"]')).not.toBeNull();
     await advanceTo(resume + durations.focus / 2 - 1000);
     expect(parseFloat(hue())).toBeGreaterThan(139);
     await advanceTo(resume + durations.focus / 2);
     expect(hue()).toBe('8deg');
     expect(capsule.textContent).toContain('pause 05:00');
-    await act(async () =>
-      host.querySelector<HTMLButtonElement>('[aria-label="Recommencer le cycle Pomodoro"]')!.click(),
-    );
+    const reset = host.querySelector<HTMLButtonElement>(
+      '[aria-label="Recommencer le cycle Pomodoro"]',
+    )!;
+    // On a WebKit click the previous button blurs without focusing its neighbour.
+    await act(async () => {
+      reset.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      play.blur();
+      reset.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+      reset.click();
+      vi.advanceTimersByTime(50);
+    });
     expect(capsule.dataset.timerActive).toBe('false');
+    expect(document.activeElement).toBe(reset);
+    expect(capsule.dataset.open).toBe('true');
     expect(hue()).toBe('');
   } finally {
     await act(async () => root.unmount());
@@ -441,9 +467,15 @@ it('retracts the tools when search opens without losing a pending goal error or 
     await act(async () => search.focus());
     expect(counter.getAttribute('aria-expanded')).toBe('false');
     expect(host.querySelector('.counter-choices')?.hasAttribute('inert')).toBe(true);
-    const progress = host.querySelector('.counter-scene-progress')!;
-    expect(progress.getAttribute('href')).toBe('#' + path.id);
-    expect(progress.getAttribute('stroke-dasharray')).toBe('25 100');
+    const progress = host.querySelector<SVGRectElement>('.counter-scene-progress')!;
+    const clip = host.querySelector('clipPath')!;
+    expect(clip.querySelector('use')?.getAttribute('href')).toBe('#' + path.id);
+    expect(progress.getAttribute('clip-path')).toBe('url(#' + clip.id + ')');
+    expect(progress.getAttribute('fill')).toBe('url(#' + host.querySelector('linearGradient')!.id + ')');
+    const feather = host.querySelector('.writing-capsule filter')!;
+    expect(progress.getAttribute('filter')).toBe('url(#' + feather.id + ')');
+    expect(feather.querySelector('feGaussianBlur')?.getAttribute('stdDeviation')).toMatch(/^[1-9]\d* 0$/);
+    expect(progress.style.width).toBe('25%');
     const error = new Error('Dossier indisponible');
     await act(async () => reject(error));
     expect(onError).toHaveBeenCalledExactlyOnceWith(error);

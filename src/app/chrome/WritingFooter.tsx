@@ -80,6 +80,13 @@ export function WritingFooter({
     setScrollPreview,
   } = controls;
   const caretHeight = useRef<(() => boolean) | undefined>(undefined);
+  // Passing a neighbouring trigger must not cover an input or a running dictation.
+  const canPeek = () =>
+    surface !== 'settings' &&
+    panelMode === 'none' &&
+    !document.activeElement?.closest(
+      '.writing-counter[data-open="true"], .depth-control[data-open="true"]',
+    );
   useLayoutEffect(() => {
     if (surface === 'settings' && !historyMode)
       caretHeight.current = editor.current?.holdCaretHeight?.();
@@ -126,7 +133,13 @@ export function WritingFooter({
     surface,
   ]);
   return (
-    <footer className="statusbar">
+    <footer
+      className="statusbar"
+      onFocusCapture={(event) => {
+        if (surface === 'settings' && event.target.closest('.writing-counter, .depth-control'))
+          setSurface('none');
+      }}
+    >
       <div className="chrome-blur chrome-blur-bottom" aria-hidden="true">
         <span />
         <span />
@@ -149,6 +162,7 @@ export function WritingFooter({
         />
         <WritingCounter
           {...counts}
+          canPeek={canPeek}
           modeOnly={focusActive}
           sceneGoal={!activeFilter && (chapterGoal || scene?.kind === 'scene') ? goal : undefined}
           sceneKey={projectPath + ':' + (scene?.id ?? '')}
@@ -187,6 +201,7 @@ export function WritingFooter({
         />
       </div>
       <DepthControl
+        canPeek={canPeek}
         disabled={!!activeFilter}
         value={doc.settings.depth}
         onChange={(depth) => doc.configure({ depth })}

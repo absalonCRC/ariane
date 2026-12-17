@@ -18,6 +18,7 @@ function ReadingScale({
   pixels = true,
   reset,
   apply,
+  onPointerUp,
   ...input
 }: {
   label: string;
@@ -76,6 +77,11 @@ function ReadingScale({
         max={max}
         value={value}
         style={{ '--reading-fill': fill + '%' } as CSSProperties}
+        onPointerUp={(event) => {
+          if (event.button === 0 && document.activeElement === document.body)
+            event.currentTarget.focus({ preventScroll: true });
+          onPointerUp?.(event);
+        }}
         {...input}
       />
       <input
@@ -101,7 +107,8 @@ function ReadingScale({
           setDraft(null);
         }}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+          if (!['Enter', 'Escape'].includes(event.key)) return;
           if (event.key === 'Escape' && draft === number) return;
           event.stopPropagation();
           event.preventDefault();
@@ -209,6 +216,7 @@ export function ReadingComfort({
         }}
         onKeyDown={(event) => {
           if (!onPreview || preview == null) return;
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
           if (event.key === 'Enter') commit(height);
           else if (event.key === 'Escape') onPreview(null);
           else return;

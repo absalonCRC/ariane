@@ -31,6 +31,7 @@ export function useBinderPreview(project: string, view: string, busy = false) {
   }, [project, view, busy, close, clear]);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape' && (current || timer.current !== null)) {
         event.stopPropagation();
         event.preventDefault();

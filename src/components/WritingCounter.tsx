@@ -36,6 +36,7 @@ export function WritingCounter({
   showSceneGoal = true,
   mode,
   modeOnly = false,
+  canPeek,
   onChange,
 }: {
   words: number;
@@ -54,6 +55,7 @@ export function WritingCounter({
   showSceneGoal?: boolean;
   mode: Mode;
   modeOnly?: boolean;
+  canPeek?: () => boolean;
   onChange: (mode: Mode) => void;
 }) {
   useLocale();
@@ -157,9 +159,15 @@ export function WritingCounter({
   const goalScope = (unit: GoalUnit) =>
     unit === 'chapters' ? t('Objectif de séance') : t('Objectif de scène');
   const current = sceneGoalCount ?? words;
+  const goalProgress = sceneGoal ? Math.max(0, Math.min(100, (current / sceneGoal) * 100)) : 0;
   const reached = !!sceneGoal && current >= sceneGoal;
+  const goalState = sceneGoal
+    ? reached
+      ? t('Objectif atteint')
+      : t('Encore {0}', { 0: goalAmount(sceneGoal - current, sceneGoalUnit) })
+    : '';
   const goalDetail = sceneGoal
-    ? `${goalScope(sceneGoalUnit)} · ${format(current)} / ${goalAmount(sceneGoal, sceneGoalUnit)}${reached ? ' · ' + t('Objectif atteint') : ''}`
+    ? `${goalScope(sceneGoalUnit)} · ${format(current)} / ${goalAmount(sceneGoal, sceneGoalUnit)} · ${goalState}`
     : undefined;
   const preview = (unit: GoalUnit) =>
     readGoalCount?.(unit) ??
@@ -232,11 +240,17 @@ export function WritingCounter({
   const detail = modeOnly ? '' : ` · ${noteDescription}`;
   const goalLabel =
     !modeOnly && sceneGoal
-      ? ` · ${t('Objectif : {0} {1}', { 0: sceneGoal.toLocaleString(localeTag()), 1: goalUnit(sceneGoal, sceneGoalUnit) })}`
+      ? ` · ${t('Objectif : {0} {1}', { 0: format(sceneGoal), 1: goalUnit(sceneGoal, sceneGoalUnit) })} · ${goalState}`
       : '';
-  const timerLabel = showTimer
-    ? ` · ${phase} ${formatTime(ms)}${running ? '' : t(' en pause')}`
-    : '';
+  const paused = started && !running;
+  const time = formatTime(ms);
+  const timerState = time + (paused ? t(' en pause') : '');
+  const timerLabel = showTimer ? ` · ${phase} ${timerState}` : '';
+  const timerAction = running
+    ? t('Mettre le minuteur en pause')
+    : paused
+      ? t('Reprendre le minuteur')
+      : t('Démarrer le minuteur');
   return (
     <div
       ref={root}
@@ -246,10 +260,17 @@ export function WritingCounter({
       data-scene-goal={!modeOnly && !!sceneGoal}
       data-show-scene-goal={showGoal}
       data-goal-reached={reached}
-      style={showTimer ? ({ '--timer-hue': `${timerHue}deg` } as CSSProperties) : undefined}
+      style={
+        showTimer
+          ? ({
+              '--timer-hue': `${timerHue}deg`,
+              '--timer-progress': progress,
+            } as CSSProperties)
+          : undefined
+      }
       data-mode={mode}
       onPointerEnter={(e) => {
-        if (e.pointerType !== 'touch') setOpen(true);
+        if (!e.buttons && e.pointerType !== 'touch' && canPeek?.() !== false) setOpen(true);
       }}
       onFocus={() => setOpen(true)}
       onBlur={(e) => {
@@ -260,7 +281,13 @@ export function WritingCounter({
       }}
       onKeyDown={(e) => {
         if (!draft) navigate(e);
-        if (open && e.key === 'Escape' && !e.nativeEvent.isComposing) {
+        if (
+          open &&
+          e.key === 'Escape' &&
+          !e.defaultPrevented &&
+          !e.nativeEvent.isComposing &&
+          e.nativeEvent.keyCode !== 229
+        ) {
           if (draft) {
             if (!savingGoal) closeGoal();
             e.preventDefault();
@@ -275,13 +302,37 @@ export function WritingCounter({
       }}
     >
       <svg className="writing-capsule" aria-hidden="true">
-        <path id={id + '-contour'} pathLength="100" />
+        <path id={id + '-contour'} />
         {!modeOnly && !!sceneGoal && (
-          <use
-            href={'#' + id + '-contour'}
-            className="counter-scene-progress"
-            strokeDasharray={`${Math.max(0, Math.min(100, (current / sceneGoal) * 100))} 100`}
-          />
+          <>
+            <defs>
+              <linearGradient id={id + '-goal'}>
+                <stop stopColor="var(--goal-start)" stopOpacity=".25" />
+                <stop offset="100%" stopColor="var(--goal-end)" stopOpacity=".18" />
+              </linearGradient>
+              <filter
+                id={id + '-feather'}
+                filterUnits="userSpaceOnUse"
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+              >
+                <feGaussianBlur stdDeviation="21 0" />
+              </filter>
+              <clipPath id={id + '-clip'}>
+                <use href={'#' + id + '-contour'} />
+              </clipPath>
+            </defs>
+            <rect
+              className="counter-scene-progress"
+              filter={`url(#${id}-feather)`}
+              clipPath={`url(#${id}-clip)`}
+              fill={`url(#${id}-goal)`}
+              height="100%"
+              style={{ width: `${goalProgress}%` }}
+            />
+          </>
         )}
       </svg>
       <button
@@ -292,18 +343,20 @@ export function WritingCounter({
         aria-label={`${countLabel}${detail}${goalLabel}${timerLabel} · ${t('Ouvrir la barre')}`}
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen(true)}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(true);
+        }}
       >
         <span key={mode} className="count-digits">{format(count).split('').reverse().map((digit, index) => (
           <span key={index + digit}>{digit}</span>
         )).reverse()}</span> {unit}
         {!modeOnly && (notesStatus !== 'ready' || notes > 0) && <span className="counter-notes">{` · ${noteCount} ${noteUnit}`}</span>}
         {showTimer && (
-          <span className="counter-timer-inline" aria-hidden="true" data-paused={!running}>
-            {' · '}
-            {!running && <Pause size={11} />}
+          <span className="counter-timer-inline" aria-hidden="true" data-paused={paused}>
+            <span className="counter-clock-mark">{paused ? <Pause size={11} /> : '·'}</span>
             {timer.phase !== 'focus' ? t('pause ') : ''}
-            {formatTime(ms)}
+            {time}
           </span>
         )}
       </button>
@@ -380,19 +433,22 @@ export function WritingCounter({
             <span
               className="pomodoro-time"
               data-tooltip={phase}
+              data-paused={paused}
               role="timer"
-              aria-label={`${phase} : ${formatTime(ms)}`}
+              aria-label={`${phase} : ${timerState}`}
             >
-              {started && !running && <Pause size={11} aria-hidden="true" />}
-              {formatTime(ms)}
+              {paused && <Pause size={11} aria-hidden="true" />}
+              {time}
             </span>
             <button
               className="pomodoro-action"
               data-running={running}
-              aria-description={started && !running ? t('Reprendre le minuteur') : undefined}
-              data-tooltip={started && !running ? t('Reprendre le minuteur') : undefined}
-              aria-label={running ? t('Mettre le minuteur en pause') : t('Démarrer le minuteur')}
-              onClick={toggle}
+              aria-label={timerAction}
+              onClick={(event) => {
+                // A pointer click in WebKit can leave the toolbar without a focused button.
+                event.currentTarget.focus({ preventScroll: true });
+                toggle();
+              }}
             >
               <Play size={13} aria-hidden="true" />
               <Pause size={13} aria-hidden="true" />
@@ -400,7 +456,10 @@ export function WritingCounter({
             <button
               className="pomodoro-action"
               aria-label={t('Recommencer le cycle Pomodoro')}
-              onClick={reset}
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                reset();
+              }}
             >
               <RotateCcw size={14} />
             </button>
@@ -435,6 +494,7 @@ export function WritingCounter({
                   required
                   readOnly={savingGoal}
                   value={draft.value}
+                  onFocus={(event) => event.currentTarget.select()}
                   aria-describedby={id + '-preview'}
                   aria-invalid={!!draft.value && !valid}
                   onChange={(event) => setDraft({ ...draft, value: event.target.value })}

@@ -1,5 +1,13 @@
-import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowUpRight, BookOpen, Check, ChevronDown } from 'lucide-react';
+import { EntityCatalogPanel } from './EntityCatalogPanel';
+import {
+  identityDraft,
+  useEntityDrafts,
+  type CardDraft,
+  type EntityDraft,
+  type EntityDrafts,
+} from './drafts';
 import type { Project } from '../contracts/project';
 import type { EntityBatch } from '../contracts/entities';
 import type { EntityIdentity, EntityMergePreview } from '../contracts/entityIdentity';
@@ -7,13 +15,12 @@ import { WorkspaceScreen, useWorkspaceDetail } from '../components/WorkspaceScre
 import { request, native } from '../platform/client';
 import { t, localizeMessage, useLocale } from '../i18n';
 import type { EntityManagerController } from './useEntityManager';
-import { identityOccurrences } from './occurrences';
+import { currentEntityBatches, identityOccurrences } from './occurrences';
 import { EntityRelations } from './EntityRelations';
-
-type EntityDraft = Omit<EntityIdentity, 'aliases'> & { aliases: string };
 
 export function EntityManager({
   project,
+  drafts: shared,
   manager,
   batches,
   onClose,
@@ -23,73 +30,94 @@ export function EntityManager({
   onChanged,
 }: {
   project: Project;
+  drafts?: EntityDrafts;
   manager: EntityManagerController;
   batches: EntityBatch[];
   onClose: () => void;
   onError: (e: unknown) => void;
-  onPassage: (section: string, node: string | null, quote: string) => void;
+  onPassage: (section: string, node: string | null, quote: string, from?: number) => void;
   onSource: (id: string) => void;
   onChanged: () => void;
 }) {
   useLocale();
-  const [query, setQuery] = useState(''),
-    [kind, setKind] = useState(''),
-    [status, setStatus] = useState(''),
-    [draft, setDraft] = useState<EntityDraft | null>(null),
-    [target, setTarget] = useState(''),
-    [preview, setPreview] = useState<EntityMergePreview | null>(null),
-    [card, setCard] = useState<{
-      id: string;
-      fingerprint: string;
-      title: string;
-      kind: string;
-      aliases: string;
-      body: string;
-    } | null>(null);
-  const identities = manager.catalog.entities.filter((e) => !e.redirect),
-    selected = draft ? manager.catalog.entities.find((e) => e.id === draft.id) : null;
-  const search = query.trim().toLocaleLowerCase();
-  const matches = (name: string) => name.toLocaleLowerCase().includes(search);
-  const kinds = [...new Set(identities.map((entity) => entity.kind))].sort();
-  const activeKind = kinds.includes(kind) ? kind : '';
+  const local = useEntityDrafts(project, 0);
+  const drafts = shared ?? local;
+  const [draft, setDraft] = useState<EntityDraft | null>(() => {
+    const identity = [...drafts.identities.values()].at(-1);
+    if (identity) return identity;
+    const pending = manager.catalog.entities.find(
+      (e) =>
+        !e.redirect &&
+        (drafts.relations.has(e.id) || e.sourceIds.some((id) => drafts.cards.has(id))),
+    );
+    return pending ? identityDraft(pending) : null;
+  });
+  const [limit, setLimit] = useState(8);
+  const [saved, setSaved] = useState(false);
+  const [target, setTarget] = useState('');
+  const [preview, setPreview] = useState<EntityMergePreview | null>(null);
+  const [card, setCard] = useState<CardDraft | null>(
+    () => draft?.sourceIds.map((id) => drafts.cards.get(id)).find(Boolean) ?? null,
+  );
+  const [relation, setRelation] = useState(() =>
+    draft ? drafts.relations.get(draft.id) : undefined,
+  );
+  const identities = manager.catalog.entities.filter((e) => !e.redirect);
+  const selected = draft && identities.find((e) => e.id === draft.id);
+  const dirty = !!draft && (drafts.identities.has(draft.id) || !selected);
+  const hasDraft = (id: string) =>
+    drafts.identities.has(id) ||
+    drafts.relations.has(id) ||
+    manager.catalog.entities.find((e) => e.id === id)?.sourceIds.some((s) => drafts.cards.has(s));
+  const pendingMerge =
+    dirty || !!relation || hasDraft(target) || (!!selected && hasDraft(selected.id));
   const detail = useWorkspaceDetail<HTMLDivElement>(draft?.id);
-  const visible = identities.filter(
-    (e) =>
-      (!activeKind || e.kind === activeKind) &&
-      (!status || e.confirmed === (status === 'confirmed')) &&
-      [e.title, ...e.aliases].some(matches),
-  );
-  const names = new Set<string>();
-  const homonyms = new Set<string>();
-  for (const entity of identities) {
-    if (names.has(entity.title)) homonyms.add(entity.title);
-    names.add(entity.title);
-  }
   const merges = manager.merges.filter((merge) => !merge.undone);
-  const candidates = manager.sources.filter(
-    (s) => matches(s.title) && !identities.some((e) => e.sourceIds.includes(s.id)),
+  const live = useMemo(
+    () => currentEntityBatches(project, [...batches, ...manager.batches]),
+    [project, project.sections, batches, manager.batches],
   );
-  const detected = [
-    ...new Map(
-      [...batches, ...manager.batches].flatMap((b) =>
-        b.mentions.filter((m) => m.entityId && !m.sourceId).map((m) => [m.entityId!, m] as const),
-      ),
-    ).values(),
-  ].filter((m) => matches(m.title) && !identities.some((e) => e.detectedIds.includes(m.entityId!)));
-  const hits = selected
-    ? identityOccurrences(
-        project,
-        manager.catalog,
-        selected,
-        [...batches, ...manager.batches],
-        manager.sources,
-      )
-    : [];
+  const hits = useMemo(
+    () =>
+      selected
+        ? identityOccurrences(project, manager.catalog, selected, live, manager.sources)
+        : [],
+    [selected, project, project.sections, manager.catalog, live, manager.sources],
+  );
+  const change = (value: EntityDraft) => {
+    drafts.identities.delete(value.id);
+    if (
+      !selected ||
+      value.title !== selected.title ||
+      value.kind !== selected.kind ||
+      value.confirmed !== selected.confirmed ||
+      value.aliases !== selected.aliases.join(', ')
+    )
+      drafts.identities.set(value.id, value);
+    setSaved(false);
+    setDraft(value);
+  };
   const edit = (entity: EntityIdentity) => {
-    setDraft({ ...entity, aliases: entity.aliases.join(', ') });
+    setDraft(drafts.identities.get(entity.id) ?? identityDraft(entity));
+    setSaved(false);
+    setLimit(8);
     setTarget('');
     setPreview(null);
-    setCard(null);
+    setRelation(drafts.relations.get(entity.id));
+    setCard(entity.sourceIds.map((id) => drafts.cards.get(id)).find(Boolean) ?? null);
+  };
+  const updateCard = (next: CardDraft | null) => {
+    if (next) drafts.cards.set(next.id, next);
+    else if (card) drafts.cards.delete(card.id);
+    setCard(next);
+  };
+  const cancel = () => {
+    if (!draft || manager.busy) return;
+    drafts.identities.delete(draft.id);
+    setSaved(false);
+    setDraft(selected ? identityDraft(selected) : null);
+    if (!selected)
+      detail.current?.parentElement?.querySelector<HTMLButtonElement>('.entity-new')?.focus();
   };
   const create = () =>
     edit({
@@ -113,106 +141,15 @@ export function EntityManager({
       className="entity-manager"
     >
       <div className="entity-workspace">
-        <aside>
-          {(identities.length > 0 || candidates.length > 0 || detected.length > 0 || query) && (
-            <label>
-              {t('Rechercher une entité')}
-              <input value={query} onChange={(e) => setQuery(e.target.value)} />
-            </label>
-          )}
-          {identities.length > 0 && (
-            <>
-              <label>
-                {t('Type')}
-                <select value={activeKind} onChange={(e) => setKind(e.target.value)}>
-                  <option value="">{t('Tous les types')}</option>
-                  {kinds.map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t('Statut')}
-                <select value={status} onChange={(e) => setStatus(e.target.value)}>
-                  <option value="">{t('Tous les statuts')}</option>
-                  <option value="confirmed">{t('Confirmée')}</option>
-                  <option value="detected">{t('Détectée')}</option>
-                </select>
-              </label>
-            </>
-          )}
-          <button className="entity-new" onClick={create}>
-            <Plus size={15} aria-hidden="true" />
-            {t('Créer une entité')}
-          </button>
-          {!visible.length && (search || status || activeKind) && (
-            <p className="hint" role="status">{t('Aucun résultat')}</p>
-          )}
-          {visible.map((e) => (
-              <button
-                key={e.id}
-                aria-current={draft?.id === e.id ? 'true' : undefined}
-                onClick={() => edit(e)}
-              >
-                <strong>{e.title}</strong>
-                <small>
-                  {e.kind} · {t(e.confirmed ? 'Confirmée' : 'Détectée')}
-                  {homonyms.has(e.title) && ' · ' + e.id.slice(0, 8)}
-                </small>
-              </button>
-            ))}
-          {candidates.length > 0 && (
-            <details>
-              <summary>
-                {t('Fiches à rattacher')} ({candidates.length})
-              </summary>
-              {candidates.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() =>
-                    edit({
-                      id: crypto.randomUUID(),
-                      title: s.title,
-                      kind: s.kind,
-                      aliases: s.aliases,
-                      sourceIds: [s.id],
-                      detectedIds: [],
-                      confirmed: false,
-                    })
-                  }
-                >
-                  {s.title} ·{' '}
-                  {manager.owned.includes(s.vaultId) ? t('Fiche ariane') : t('Source externe')}
-                </button>
-              ))}
-            </details>
-          )}
-          {detected.length > 0 && (
-            <details>
-              <summary>
-                {t('Mentions détectées')} ({detected.length})
-              </summary>
-              {detected.map((m) => (
-                <button
-                  key={m.entityId}
-                  onClick={() =>
-                    edit({
-                      id: crypto.randomUUID(),
-                      title: m.title,
-                      kind: m.kind,
-                      aliases: [],
-                      sourceIds: [],
-                      detectedIds: [m.entityId!],
-                      confirmed: false,
-                    })
-                  }
-                >
-                  {m.title}
-                </button>
-              ))}
-            </details>
-          )}
-        </aside>
+        <EntityCatalogPanel
+          identities={identities}
+          manager={manager}
+          batches={live}
+          drafts={drafts}
+          current={draft?.id}
+          edit={edit}
+          create={create}
+        />
         <div ref={detail} className="entity-detail">
           {manager.error && (
             <p role="alert">
@@ -225,24 +162,40 @@ export function EntityManager({
               <form
                 className="entity-identity"
                 key={draft.id}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229 || manager.busy) return;
+                  if (e.key === 'Escape' && dirty) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cancel();
+                  }
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    e.currentTarget.requestSubmit();
+                  }
+                }}
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (!dirty || manager.busy || !draft.title.trim() || !draft.kind.trim()) return;
                   const aliases = draft.aliases
                     .split(',')
                     .map((name) => name.trim())
                     .filter(Boolean);
+                  const entity = {
+                    ...(selected ?? draft),
+                    title: draft.title.trim(),
+                    kind: draft.kind.trim(),
+                    confirmed: draft.confirmed,
+                    aliases,
+                  };
                   void manager
-                    .apply({
-                      action: 'save',
-                      entity: {
-                        ...(selected ?? draft),
-                        title: draft.title,
-                        kind: draft.kind,
-                        confirmed: draft.confirmed,
-                        aliases,
-                      },
+                    .apply({ action: 'save', entity })
+                    .then(() => {
+                      drafts.identities.delete(entity.id);
+                      setDraft(identityDraft(entity));
+                      setSaved(true);
+                      onChanged();
                     })
-                    .then(() => onChanged())
                     .catch(() => {});
                 }}
               >
@@ -253,7 +206,8 @@ export function EntityManager({
                     required
                     autoFocus={!selected}
                     value={draft.title}
-                    onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                    readOnly={manager.busy}
+                    onChange={(e) => change({ ...draft, title: e.target.value })}
                   />
                 </label>
                 <label>
@@ -261,29 +215,120 @@ export function EntityManager({
                   <input
                     required
                     value={draft.kind}
-                    onChange={(e) => setDraft({ ...draft, kind: e.target.value })}
+                    readOnly={manager.busy}
+                    onChange={(e) => change({ ...draft, kind: e.target.value })}
                   />
                 </label>
                 <label>
                   {t('Alias')}
                   <input
+                    placeholder={t('Séparez les alias par des virgules')}
                     value={draft.aliases}
-                    onChange={(e) => setDraft({ ...draft, aliases: e.target.value })}
+                    readOnly={manager.busy}
+                    onChange={(e) => change({ ...draft, aliases: e.target.value })}
                   />
                 </label>
                 <label>
                   <input
                     type="checkbox"
                     checked={draft.confirmed}
-                    onChange={(e) => setDraft({ ...draft, confirmed: e.target.checked })}
+                    disabled={manager.busy}
+                    onChange={(e) => change({ ...draft, confirmed: e.target.checked })}
                   />
                   {t('Identité confirmée')}
                 </label>
-                <button className="primary" disabled={manager.busy}>{t('Enregistrer')}</button>
+                <div className="entity-save">
+                  <span role="status">
+                    {saved ? (
+                      <>
+                        <Check size={14} aria-hidden="true" />
+                        {t('Enregistré')}
+                      </>
+                    ) : drafts.identities.has(draft.id) ? (
+                      t('Modifications non enregistrées')
+                    ) : null}
+                  </span>
+                  {dirty && (
+                    <button type="button" disabled={manager.busy} onClick={cancel}>
+                      {t('Annuler')}
+                    </button>
+                  )}
+                  <button
+                    className="primary"
+                    aria-keyshortcuts="Meta+Enter Control+Enter"
+                    disabled={!dirty || manager.busy || !draft.title.trim() || !draft.kind.trim()}
+                  >
+                    {t('Enregistrer')}
+                  </button>
+                </div>
               </form>
               {selected && (
                 <>
-                  <h2>{t('Fiches et sources')}</h2>
+                  <h2>
+                    {t('Occurrences')} <small>{hits.length}</small>
+                  </h2>
+                  {!hits.length && (
+                    <p className="hint">{t('Aucune occurrence dans les textes actuels.')}</p>
+                  )}
+                  <div className="entity-hits">
+                    {hits.slice(0, limit).map((h) => (
+                      <div key={h.key}>
+                        <button
+                          className="entity-hit"
+                          disabled={manager.busy}
+                          onClick={() => onPassage(h.section, h.node, h.matched, h.from)}
+                        >
+                          <strong>
+                            {h.title || t('Sans titre')}{' '}
+                            <ArrowUpRight size={14} aria-hidden="true" />
+                          </strong>
+                          <span>
+                            {h.excerpt.slice(0, h.excerptOffset)}
+                            <mark>{h.kind === 'reference' ? t('Référence') : h.matched}</mark>
+                            {h.excerpt.slice(
+                              h.excerptOffset + h.matched.replace(/\s+/g, ' ').length,
+                            )}
+                          </span>
+                        </button>
+                        {h.ambiguous && (
+                          <>
+                            <small>{t('Homonyme à résoudre')}</small>
+                            {native && selected.sourceIds.length === 1 && (
+                              <button
+                                disabled={manager.busy}
+                                onClick={() =>
+                                  void manager
+                                    .run(() =>
+                                      request('resolveDetectedEntity', {
+                                        projectPath: project.path,
+                                        section: h.section,
+                                        revision: project.sections.find((s) => s.id === h.section)!
+                                          .revision,
+                                        from: h.from,
+                                        to: h.to,
+                                        source: selected.sourceIds[0],
+                                      }),
+                                    )
+                                    .then(onChanged)
+                                    .catch(() => {})
+                                }
+                              >
+                                {t('Associer cette mention')}
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    ))}
+                    {hits.length > limit && (
+                      <button onClick={() => setLimit((n) => n + 8)}>
+                        {t('Afficher les suivantes')}
+                      </button>
+                    )}
+                  </div>
+                  <h2>
+                    {t('Fiches et sources')} <small>{selected.sourceIds.length}</small>
+                  </h2>
                   {selected.sourceIds.map((id) => {
                     const s = manager.sources.find((s) => s.id === id);
                     return (
@@ -298,19 +343,22 @@ export function EntityManager({
                             </button>
                             {manager.owned.includes(s.vaultId) && (
                               <button
+                                disabled={manager.busy}
                                 onClick={() =>
                                   void manager
                                     .run(() => request('source', { id: s.id }))
                                     .then((full) => {
-                                      if (full)
-                                        setCard({
-                                          id: full.id,
-                                          fingerprint: full.fingerprint,
-                                          title: full.title,
-                                          kind: full.kind,
-                                          aliases: full.aliases.join(', '),
-                                          body: full.text,
-                                        });
+                                      if (full?.id === id && manager.owned.includes(full.vaultId))
+                                        setCard(
+                                          drafts.cards.get(full.id) ?? {
+                                            id: full.id,
+                                            fingerprint: full.fingerprint,
+                                            title: full.title,
+                                            kind: full.kind,
+                                            aliases: full.aliases.join(', '),
+                                            body: full.text,
+                                          },
+                                        );
                                     })
                                     .catch(() => {})
                                 }
@@ -325,33 +373,35 @@ export function EntityManager({
                       </div>
                     );
                   })}
-                  <label>
-                    {t('Rattacher une fiche existante')}
-                    <select
-                      value=""
-                      disabled={manager.busy}
-                      onChange={(e) => {
-                        const id = e.target.value;
-                        if (id)
-                          void manager
-                            .apply({
-                              action: 'save',
-                              entity: { ...selected, sourceIds: [...selected.sourceIds, id] },
-                            })
-                            .then(() => onChanged())
-                            .catch(() => {});
-                      }}
-                    >
-                      <option value="">{t('Choisir une fiche')}</option>
-                      {manager.sources
-                        .filter((s) => !selected.sourceIds.includes(s.id))
-                        .map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.title} · {s.kind} · {s.path}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
+                  {manager.sources.some((s) => !selected.sourceIds.includes(s.id)) && (
+                    <label>
+                      {t('Rattacher une fiche existante')}
+                      <select
+                        value=""
+                        disabled={manager.busy}
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          if (id)
+                            void manager
+                              .apply({
+                                action: 'save',
+                                entity: { ...selected, sourceIds: [...selected.sourceIds, id] },
+                              })
+                              .then(() => onChanged())
+                              .catch(() => {});
+                        }}
+                      >
+                        <option value="">{t('Choisir une fiche')}</option>
+                        {manager.sources
+                          .filter((s) => !selected.sourceIds.includes(s.id))
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.title} · {s.kind} · {s.path}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
                   {!selected.sourceIds.length && (
                     <button
                       disabled={manager.busy}
@@ -422,7 +472,7 @@ export function EntityManager({
                             }),
                           )
                           .then(() => {
-                            setCard(null);
+                            updateCard(null);
                             onChanged();
                           })
                           .catch(() => {});
@@ -434,7 +484,8 @@ export function EntityManager({
                         <input
                           required
                           value={card.title}
-                          onChange={(e) => setCard({ ...card, title: e.target.value })}
+                          readOnly={manager.busy}
+                          onChange={(e) => updateCard({ ...card, title: e.target.value })}
                         />
                       </label>
                       <label>
@@ -442,67 +493,43 @@ export function EntityManager({
                         <input
                           required
                           value={card.kind}
-                          onChange={(e) => setCard({ ...card, kind: e.target.value })}
+                          readOnly={manager.busy}
+                          onChange={(e) => updateCard({ ...card, kind: e.target.value })}
                         />
                       </label>
                       <label>
                         {t('Alias')}
                         <input
                           value={card.aliases}
-                          onChange={(e) => setCard({ ...card, aliases: e.target.value })}
+                          readOnly={manager.busy}
+                          onChange={(e) => updateCard({ ...card, aliases: e.target.value })}
                         />
                       </label>
                       <label>
                         {t('Contenu')}
                         <textarea
                           value={card.body}
-                          onChange={(e) => setCard({ ...card, body: e.target.value })}
+                          readOnly={manager.busy}
+                          onChange={(e) => updateCard({ ...card, body: e.target.value })}
                         />
                       </label>
                       <button disabled={manager.busy}>{t('Enregistrer la fiche')}</button>
-                      <button type="button" onClick={() => setCard(null)}>
+                      <button
+                        type="button"
+                        disabled={manager.busy}
+                        onClick={() => updateCard(null)}
+                      >
                         {t('Annuler')}
                       </button>
                     </form>
                   )}
-                  <h2>{t('Occurrences')} <small>{hits.length}</small></h2>
-                  {!hits.length && <p className="hint">{t('Aucune occurrence dans les textes actuels.')}</p>}
-                  {hits.map((h) => (
-                    <div key={h.key}>
-                      <button onClick={() => onPassage(h.section, h.node, h.matched)}>
-                        {h.title} · {h.excerpt}
-                      </button>
-                      {h.ambiguous && (
-                        <>
-                          <small>{t('Homonyme à résoudre')}</small>
-                          {native && selected.sourceIds.length === 1 && (
-                            <button
-                              disabled={manager.busy}
-                              onClick={() =>
-                                void manager
-                                  .run(() =>
-                                    request('resolveDetectedEntity', {
-                                      projectPath: project.path,
-                                      section: h.section,
-                                      revision: project.sections.find((s) => s.id === h.section)!
-                                        .revision,
-                                      from: h.from,
-                                      to: h.to,
-                                      source: selected.sourceIds[0],
-                                    }),
-                                  )
-                                  .then(onChanged)
-                                  .catch(() => {})
-                              }
-                            >
-                              {t('Associer cette mention')}
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  ))}
                   <EntityRelations
+                    draft={relation}
+                    onDraft={(value) => {
+                      if (value) drafts.relations.set(selected.id, value);
+                      else drafts.relations.delete(selected.id);
+                      setRelation(value ?? undefined);
+                    }}
                     key={selected.id}
                     entity={selected}
                     manager={manager}
@@ -513,143 +540,172 @@ export function EntityManager({
                     onSource={onSource}
                     onPassage={onPassage}
                   />
-                  <h2>{t('Fusion manuelle')}</h2>
-                  <select
-                    aria-label={t('Identité conservée')}
-                    value={target}
-                    onChange={(e) => {
-                      setTarget(e.target.value);
-                      setPreview(null);
-                    }}
-                  >
-                    <option value="">{t('Choisir une entité')}</option>
-                    {identities
-                      .filter((e) => e.id !== selected.id)
-                      .map((e) => (
-                        <option key={e.id} value={e.id}>
-                          {e.title} · {e.kind} · {e.id.slice(0, 8)}
-                        </option>
-                      ))}
-                  </select>
-                  <button
-                    disabled={!target || manager.busy}
-                    onClick={() =>
-                      void manager
-                        .run(() =>
-                          request('entityMergePreview', {
-                            projectPath: project.path,
-                            source: selected.id,
-                            target,
-                          }),
-                        )
-                        .then((v) => {
-                          if (v) setPreview(v);
-                        })
-                        .catch(() => {})
-                    }
-                  >
-                    {t('Prévisualiser la fusion')}
-                  </button>
-                  {preview?.source.id === selected.id && preview.target.id === target && (
-                    <div className="entity-merge-preview">
-                      <p>
-                        {preview.source.title} → {preview.target.title}
-                      </p>
-                      <p>
-                        {t(
-                          'Les fiches originales sont conservées. Les alias et références seront réunis.',
-                        )}
-                      </p>
-                      <p>
-                        {t('Alias')} :{' '}
-                        {[
-                          preview.source.title,
-                          ...preview.source.aliases,
-                          ...preview.target.aliases,
-                        ].join(', ')}
-                      </p>
-                      <p>
-                        {t('Relations')} : {preview.relations.length}
-                      </p>
-                      <p>
-                        {t('Fiches et sources')} :{' '}
-                        {[...preview.source.sourceIds, ...preview.target.sourceIds]
-                          .map((id) => manager.sources.find((s) => s.id === id)?.title ?? id)
-                          .join(', ')}
-                      </p>
-                      <p>
-                        {t('Occurrences')} :{' '}
-                        {
-                          identityOccurrences(
-                            project,
-                            manager.catalog,
-                            preview.source,
-                            [...batches, ...manager.batches],
-                            manager.sources,
-                          ).length
-                        }{' '}
-                        →{' '}
-                        {
-                          identityOccurrences(
-                            project,
-                            manager.catalog,
-                            preview.target,
-                            [...batches, ...manager.batches],
-                            manager.sources,
-                          ).length
-                        }
-                      </p>
-                      <p>
-                        {t('Type conservé')} : {preview.target.kind}
-                      </p>
-                      <p>
-                        {t('Vues concernées')} :{' '}
-                        {manager.views
-                          .filter((v) =>
-                            v.query.groups.some((g) =>
-                              g.some(
-                                (t) =>
-                                  t.kind === 'entity' &&
-                                  [preview.source.id, preview.target.id].includes(t.id),
-                              ),
-                            ),
-                          )
-                          .map((v) => v.name)
-                          .join(', ') || '0'}
-                      </p>
-                      {preview.relations.map((r) => (
-                        <p key={r.id}>
-                          {r.name} · {t(r.status === 'confirmed' ? 'Confirmée' : 'Proposée')}
-                          {r.provenance ? ' · ' + t('Sourcée') : ''}
-                        </p>
-                      ))}
-                      <button
+                  {identities.length > 1 && (
+                    <details className="entity-merge" key={selected.id + '-merge'}>
+                      <summary>
+                        <ChevronDown size={14} aria-hidden="true" />
+                        {t('Fusion manuelle')}
+                      </summary>
+                      <select
+                        aria-label={t('Identité conservée')}
                         disabled={manager.busy}
+                        value={target}
+                        onChange={(e) => {
+                          setTarget(e.target.value);
+                          setPreview(null);
+                        }}
+                      >
+                        <option value="">{t('Choisir une entité')}</option>
+                        {identities
+                          .filter((e) => e.id !== selected.id)
+                          .map((e) => (
+                            <option key={e.id} value={e.id}>
+                              {e.title} · {e.kind} · {e.id.slice(0, 8)}
+                            </option>
+                          ))}
+                      </select>
+                      <button
+                        disabled={!target || manager.busy || !!pendingMerge}
                         onClick={() =>
                           void manager
-                            .apply({
-                              action: 'merge',
-                              source: preview.source.id,
-                              target: preview.target.id,
-                              token: preview.token,
-                            })
-                            .then(() => {
-                              setDraft(null);
-                              setPreview(null);
-                              onChanged();
+                            .run(() =>
+                              request('entityMergePreview', {
+                                projectPath: project.path,
+                                source: selected.id,
+                                target,
+                              }),
+                            )
+                            .then((v) => {
+                              if (v) setPreview(v);
                             })
                             .catch(() => {})
                         }
                       >
-                        {t('Confirmer la fusion')}
+                        {t('Prévisualiser la fusion')}
                       </button>
-                    </div>
+                      {pendingMerge && (
+                        <p className="hint">
+                          {t('Enregistrez ou annulez les modifications avant la fusion.')}
+                        </p>
+                      )}
+                      {!pendingMerge &&
+                        preview?.source.id === selected.id &&
+                        preview.target.id === target && (
+                          <div className="entity-merge-preview">
+                            <p>
+                              {preview.source.title} → {preview.target.title}
+                            </p>
+                            <p>
+                              {t(
+                                'Les fiches originales sont conservées. Les alias et références seront réunis.',
+                              )}
+                            </p>
+                            <p>
+                              {t('Alias')} :{' '}
+                              {[
+                                preview.source.title,
+                                ...preview.source.aliases,
+                                ...preview.target.aliases,
+                              ].join(', ')}
+                            </p>
+                            <p>
+                              {t('Relations')} : {preview.relations.length}
+                            </p>
+                            <p>
+                              {t('Fiches et sources')} :{' '}
+                              {[...preview.source.sourceIds, ...preview.target.sourceIds]
+                                .map((id) => manager.sources.find((s) => s.id === id)?.title ?? id)
+                                .join(', ')}
+                            </p>
+                            <p>
+                              {t('Occurrences')} :{' '}
+                              {
+                                identityOccurrences(
+                                  project,
+                                  manager.catalog,
+                                  preview.source,
+                                  live,
+                                  manager.sources,
+                                ).length
+                              }{' '}
+                              →{' '}
+                              {
+                                identityOccurrences(
+                                  project,
+                                  manager.catalog,
+                                  preview.target,
+                                  live,
+                                  manager.sources,
+                                ).length
+                              }
+                            </p>
+                            <p>
+                              {t('Type conservé')} : {preview.target.kind}
+                            </p>
+                            <p>
+                              {t('Vues concernées')} :{' '}
+                              {manager.views
+                                .filter((v) =>
+                                  v.query.groups.some((g) =>
+                                    g.some(
+                                      (t) =>
+                                        t.kind === 'entity' &&
+                                        [preview.source.id, preview.target.id].includes(t.id),
+                                    ),
+                                  ),
+                                )
+                                .map((v) => v.name)
+                                .join(', ') || '0'}
+                            </p>
+                            {preview.relations.map((r) => (
+                              <p key={r.id}>
+                                {r.name} · {t(r.status === 'confirmed' ? 'Confirmée' : 'Proposée')}
+                                {r.provenance ? ' · ' + t('Sourcée') : ''}
+                              </p>
+                            ))}
+                            <button
+                              disabled={manager.busy}
+                              onClick={() =>
+                                void manager
+                                  .apply({
+                                    action: 'merge',
+                                    source: preview.source.id,
+                                    target: preview.target.id,
+                                    token: preview.token,
+                                  })
+                                  .then(() => {
+                                    setDraft(null);
+                                    setPreview(null);
+                                    onChanged();
+                                  })
+                                  .catch(() => {})
+                              }
+                            >
+                              {t('Confirmer la fusion')}
+                            </button>
+                          </div>
+                        )}
+                    </details>
                   )}
                 </>
               )}
             </>
           ) : (
-            <p className="entity-placeholder">{t('Choisissez une entité ou créez-en une.')}</p>
+            <div className="entity-placeholder">
+              <BookOpen size={25} aria-hidden="true" strokeWidth={1.5} />
+              <h2>
+                {identities.length
+                  ? t('Choisissez une entité')
+                  : t('Personnages, lieux et autres noms')}
+              </h2>
+              <p>
+                {identities.length
+                  ? t('Retrouvez ses passages, ses relations et ses sources.')
+                  : t(
+                      'Regroupez un nom et ses alias pour retrouver chaque apparition dans le manuscrit.',
+                    )}
+              </p>
+            </div>
           )}
           {merges.length > 0 && (
             <details>
@@ -657,7 +713,7 @@ export function EntityManager({
               {merges.map((m) => (
                 <button
                   key={m.id}
-                  disabled={manager.busy}
+                  disabled={manager.busy || hasDraft(m.target) || hasDraft(m.source)}
                   onClick={() =>
                     void manager
                       .apply({ action: 'undoMerge', id: m.id })

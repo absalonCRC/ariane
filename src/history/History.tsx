@@ -1,3 +1,4 @@
+import { Dialog } from '../components/Dialog';
 import { shortcutLabel } from '../i18n/shortcut';
 import { positionHighlight } from '../components/controlHighlight';
 import { useLayoutEffect, useMemo, useRef } from 'react';
@@ -68,6 +69,8 @@ export function History(p: HistoryProps) {
     view,
     setView,
     confirm,
+    restoreError,
+    setRestoreError,
     setConfirm,
     changeIndex,
     diffRef,
@@ -116,6 +119,11 @@ export function History(p: HistoryProps) {
     for (const child of list.children) observer.observe(child);
     return () => observer.disconnect();
   }, [tab]);
+  function cancelRestore() {
+    if (busy) return;
+    setConfirm(null);
+    setRestoreError('');
+  }
   const changedTrials = metadata.includes(t('Reformulations modifiées'));
   const tabs = [
     { value: 'changes', icon: Columns2, label: t('Modifications') },
@@ -132,12 +140,35 @@ export function History(p: HistoryProps) {
             setCreating={setCreating}
             onlyChanged={onlyChanged}
             setOnlyChanged={setOnlyChanged}
-            loading={loading}
+            loading={loading || !!error || loaded.left?.id !== leftId}
             loaded={loaded}
             setConfirm={setConfirm}
           />,
           p.toolsHost,
         )}
+      {confirm && confirm === loaded.left && confirm.id === leftId && (
+        <Dialog modal title={t('Restaurer cette version ?')} onClose={cancelRestore}>
+          <div className="history-confirm">
+            <strong>{confirm.automatic ? t('Sauvegarde automatique') : confirm.name}</strong>
+            <time dateTime={confirm.created}>{versionDate(confirm.created, true)}</time>
+            <p className="restore-scope">
+              {confirm.scope
+                ? t('Section et ses scènes') + ' · ' +
+                  (confirm.sections.find((s) => s.id === confirm.scope)?.title ||
+                   scopeTitles.get(confirm.scope) || t('Sans titre'))
+                : t('Tout le projet') + ' · ' + p.project.name}
+            </p>
+            <p>{t('Une version de l’état actuel sera conservée avant la restauration.')}</p>
+            {restoreError && <p role="alert" className="error-text">{localizeMessage(restoreError)}</p>}
+            <div className="dialog-actions">
+              <button autoFocus disabled={busy} onClick={cancelRestore}>{t('Annuler')}</button>
+              <button className="primary" disabled={busy || loading} onClick={() => void restore()}>
+                {busy ? t('Restauration en cours…') : t('Confirmer la restauration')}
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       <WorkspacePageHeading
         title={t('Versions')}
         subtitle={p.project.name}
@@ -491,22 +522,6 @@ export function History(p: HistoryProps) {
                       )}
                     </div>
                   )}
-                </div>
-              )}
-              {confirm && (
-                <div className="history-confirm" role="alert">
-                  <p>
-                    {t('Restaurer « {0} » {1} ? L’état actuel sera conservé avant restauration.', {
-                      0: confirm.name,
-                      1: confirm.scope ? t('pour sa section') : t('pour tout le projet'),
-                    })}
-                  </p>
-                  <button disabled={busy} onClick={() => setConfirm(null)}>
-                    {t('Annuler')}
-                  </button>
-                  <button disabled={busy} onClick={() => void restore()}>
-                    {t('Confirmer la restauration')}
-                  </button>
                 </div>
               )}
               {loading ? (

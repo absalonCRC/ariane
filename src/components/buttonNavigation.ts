@@ -2,6 +2,14 @@ import type { KeyboardEvent } from 'react';
 
 // Move focus only. Space or Enter still activates the current command.
 export function navigateOptions(event: KeyboardEvent<HTMLElement>, columns = 0) {
+  navigationTarget(event, columns)?.focus();
+}
+
+export function navigationTarget(
+  event: KeyboardEvent<HTMLElement>,
+  columns = 0,
+  selector = 'button:enabled',
+) {
   if (
     event.defaultPrevented ||
     event.altKey ||
@@ -9,6 +17,7 @@ export function navigateOptions(event: KeyboardEvent<HTMLElement>, columns = 0) 
     event.metaKey ||
     event.shiftKey ||
     event.nativeEvent.isComposing ||
+    event.nativeEvent.keyCode === 229 ||
     !(event.target instanceof HTMLButtonElement)
   )
     return;
@@ -23,9 +32,7 @@ export function navigateOptions(event: KeyboardEvent<HTMLElement>, columns = 0) 
             ? columns
             : 0;
   if (!step && event.key !== 'Home' && event.key !== 'End') return;
-  const buttons = Array.from(
-    event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled'),
-  );
+  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(selector));
   const index = buttons.indexOf(event.target);
   if (index < 0) return;
   event.preventDefault();
@@ -36,5 +43,5 @@ export function navigateOptions(event: KeyboardEvent<HTMLElement>, columns = 0) 
       : event.key === 'End'
         ? buttons.length - 1
         : (index + step + buttons.length) % buttons.length;
-  buttons[next]?.focus();
+  return buttons[next];
 }

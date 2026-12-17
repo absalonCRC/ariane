@@ -214,7 +214,7 @@
   background: var(--theme-raised);
   box-shadow: var(--control-shadow);
 }
-.window-drag-region ~ .return-project { left: 88px; }
+.window-drag-region ~ .welcome .return-project { left: 88px; }
 @media (max-width: 760px) {
   .return-project { width: var(--window-control-height); padding: 0; }
   .return-project span { display: none; }
@@ -241,7 +241,7 @@
   box-shadow: var(--control-shadow);
   border-radius: 20px;
   z-index: 36;
-  padding: calc(var(--space-md) + var(--sidebar-wordmark-height) + var(--space-xs))
+  padding: var(--space-md)
     calc(var(--space-lg) - var(--sidebar-panel-inset)) 49px;
   animation: slide-in 0.18s ease-out;
 }
@@ -251,9 +251,14 @@
 }
 .app[data-macos-window] .binder {
   border-top-left-radius: 12px;
+  padding-top: var(--space-gutter);
 }
 @media (max-width: 760px) {
+  .app .binder .panel-top {
+    padding-right: var(--space-xl);
+  }
   .app .binder {
+    padding-top: var(--space-md);
     top: var(--binder-drawer-top);
     box-shadow: var(--panel-shadow);
   }

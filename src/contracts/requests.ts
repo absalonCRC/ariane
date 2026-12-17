@@ -165,9 +165,11 @@ export interface Requests {
   update: { section: Section };
   reorder: { ids: string[]; id: string; parent?: string | null };
   settings: { value: Partial<Settings>; projectPath?: string; sessionOnly?: boolean };
+  previewExternal: { projectPath: string; id: string; branch: string; revision: number };
   resolveExternal: {
     id: string;
     keepLocal: boolean;
+    fingerprint?: string;
     pending?: string | null;
     pendingWritingAids?: WritingAid[];
   };
@@ -204,7 +206,7 @@ export interface Requests {
     resolutions: MergeResolution[];
   };
   restore: { id: string };
-  export: { path: string; format: string; scope?: string | null };
+  export: { path: string; format: string; scope?: string | null; projectPath: string; branch?: string; job: string };
   cite: { id: string; payload: unknown };
   enrich: { projectPath: string };
   ignoreEnrichment: { projectPath: string; source: string; evidence?: string | null };
@@ -271,7 +273,7 @@ export interface Requests {
     projectPath?: string | null;
   };
   quit: {};
-  cancelExport: {};
+  cancelExport: { job: string };
   marginPins: { projectPath: string; section: string };
   pinSource: { projectPath: string; section: string; id: string };
   unpinSource: { projectPath: string; section: string; id: string };
@@ -344,6 +346,7 @@ export interface Responses {
   update: Section[];
   reorder: Section[];
   settings: unknown;
+  previewExternal: { text: string; fingerprint: string };
   resolveExternal: Project;
   vaults: Vault[];
   connectVault: Vault[];
@@ -404,7 +407,7 @@ export interface Responses {
   revisionCheck: RevisionResult;
   voiceTranscribe: VoiceResult;
   quit: unknown;
-  cancelExport: unknown;
+  cancelExport: boolean;
   marginPins: Source[];
   pinSource: Source[];
   unpinSource: Source[];

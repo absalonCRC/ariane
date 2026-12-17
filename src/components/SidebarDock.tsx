@@ -1,7 +1,7 @@
 import { t, useLocale } from '../i18n';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { SidebarDockLiquid } from './SidebarDockLiquid';
 import { ThemeSwitcher } from './ThemeSwitcher';
+import { navigationTarget } from './buttonNavigation';
 
 export function SidebarDock({
   expanded: sidebarOpen,
@@ -23,6 +23,7 @@ export function SidebarDock({
   useLocale();
   const dock = useRef<HTMLElement>(null);
   const actions = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<HTMLButtonElement | null>(null);
   const attachActions = useCallback(
     (element: HTMLDivElement | null) => {
       actions.current = element;
@@ -31,10 +32,8 @@ export function SidebarDock({
     [onActionsHost],
   );
   const [peek, setPeek] = useState(false);
-  const [liquidTarget, setLiquidTarget] = useState<number | null>(null);
   const opening = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const release = useRef<ReturnType<typeof setTimeout> | null>(null);
   const expanded = sidebarOpen && !themeOnly;
   const visible = !themeOnly && (expanded || peek);
   const clearOpening = () => {
@@ -45,15 +44,9 @@ export function SidebarDock({
     if (closing.current !== null) clearTimeout(closing.current);
     closing.current = null;
   };
-  const clearRelease = () => {
-    if (release.current !== null) clearTimeout(release.current);
-    release.current = null;
-  };
   const collapse = () => {
     clearOpening();
     clearClosing();
-    clearRelease();
-    setLiquidTarget(null);
     setPeek(false);
     if (actions.current?.contains(document.activeElement))
       dock.current
@@ -76,19 +69,23 @@ export function SidebarDock({
     () => () => {
       clearOpening();
       clearClosing();
-      clearRelease();
     },
     [],
   );
   useLayoutEffect(() => {
     clearOpening();
     clearClosing();
-    clearRelease();
-    setLiquidTarget(null);
     setPeek(false);
     if (!expanded && actions.current?.contains(document.activeElement))
       dock.current?.querySelector<HTMLButtonElement>('.theme-switcher')?.focus();
   }, [expanded, busy, themeOnly]);
+  useLayoutEffect(() => {
+    // A second arrow after Escape must wait until the shortcuts are no longer inert.
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    if (visible && !busy && target && dock.current?.contains(document.activeElement))
+      target.focus({ preventScroll: true });
+  }, [visible, busy]);
   return (
     <nav
       ref={dock}
@@ -98,38 +95,11 @@ export function SidebarDock({
       aria-label={t(themeOnly ? 'Thème' : 'Accès du projet')}
       inert={busy}
       onPointerEnter={clearClosing}
-      onPointerOver={(event) => {
-        if (!visible || expanded || busy || event.pointerType === 'touch') return;
-        const button = event.target instanceof Element && event.target.closest('button');
-        const angle =
-          button && actions.current?.contains(button)
-            ? Number.parseFloat(getComputedStyle(button).getPropertyValue('--shortcut-angle'))
-            : NaN;
-        if (Number.isFinite(angle)) {
-          clearRelease();
-          setLiquidTarget((angle * Math.PI) / 180);
-        } else if (liquidTarget !== null && release.current === null) {
-          // Keep the drop extended across the gaps between shortcuts.
-          release.current = setTimeout(() => {
-            release.current = null;
-            setLiquidTarget(null);
-          }, 130);
-        }
-      }}
-      onPointerLeave={() => {
-        clearRelease();
-        setLiquidTarget(null);
-        leave();
-      }}
+      onPointerLeave={leave}
       onFocusCapture={(event) => {
         clearClosing();
-        if (
-          !themeOnly &&
-          !expanded &&
-          !busy &&
-          !event.currentTarget.contains(event.relatedTarget) &&
-          event.target.matches(':focus-visible')
-        ) {
+        if (themeOnly || expanded || busy || !event.target.matches(':focus-visible')) return;
+        if (!event.currentTarget.contains(event.relatedTarget)) {
           clearOpening();
           setPeek(true);
         }
@@ -138,6 +108,30 @@ export function SidebarDock({
         if (!event.currentTarget.contains(event.relatedTarget)) leave();
       }}
       onKeyDown={(event) => {
+        if (
+          themeOnly ||
+          busy ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.nativeEvent.keyCode === 229
+        )
+          return;
+        const target = expanded
+          ? navigationTarget(event)
+          : navigationTarget(
+              event,
+              actions.current && getComputedStyle(actions.current).position === 'absolute' ? -1 : 1,
+              'button:enabled:not(.binder-footer-trash)',
+            );
+        if (target) {
+          if (visible || target === event.target) target.focus({ preventScroll: true });
+          else {
+            clearOpening();
+            clearClosing();
+            pendingFocus.current = target;
+            setPeek(true);
+          }
+        }
         if (event.key === 'Escape' && !expanded && visible) {
           event.preventDefault();
           event.stopPropagation();
@@ -146,12 +140,13 @@ export function SidebarDock({
       }}
     >
       <div className="binder-footer-actions">
-        {!themeOnly && !expanded && <SidebarDockLiquid target={liquidTarget} />}
         {onToggleTheme && (
           <span
             className="binder-footer-theme"
+            onPointerDown={clearOpening}
             onPointerEnter={(event) => {
-              if (themeOnly || expanded || busy || event.pointerType === 'touch') return;
+              if (themeOnly || visible || busy || event.buttons || event.pointerType === 'touch')
+                return;
               clearOpening();
               clearClosing();
               opening.current = setTimeout(() => {

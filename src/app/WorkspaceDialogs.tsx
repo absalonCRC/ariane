@@ -3,15 +3,17 @@ import { t, useLocale } from '../i18n';
 import { ImportProject } from '../project/ImportProject';
 import { ManuscriptDialog } from '../project/ManuscriptDialog';
 import { Presence } from '../components/Presence';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import type { Workspace } from './useWorkspace';
 import { choosePath } from './choosePath';
 import { native } from '../platform/client';
 import { ProjectCatalog } from '../project/ProjectCatalog';
+import { ExternalConflict } from '../project/ExternalConflict';
 import { Preparation } from '../project/Preparation';
 import { Preferences } from './Preferences';
 import { WriterProfile } from '../profile/WriterProfile';
 import { Dialog } from '../components/Dialog';
+import type { SmartTag } from '../contracts/smartTags';
 import { TagManager } from '../tags/TagManager';
 const Library = lazy(() => import('../sources/Library').then((m) => ({ default: m.Library })));
 
@@ -58,6 +60,8 @@ export function WorkspaceDialogs({
     active,
     setNewProject,
   } = workspace;
+  // Keep unsaved tag forms only for this open document and branch.
+  const tagDrafts = useMemo(() => new Map<string, SmartTag>(), [p?.path, p?.activeBranch, doc.session]);
   if (!p) return null;
   return (
     <Suspense fallback={<LoadingNotice onLoading={onLoading} />}>
@@ -79,6 +83,8 @@ export function WorkspaceDialogs({
       )}
       {surface === 'tags' && (
         <TagManager
+          key={doc.session}
+          drafts={tagDrafts}
           project={p}
           onError={fail}
           onOperation={async (operation) => {
@@ -137,6 +143,12 @@ export function WorkspaceDialogs({
       {surface === 'preferences' && (
         <Preferences
           project={p}
+          externalChanges={p.conflicts?.length ? p.conflicts.map(id => (
+            <ExternalConflict key={id} compact doc={doc} id={id} onResolved={next =>
+              workspace.setError(message => message === 'EXTERNAL:' + id
+                ? (next ? 'EXTERNAL:' + next : '') : message)
+            } />
+          )) : undefined}
           flush={doc.flush}
           onError={fail}
           onNotice={onNotice}
@@ -224,7 +236,10 @@ export function WorkspaceDialogs({
               <button
                 onClick={() => {
                   close();
-                  void doc.flush().then(() => setNewProject(true));
+                  void doc.flush().then(() => {
+                    if (doc.ref.current?.path === p.path && doc.ref.current.activeBranch === p.activeBranch)
+                      setNewProject(true);
+                  }).catch(fail);
                 }}
               >
                 <Plus size={16} aria-hidden="true" />
@@ -248,7 +263,11 @@ export function WorkspaceDialogs({
                 </button>
               )}
             </div>
-            <ProjectCatalog currentPath={p.path} onOpen={workspace.openProject} onError={fail} />
+            <ProjectCatalog
+              currentPath={p.path}
+              onOpen={(path) => path === p.path ? close() : workspace.openProject(path)}
+              onError={fail}
+            />
           </Dialog>
         )}
       </Presence>

@@ -41,6 +41,8 @@ export function CaptureEditor({
   const configuration = () => [
     EditorState.readOnly.of(latest.current.readOnly),
     EditorView.editable.of(!latest.current.readOnly),
+    EditorView.contentAttributes.of({ 'aria-label': t('Texte de la capture') }),
+    placeholder(t('Une idée à garder…')),
     ...(latest.current.preferences.typewriter ? [typewriterScrolling()] : []),
     EditorView.editorAttributes.of({
       'data-typewriter': String(latest.current.preferences.typewriter),
@@ -58,7 +60,6 @@ export function CaptureEditor({
           markdown(),
           EditorView.lineWrapping,
           smoothCaret,
-          placeholder(t('Une idée à garder…')),
           options.current.of(configuration()),
           keymap.of([
             {
@@ -81,7 +82,10 @@ export function CaptureEditor({
             ...historyKeymap,
           ]),
           EditorView.updateListener.of((update) => {
-            if (!latest.current.readOnly && (update.docChanged || update.selectionSet)) {
+            // Clicking an already placed caret can dispatch an identical selection.
+            const moved =
+              update.selectionSet && !update.startState.selection.eq(update.state.selection);
+            if (!latest.current.readOnly && (update.docChanged || moved)) {
               const selection = update.state.selection.main;
               latest.current.onChange(update.state.doc.toString(), {
                 anchor: selection.anchor,
@@ -100,7 +104,6 @@ export function CaptureEditor({
       }),
     });
     view.current = instance;
-    instance.focus();
     return () => {
       view.current = null;
       instance.destroy();
@@ -108,7 +111,12 @@ export function CaptureEditor({
   }, [capture.id]);
   useEffect(() => {
     view.current?.dispatch({ effects: options.current.reconfigure(configuration()) });
-  }, [readOnly, preferences.typewriter, capture.id]);
+  }, [readOnly, preferences.typewriter, capture.id, language]);
+  useEffect(() => {
+    // A successful retry removes its button. Resume the same view and selection
+    // only if the keyboard has not moved to another command.
+    if (visible && !readOnly && document.activeElement === document.body) view.current?.focus();
+  }, [capture.id, visible, readOnly]);
   useEffect(() => {
     view.current?.dispatch({ effects: refreshPrediction.of() });
   }, [enabled, distinct, epoch, visible, readOnly, language]);
@@ -155,7 +163,6 @@ export function CaptureEditor({
       }}
       ref={host}
       className="capture-editor"
-      aria-label={t('Texte de la capture')}
     />
   );
 }

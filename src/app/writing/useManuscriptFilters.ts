@@ -25,6 +25,7 @@ interface FilterInput {
   editor: RefObject<EditorHandle | null>;
   reader: Source | null;
   memoryView: MemoryView | null;
+  entityAnalysisEnabled: boolean;
   annotationsOpen: boolean;
   manager: Pick<EntityManagerController, 'catalog' | 'batches' | 'sources'>;
   batches: EntityBatch[];
@@ -41,6 +42,7 @@ export function useManuscriptFilters({
   editor,
   reader,
   memoryView,
+  entityAnalysisEnabled,
   annotationsOpen,
   manager,
   batches,
@@ -104,23 +106,20 @@ export function useManuscriptFilters({
     const { query, name } = position;
     let label = t('Recherche structurée');
     try {
-      label = queryLabel(query, project.smartTags ?? [], manager.catalog) || label;
+      label = queryLabel(query, project.smartTags ?? [], manager.catalog, {and: t('et'), or: t('ou')}) || label;
       const { passages, ambiguous, pending } = evaluateQuery(
         project,
         query,
         manager.catalog,
-        [
-          ...batches,
-          ...manager.batches.filter(
-            (b) => !batches.some((l) => l.section === b.section && l.text === b.text),
-          ),
-        ],
+        [...batches, ...manager.batches],
         manager.sources,
       );
       const notice = ambiguous
         ? t('Des mentions homonymes restent à résoudre : {0}', { 0: ambiguous })
-        : pending
-          ? t('Mentions en attente d’actualisation')
+        : pending && entityAnalysisEnabled
+          ? pending === 1
+            ? t('Les mentions d’un texte restent à analyser.')
+            : t('Il reste à analyser les mentions de {0} textes.', { 0: pending })
           : undefined;
       activeFilter = { kind: 'query', name, label, passages, notice };
     } catch (e) {

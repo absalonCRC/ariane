@@ -53,6 +53,16 @@ it('previews on pointer and keyboard focus without applying the setting', async 
   await act(async () => phrase.focus());
   expect(preview).toHaveBeenLastCalledWith('sentence');
   expect(change).not.toHaveBeenCalled();
+  await act(async () => {
+    phrase.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        isComposing: true,
+      }),
+    );
+  });
+  expect(preview).toHaveBeenLastCalledWith('sentence');
   await act(async () =>
     phrase.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
   );
@@ -75,6 +85,63 @@ it('returns focus to depth control before hiding its slider', async () => {
   expect(document.activeElement).toBe(trigger);
   expect(trigger.getAttribute('aria-expanded')).toBe('false');
 });
+it('lets the depth button hand over to the range without changing the level or interrupting composition', async () => {
+  const change = vi.fn();
+  const render = (disabled = false) =>
+    root.render(<DepthControl value={3} disabled={disabled} onChange={change} />);
+  await act(async () => render());
+  const button = host.querySelector('button')!;
+  const range = host.querySelector('input')!;
+  const key = async (target: HTMLElement, key: string, isComposing = false) => {
+    const event = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      key,
+      isComposing,
+    });
+    await act(async () => {
+      target.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  };
+  await act(async () => button.focus());
+  expect(await key(button, 'ArrowUp')).toBe(true);
+  expect(document.activeElement).toBe(range);
+  expect(await key(range, 'ArrowLeft')).toBe(false);
+  expect(await key(range, 'Escape', true)).toBe(false);
+  expect(document.activeElement).toBe(range);
+  expect(await key(range, 'Escape')).toBe(true);
+  expect(document.activeElement).toBe(button);
+  expect(await key(button, 'Escape')).toBe(false);
+  await act(async () => button.click());
+  expect(document.activeElement).toBe(range);
+  await act(async () => render(true));
+  await act(async () => render());
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  expect(change).not.toHaveBeenCalled();
+});
+
+it('ignores a drag across depth and retracts a hover if the pointer leaves with a button held', async () => {
+  vi.useFakeTimers();
+  try {
+    await act(async () => root.render(<DepthControl value={3} onChange={() => {}} />));
+    const button = host.querySelector('button')!;
+    const pointer = (type: string, buttons: number) =>
+      act(async () => {
+        button.dispatchEvent(new MouseEvent(type, { buttons, bubbles: true }));
+      });
+    await pointer('pointerover', 1);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    await pointer('pointerover', 0);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    await pointer('pointerout', 1);
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('disables the depth trigger and slider in a tag view and enables them again on return', async () => {
   const change = vi.fn();
   await act(async () => root.render(<DepthControl value={3} disabled onChange={change} />));
@@ -176,6 +243,11 @@ it('announces the line height preview, cancels it with Escape and commits only w
   await setHeight();
   expect(line.getAttribute('aria-valuetext')).toBe('1,7');
   expect(host.querySelector('.comfort-hint')?.textContent).toContain('Entrée');
+  await act(async () => {
+    line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true }));
+  });
+  expect(line.value).toBe('1.7');
+  expect(change).not.toHaveBeenCalled();
   await act(async () => line.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
   expect(line.value).toBe('1.5');
   expect(close).not.toHaveBeenCalled();
@@ -225,6 +297,12 @@ it('accepte la virgule, refuse les valeurs hors échelle et annule la saisie ave
   expect(line.getAttribute('aria-invalid')).toBe('true');
   await edit('1,65', 'Enter');
   expect(line.getAttribute('aria-invalid')).toBe('true');
+  await act(async () => {
+    line.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 229, bubbles: true }),
+    );
+  });
+  expect(line.value).toBe('1,65');
   await edit('1,8', 'Escape');
   await act(async () => line.blur());
   expect(change).not.toHaveBeenCalled();
@@ -267,4 +345,41 @@ it('ouvre le premier champ disponible et ne ferme pas la boîte pendant une comp
       else Reflect.deleteProperty(HTMLDialogElement.prototype, name);
     }
   }
+});
+
+it('commits only a complete goal, cancels invalid input and resumes a session without resetting it', async () => {
+  const change = vi.fn();
+  await act(async () => root.render(
+    <WritingGoals value={{...defaultSettings, sessionClosed: true, sessionGoal: 42, sessionWords: 56,
+      sessionWrittenChapters: ['scene']}} onChange={change} />,
+  ));
+  const input = host.querySelectorAll<HTMLInputElement>('.goal-field input')[1];
+  const edit = (value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const press = (key: string) => act(async () => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  });
+  expect(host.querySelector('progress')?.value).toBe(42);
+  expect(host.querySelector('.session-reached')?.textContent).toBe('Objectif atteint');
+  input.focus();
+  await edit('1.5');
+  await press('Enter');
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  await press('Escape');
+  expect(input.value).toBe('42');
+  await edit('');
+  await edit('150');
+  expect(change).not.toHaveBeenCalled();
+  await press('Enter');
+  await act(async () => input.blur());
+  expect(change).toHaveBeenCalledExactlyOnceWith({sessionGoal: 150});
+  input.focus();
+  await edit('');
+  await act(async () => input.blur());
+  expect(change).toHaveBeenLastCalledWith({sessionGoal: undefined});
+  const resume = [...host.querySelectorAll('button')].find(b => b.textContent === 'Reprendre la séance')!;
+  await act(async () => resume.click());
+  expect(change).toHaveBeenLastCalledWith({sessionClosed: false});
 });

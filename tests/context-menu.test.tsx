@@ -194,6 +194,17 @@ describe('comportement du menu', () => {
       expect(menu).not.toBeNull();
       expect(document.activeElement?.textContent).toContain('Première');
       expect(parseInt(menu.style.left)).toBeLessThanOrEqual(innerWidth - 8);
+      const send = async (key: string, isComposing = false) => {
+        await act(async () => document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, isComposing }),
+        ));
+      };
+      await send('d', true);
+      expect(document.activeElement?.textContent).toContain('Première');
+      await send('d');
+      expect(document.activeElement?.textContent).toContain('Dernière');
+      await send('p');
+      expect(document.activeElement?.textContent).toContain('Première');
       await act(async () =>
         document.activeElement!.dispatchEvent(
           new KeyboardEvent('keydown', { key: 'End', bubbles: true }),

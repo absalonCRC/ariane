@@ -5,12 +5,10 @@ import type { Command } from '../Palette';
 import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { t } from '../../i18n';
 import { Focus, Minimize2, MoreHorizontal } from 'lucide-react';
-import { useDisclosureKeys } from '../../components/useDisclosureKeys';
-import { ArianeWordmark } from '../../components/ArianeWordmark';
+import { useChromeMenu } from '../../components/useChromeMenu';
 
 interface Props {
   libraryBusy: boolean;
-  binder: boolean;
   historyMode: boolean;
   pageMode?: boolean;
   immersiveFocus: boolean | undefined;
@@ -21,7 +19,6 @@ interface Props {
 }
 export function WorkspaceHeader({
   libraryBusy,
-  binder,
   historyMode,
   pageMode,
   immersiveFocus,
@@ -32,46 +29,15 @@ export function WorkspaceHeader({
 }: Props) {
   const focusCommand = commands.find((command) => command.id === 'focus');
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const navigate = useDisclosureKeys(menuTrigger, menu, setMenu);
+  const disclosure = useChromeMenu(menuTrigger, menu, setMenu);
   function closeMenu() {
     menuTrigger.current?.focus({ preventScroll: true });
     setMenu(false);
   }
   return (
     <header className="app-header" inert={libraryBusy}>
-      <ArianeWordmark compact={!binder} hideCompact />
       <div className="header-right">
-        {!historyMode && !pageMode && (
-          <button
-            className="focus-mode-trigger"
-            aria-label={immersiveFocus ? t('Quitter le mode focus') : t('Activer le mode focus')}
-            aria-pressed={!!immersiveFocus}
-            aria-keyshortcuts={ariaShortcut(focusCommand?.shortcut)}
-            onClick={onToggleFocus}
-          >
-            {immersiveFocus ? (
-              <Minimize2 size={16} aria-hidden="true" />
-            ) : (
-              <Focus size={16} aria-hidden="true" />
-            )}
-          </button>
-        )}
-        <div
-          className="menu-control"
-          data-open={menu}
-          onBlur={(event) => {
-            if (menu && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
-              setMenu(false);
-          }}
-          onKeyDown={(event) => {
-            navigate(event);
-            if (menu && event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              closeMenu();
-            }
-          }}
-        >
+        <div className="menu-control" data-open={menu} {...disclosure}>
           <button
             ref={menuTrigger}
             className="icon-button menu-trigger"
@@ -110,6 +76,21 @@ export function WorkspaceHeader({
             })}
           </nav>
         </div>
+        {!historyMode && !pageMode && (
+          <button
+            className="focus-mode-trigger"
+            aria-label={immersiveFocus ? t('Quitter le mode focus') : t('Activer le mode focus')}
+            aria-pressed={!!immersiveFocus}
+            aria-keyshortcuts={ariaShortcut(focusCommand?.shortcut)}
+            onClick={onToggleFocus}
+          >
+            {immersiveFocus ? (
+              <Minimize2 size={16} aria-hidden="true" />
+            ) : (
+              <Focus size={16} aria-hidden="true" />
+            )}
+          </button>
+        )}
       </div>
     </header>
   );

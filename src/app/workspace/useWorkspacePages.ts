@@ -12,6 +12,7 @@ interface PagesInput {
   newProject: boolean;
   surface: Surface;
   historyMode: boolean;
+  paletteOpen: boolean;
   editor: RefObject<EditorHandle | null>;
   setBinder: (open: boolean) => void;
   setSurface: (next: Surface) => void;
@@ -24,6 +25,7 @@ export function useWorkspacePages({
   newProject,
   surface,
   historyMode,
+  paletteOpen,
   editor,
   setBinder,
   setSurface,
@@ -54,11 +56,32 @@ export function useWorkspacePages({
     return () => media.removeEventListener?.('change', update);
   }, []);
   useLayoutEffect(() => {
-    if (drawer && (pageActive || (historyMode && !inboxOpen))) setBinder(false);
-  }, [drawer, pageActive, pageSurface, historyMode, inboxOpen, setBinder]);
+    // A resize can otherwise leave the open search field behind an inert drawer.
+    if (drawer && (paletteOpen || pageActive || (historyMode && !inboxOpen))) setBinder(false);
+  }, [drawer, paletteOpen, pageActive, pageSurface, historyMode, inboxOpen, setBinder]);
   const [pageHost, setPageHost] = useState<HTMLElement | null>(null);
   const [inboxListHost, setInboxListHost] = useState<HTMLDivElement | null>(null);
+  const [homeInboxListHost, setHomeInboxListHost] = useState<HTMLDivElement | null>(null);
   const pageReturnFocus = useRef<HTMLElement | null>(null);
+  const creatingFrom = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const previous = creatingFrom.current;
+    creatingFrom.current = newProject ? (project?.path ?? null) : null;
+    if (newProject || !previous || captureOpen || resumeInbox.current) return;
+    if (previous !== project?.path) {
+      pageReturnFocus.current = null;
+      return;
+    }
+    if (document.activeElement !== document.body) return;
+    if (pageSurface) {
+      pageHost?.querySelector<HTMLElement>('.workspace-page')?.focus({ preventScroll: true });
+    } else if (historyMode) {
+      const target =
+        document.querySelector<HTMLElement>('.history-capture input') ??
+        document.querySelector<HTMLElement>('.history-tabs button[aria-current]');
+      target?.focus({ preventScroll: true });
+    } else if (surface === 'none') editor.current?.focus();
+  }, [newProject, project?.path, pageSurface, pageHost, surface, historyMode, captureOpen, editor]);
   const [pageBusy, setPageBusy] = useState(false);
   const pageBusyRef = useRef(false);
   pageBusyRef.current = pageBusy;
@@ -100,7 +123,10 @@ export function useWorkspacePages({
   };
   const selectFromChrome = async (
     id: string,
-    { continuous = false, closeDrawer = false }: { continuous?: boolean; closeDrawer?: boolean } = {},
+    {
+      continuous = false,
+      closeDrawer = false,
+    }: { continuous?: boolean; closeDrawer?: boolean } = {},
   ) => {
     if (pageBusy) return;
     closePage();
@@ -112,7 +138,7 @@ export function useWorkspacePages({
     }
   };
   useLayoutEffect(() => {
-    if (pageActive || captureOpen || !pageReturnFocus.current) return;
+    if (newProject || pageActive || captureOpen || !pageReturnFocus.current) return;
     const previous = pageReturnFocus.current;
     pageReturnFocus.current = null;
     const current = document.activeElement;
@@ -128,7 +154,7 @@ export function useWorkspacePages({
         : editor.current;
     if (destination instanceof HTMLElement) destination.focus({ preventScroll: true });
     else destination?.focus();
-  }, [pageActive, captureOpen]);
+  }, [pageActive, captureOpen, newProject]);
   useEffect(() => {
     if (!inboxOpen && !resumeInbox.current) {
       setCaptureDragging(false);
@@ -199,8 +225,9 @@ export function useWorkspacePages({
     openInbox,
     closeCapture,
     captureOpen,
-    inboxListHost,
+    inboxListHost: !project || newProject ? homeInboxListHost : inboxListHost,
     setInboxListHost,
+    setHomeInboxListHost,
     inboxSelection,
     selectCapture,
     resumeAfterCreation: () => {

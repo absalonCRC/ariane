@@ -33,9 +33,6 @@
 .path-add {
   margin-top: 10px;
 }
-.source-group[data-expanded='true'] {
-  background: var(--theme-paper, #fff);
-}
 .source-label {
   min-height: 32px;
   margin-bottom: 12px;
@@ -100,21 +97,16 @@
   flex-direction: column;
   align-items: stretch;
 }
-.margin-source-item {
-  min-height: 54px;
-}
-.more-sources {
-  height: 24px;
-  align-self: flex-start;
-}
-
 :is(.margin-source-item, .memory-suggestion) > .margin-mention {
   --control-radius: var(--suggestion-card-radius);
-  --mention-color: var(--entity-tint, var(--theme-secondary, #555));
+  --mention-color: color-mix(in srgb, var(--entity-tint, var(--theme-secondary)) 78%, var(--ink));
+  position: relative;
   height: auto;
   min-height: 32px;
-  padding: 7px 12px 7px 14px;
-  gap: 4px;
+  padding: 7px 10px 7px 21px;
+  gap: 2px;
+  border-radius: var(--control-radius);
+  transition: background-color var(--motion-standard), box-shadow var(--motion-standard);
   border: 0;
   background: transparent;
   color: var(--mention-color);
@@ -123,7 +115,25 @@
 :root[data-theme='dark'] .margin-mention {
   --mention-color: color-mix(in srgb, var(--entity-tint, #ccc) 68%, white);
 }
+.margin-mention > span:first-child,
+.source-card.shared-panel[data-morphing='true'] > .shared-panel-label {
+  font: 500 calc(var(--margin-font-size, 11px) + 5px)/1.18 var(--literary);
+  letter-spacing: -.01em;
+}
+.margin-mention::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: calc(7px + .22em);
+  font-size: calc(var(--margin-font-size, 11px) + 5px);
+  height: .75em;
+  width: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: .7;
+}
 .margin-mention > small {
+  color: var(--theme-quiet);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -133,16 +143,26 @@
 .margin-mention > .suggestion-excerpt {
   display: none;
 }
-:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible), [data-entity-preview]) > .margin-mention > small {
+.memory-suggestion:is(:hover, :has(:focus-visible)) > .margin-mention > :is(small, span:first-child) {
   white-space: normal;
+  overflow-wrap: anywhere;
 }
-:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible), [data-entity-preview]) > .margin-mention .suggestion-reason {
+.memory-suggestion:is(:hover, :has(:focus-visible)) > .margin-mention > small {
+  color: var(--theme-muted);
+}
+.memory-suggestion:is(:hover, :has(:focus-visible)) > .margin-mention {
+  background: color-mix(in srgb, var(--mention-color) 7%, var(--theme-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mention-color) 13%, transparent);
+}
+.memory-suggestion:is(:hover, :has(:focus-visible)) > .margin-mention .suggestion-reason {
   display: inline;
 }
-:is(.margin-source-item, .memory-suggestion):is(:hover, :has(:focus-visible), [data-entity-preview]) > .margin-mention > .suggestion-excerpt {
+.memory-suggestion:is(:hover, :has(:focus-visible)) > .margin-mention > .suggestion-excerpt {
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
+  margin-block: 4px;
+  animation: ariane-fade-in var(--motion-standard) ease-out;
   white-space: normal;
   overflow-wrap: anywhere;
   color: var(--theme-secondary, #555);
@@ -151,10 +171,6 @@
 .settings-control .settings {
   max-height: min(calc(100vh - 110px), var(--resume-height-limit, 100vh));
   overflow-y: auto;
-}
-
-.source-label[data-expanded='true'] {
-  visibility: hidden;
 }
 
 :root[data-theme='dark'] .cm-entity {
@@ -272,13 +288,6 @@
 .entity-tinted:hover {
   background: color-mix(in srgb, var(--entity-tint) 14%, transparent);
 }
-.margin-mention.entity-tinted:hover {
-  background: transparent;
-}
-.source-label.entity-tinted {
-  border-left-color: color-mix(in srgb, var(--entity-tint) 35%, transparent);
-  padding: 6px 8px 6px 14px;
-}
 
 .cm-editor[data-focus='word'] .cm-line {
   color: var(--theme-line-strong, #b6b6b6);
@@ -290,6 +299,7 @@
   color: var(--ink) !important;
 }
 
+.source-margin:has(.source-stack[data-open='true']) { z-index: 7; }
 .source-margin {
   overflow-y: auto;
   overscroll-behavior: contain;

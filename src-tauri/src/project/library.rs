@@ -659,6 +659,7 @@ mod tests {
             &dest,
             "md",
             None,
+            None,
             &std::sync::atomic::AtomicBool::new(false),
         )
         .unwrap();

@@ -85,6 +85,7 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     const keyboardMenu = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
       if (!(event.target instanceof HTMLElement)) return;
       const context = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
@@ -124,8 +125,10 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
       if (!panel.current?.contains(event.target as Node)) dismiss();
     };
     const key = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape' || event.key === 'Tab') {
-        event.preventDefault();
+        // Tab continues from the trigger in the native tab order.
+        if (event.key === 'Escape') event.preventDefault();
         event.stopPropagation();
         dismiss();
         if (menu.origin?.isConnected) menu.origin.focus({ preventScroll: true });
@@ -163,6 +166,8 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
                 style={{ left: displayed.x, top: displayed.y }}
                 onContextMenu={(event) => event.preventDefault()}
                 onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || event.keyCode === 229 ||
+                      event.altKey || event.metaKey || event.ctrlKey) return;
                   const buttons = [
                     ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
                   ];
@@ -177,6 +182,16 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
                           : event.key === 'End'
                             ? buttons.length - 1
                             : null;
+                  if (next === null && event.key.length === 1 && event.key.trim()) {
+                    const initial = event.key.toLocaleLowerCase();
+                    const match = [...buttons.slice(index + 1), ...buttons.slice(0, index + 1)]
+                      .find((button) => button.textContent?.trim().toLocaleLowerCase().startsWith(initial));
+                    if (match) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      match.focus();
+                    }
+                  }
                   if (next !== null) {
                     event.preventDefault();
                     event.stopPropagation();

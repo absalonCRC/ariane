@@ -14,7 +14,7 @@ mod outline;
 mod queries;
 mod schema;
 pub use mirrors::resolve_external;
-pub(crate) use mirrors::scene_disk;
+pub(crate) use mirrors::{preview_external, scene_disk};
 #[cfg(test)]
 pub use mutations::add;
 pub use mutations::{create, reorder, settings, update};

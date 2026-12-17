@@ -21,7 +21,15 @@ export function useDisclosureKeys(
   }, [open, trigger]);
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    if (
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing ||
+      event.nativeEvent.keyCode === 229
+    )
       return;
     const next = axis === 'horizontal' ? 'ArrowRight' : 'ArrowDown';
     const previous = axis === 'horizontal' ? 'ArrowLeft' : 'ArrowUp';

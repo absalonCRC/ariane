@@ -1,4 +1,9 @@
 {
+  "Reprendre la séance": ["Resume session", "Reanudar la sesión"],
+  "Saisissez un nombre entier positif ou laissez le champ vide.": [
+    "Enter a positive whole number or leave the field blank.",
+    "Escribe un número entero positivo o deja el campo en blanco."
+  ],
   "Sans objectif": ["No goal", "Sin objetivo"],
   "Séance en cours": ["Current session", "Sesión en curso"],
   "Séance terminée": ["Session ended", "Sesión terminada"],
@@ -93,9 +98,9 @@
     "Collapse",
     "Contraer"
   ],
-  "Afficher les {0} autres sources": [
-    "Show the other {0} sources",
-    "Mostrar las otras {0} fuentes"
+  "Sources du passage ({0})": [
+    "Passage sources ({0})",
+    "Fuentes del pasaje ({0})"
   ],
   "Ligne {0}, colonne {1}": [
     "Row {0}, column {1}",

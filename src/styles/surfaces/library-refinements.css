@@ -8,7 +8,7 @@
 }
 .binder .panel-top {
   flex-shrink: 0;
-  margin: var(--space-sm) 0 var(--space-md);
+  margin: 0 0 var(--space-md);
   padding-inline: var(--space-2xs);
 }
 .library-project-title {
@@ -69,7 +69,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  margin-bottom: var(--space-2xs);
+  padding-bottom: var(--space-xs);
+  margin-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--binder-rule);
   flex-shrink: 0;
 }
 .binder > [hidden] {
@@ -96,7 +98,7 @@
   padding: 3px;
   border-radius: var(--control-radius);
   gap: 2px;
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--space-md);
   background: var(--binder-hover);
 }
 :root[data-theme='dark'] .binder-toolbar {
@@ -149,11 +151,12 @@
 }
 .binder-footer {
   --binder-footer-inset: 0px;
-  --shortcut-radius: 100px;
+  /* Theme, divider, then four buttons separated by 6px. */
+  --shortcut-length: calc(5 * var(--window-control-height) + 32px);
   position: fixed;
   z-index: 37;
   left: var(--space-lg);
-  bottom: var(--space-xs);
+  bottom: var(--writing-control-bottom);
 }
 .binder-footer[data-sidebar-open='true'] {
   --binder-footer-inset: calc(var(--space-lg) - var(--sidebar-panel-inset));
@@ -162,8 +165,8 @@
 .binder-footer-actions {
   display: flex;
   align-items: center;
-  width: 38px;
-  height: 38px;
+  width: var(--window-control-height);
+  height: var(--window-control-height);
   overflow: visible;
   border-radius: 19px;
   background: transparent;
@@ -177,7 +180,7 @@
   background: var(--theme-surface, #f2f2f2);
   box-shadow: var(--control-shadow);
 }
-.app[data-focus='false'] .binder-footer[data-sidebar-open='false'][data-expanded='false'] .binder-footer-actions {
+.app[data-focus='false'] .binder-footer[data-sidebar-open='false'] .binder-footer-actions {
   background: var(--theme-raised);
   box-shadow: var(--control-shadow);
 }
@@ -195,7 +198,7 @@
 .binder-footer[data-sidebar-open='false'] .binder-footer-theme {
   position: relative;
   z-index: 1;
-  flex: 0 0 38px;
+  flex: 0 0 var(--window-control-height);
 }
 .binder-footer-project {
   display: grid;
@@ -210,85 +213,93 @@
 .binder-footer-actions button {
   position: relative;
   justify-content: center;
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
+  flex: 0 0 var(--window-control-height);
+  width: var(--window-control-height);
+  height: var(--window-control-height);
   padding: 0;
   border-radius: 50%;
   color: var(--theme-secondary, #666);
 }
+/* Only the capsule grows. Icons already occupy their final hit areas. */
+.binder-footer[data-sidebar-open='false'] .binder-footer-actions {
+  overflow: clip;
+}
+.binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-actions {
+  width: var(--shortcut-length);
+}
 .binder-footer[data-sidebar-open='false'] .binder-footer-project {
-  position: absolute;
-  inset: 0;
-  display: block;
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 0 2px 0 12px;
   opacity: 0;
   pointer-events: none;
+}
+.binder-footer[data-sidebar-open='false'] .binder-footer-project::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  width: 1px;
+  height: 14px;
+  background: var(--theme-line);
 }
 .binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-project {
   opacity: 1;
-}
-/* Keep the gaps in the fan traversable while the shortcuts are open. */
-.binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-project::before {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: calc(var(--shortcut-radius) + 40px);
-  height: calc(var(--shortcut-radius) + 40px);
-  border-top-right-radius: 100%;
   pointer-events: auto;
 }
-.binder-footer:where([data-sidebar-open='false'])
-  :is(.binder-footer-project > button, .binder-footer-utilities > button) {
-  position: absolute;
-  left: 1px;
-  bottom: 1px;
-  transition:
-    translate var(--motion-standard) var(--motion-ease),
-    background-color var(--motion-fast) ease-out;
-}
-.binder-footer[data-sidebar-open='false'][data-expanded='true']
-  :is(.binder-footer-project > button, .binder-footer-utilities > button) {
-  translate:
-    calc(var(--shortcut-radius) * cos(var(--shortcut-angle)))
-    calc(var(--shortcut-radius) * sin(var(--shortcut-angle)));
-  pointer-events: auto;
-}
-.binder-footer-project > button:nth-child(1) { --shortcut-angle: -90deg; }
-.binder-footer-project > button:nth-child(2) { --shortcut-angle: -60deg; }
-.binder-footer-utilities > button:first-child { --shortcut-angle: -30deg; }
-.binder-footer-utilities > button:last-child { --shortcut-angle: 0deg; }
 .binder-footer[data-sidebar-open='false'] .binder-footer-trash {
   display: none;
 }
-
-/* Filter the moving backgrounds separately so the buttons stay sharp and clickable. */
-.binder-footer-liquid {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  fill: var(--theme-surface, #f2f2f2);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--motion-standard) ease-out;
-}
-.binder-footer[data-expanded='true'] .binder-footer-liquid {
-  opacity: 1;
-}
-.binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-actions,
-.binder-footer[data-sidebar-open='false'] .binder-footer-actions button {
+.binder-footer[data-sidebar-open='false'] .binder-footer-project button {
   background: transparent;
+  transition: color var(--motion-fast), background-color var(--motion-fast);
 }
-.binder-footer[data-sidebar-open='false'] .binder-footer-project button > svg {
-  transition: scale var(--motion-standard) var(--motion-ease);
+.binder-footer[data-sidebar-open='false'] .binder-footer-project button:is(:hover, :focus-visible) {
+  color: var(--library-active);
+  background: var(--navigation-selection);
 }
-.binder-footer[data-sidebar-open='false'] .binder-footer-project button:hover > svg {
-  scale: 1.12;
+.binder-footer[data-sidebar-open='false'] .binder-footer-project button:is(:hover, :focus-visible) svg {
+  color: inherit;
+}
+/* Leave the bottom edge to the counter and unfold one row above the switch. */
+@media (max-width: 720px) {
+  .binder-footer[data-sidebar-open='false'] .binder-footer-actions {
+    overflow: visible;
+  }
+  .app[data-focus='false'] .binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-actions {
+    width: var(--window-control-height);
+    border-radius: 0 0 50% 50%;
+    box-shadow: none;
+    filter: var(--extension-shadow);
+  }
+  .binder-footer[data-sidebar-open='false'] .binder-footer-project {
+    position: absolute;
+    bottom: calc(100% - 1px);
+    left: 0;
+    height: calc(var(--window-control-height) + 4px);
+    padding: 2px;
+    background: var(--theme-raised);
+    border-radius: 18px 18px 18px 0;
+    transform-origin: bottom left;
+    transform: translateY(3px) scale(.97);
+    transition: opacity var(--motion-exit), transform var(--motion-standard) var(--motion-ease);
+  }
+  .binder-footer[data-sidebar-open='false'][data-expanded='true'] .binder-footer-project {
+    transform: none;
+  }
+  .binder-footer[data-sidebar-open='false'] .binder-footer-project::before {
+    left: var(--window-control-height);
+    top: 100%;
+    width: 12px;
+    height: 12px;
+    background: radial-gradient(circle at 100% 100%, transparent 11.5px, var(--theme-raised) 12px);
+  }
 }
 .binder-footer-utilities {
   position: absolute;
   inset-inline: var(--binder-footer-inset);
-  bottom: calc(var(--sidebar-panel-bottom) - var(--space-xs));
+  bottom: calc(var(--sidebar-panel-bottom) - var(--writing-control-bottom));
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-xs);
@@ -558,7 +569,8 @@
 .project-catalog .catalog-filter {
   display: block;
 }
-.project-catalog .catalog-clear {
+.project-catalog .catalog-clear,
+.shortcut-filter .catalog-clear {
   position: absolute;
   right: 6px;
   top: 50%;
@@ -566,7 +578,8 @@
   width: 32px;
   height: 32px;
 }
-.project-catalog .catalog-filter input {
+.project-catalog .catalog-filter input,
+.shortcut-settings .shortcut-filter input {
   padding-inline: 44px;
   margin: 0;
   min-height: 44px;
@@ -736,4 +749,30 @@
 .entity-source > span {
   overflow-wrap: anywhere;
   font: 16px/1.4 var(--literary);
+}
+.catalog-filter.catalog-search {
+  margin: 0;
+  color: var(--theme-muted);
+}
+.catalog-filter.catalog-search > svg { left: 12px; }
+.catalog-filter.catalog-search input:not([type='checkbox'], [type='color']) {
+  --control-radius: 20px;
+  min-height: 38px;
+  margin: 0;
+  width: 100%;
+  padding: 6px 36px;
+  font: 13px/1.4 var(--ui);
+  background: var(--theme-raised);
+  color: var(--ink);
+}
+.catalog-search .catalog-clear {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  translate: 0 -50%;
+  width: 29px;
+  height: 29px;
+}
+.catalog-filter.catalog-search input:not([type='checkbox'], [type='color']):placeholder-shown {
+  padding-right: 10px;
 }

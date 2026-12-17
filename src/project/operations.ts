@@ -9,6 +9,7 @@ import type { ProjectSwitch, Surface } from '../app/workspace/types';
 import { ordered } from './tree';
 import type { ProjectController } from './useProject';
 interface OperationContext {
+  onSceneCreated?: (section: string) => void;
   beforeSwitch?: () => Promise<void>;
   projectSwitch: RefObject<ProjectSwitch | null>;
   libraryLock: RefObject<boolean>;
@@ -42,6 +43,7 @@ interface OperationContext {
   p: Project | null;
 }
 export function createProjectOperations({
+  onSceneCreated,
   beforeSwitch,
   projectSwitch,
   libraryLock,
@@ -62,18 +64,25 @@ export function createProjectOperations({
   newTitle,
   p,
 }: OperationContext) {
-  async function openProject(path: string, section?: string, origin: 'workspace' | 'home' = 'workspace') {
+  async function prepareProjectChange() {
+    await doc.checkpoint();
+    await metadataQueue.current;
+    await memorySessionSaver.current();
+    if (doc.ref.current) await doc.persistSettings({ cursor: cursor.current }, true);
+    await beforeSwitch?.();
+  }
+  async function openProject(
+    path: string,
+    section?: string,
+    origin: 'workspace' | 'home' | 'binder' = 'workspace',
+  ) {
     if (libraryLock.current) return;
-    const opening: ProjectSwitch = { path, navigation: null };
+    const opening: ProjectSwitch = { path, navigation: null, fromBinder: origin === 'binder' };
     projectSwitch.current = opening;
     libraryLock.current = true;
     setLibraryBusy(true);
     try {
-      await doc.checkpoint();
-      await metadataQueue.current;
-      await memorySessionSaver.current();
-      if (doc.ref.current) await doc.persistSettings({ cursor: cursor.current }, true);
-      await beforeSwitch?.();
+      await prepareProjectChange();
       const project = await request('open', { path });
       if (section)
         project.settings = {
@@ -91,7 +100,7 @@ export function createProjectOperations({
       opening.path = project.path;
       activate(project);
       setSurface('none');
-      if (origin === 'workspace')
+      if (origin !== 'home')
         setBinder(
           !project.settings.immersiveFocus && (!!section || (project.settings.binderOpen ?? true)),
         );
@@ -207,6 +216,7 @@ export function createProjectOperations({
       setNewSection(null);
       setNewTitle('');
       setBinder(true);
+      if (added?.kind === 'scene') onSceneCreated?.(added.id);
     } catch (e) {
       fail(e);
     } finally {
@@ -268,6 +278,7 @@ export function createProjectOperations({
   }
   return {
     openProject,
+    prepareProjectChange,
     manuscriptOperation,
     operate,
     startCreation,
